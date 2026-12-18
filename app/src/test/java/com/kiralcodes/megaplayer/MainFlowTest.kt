@@ -38,17 +38,18 @@ class MainFlowTest {
     private lateinit var server: MockWebServer
     private val arabic = "النوات الرياضية العربية المباشرة والبطولات والقنوات الوثائقية"
 
-    private fun categoriesJson(): String {
+    private fun categoriesJson(kind: String, total: Int): String {
         val body = StringBuilder("[")
-        for (id in 1..40) {
+        for (id in 1..total) {
             if (id > 1) body.append(',')
-            val name = when (id) {
-                1 -> "Lebanon"
-                2 -> "Sports"
-                3 -> "News"
-                4 -> "Cinema"
-                5 -> arabic
-                else -> if (id % 5 == 0) "قسم عربي طويل جداً رقم $id للاختبار" else "Category $id"
+            val name = when {
+                kind == "Live" && id == 1 -> "Lebanon"
+                kind == "Live" && id == 2 -> "Sports"
+                kind == "Live" && id == 3 -> "News"
+                kind == "Live" && id == 4 -> "Cinema"
+                kind == "Live" && id == 5 -> arabic
+                id % 5 == 0 -> "قسم عربي طويل جداً رقم $id للاختبار"
+                else -> "$kind Category $id"
             }
             body.append("""{"category_id":"$id","category_name":"$name","parent_id":0}""")
         }
@@ -68,7 +69,7 @@ class MainFlowTest {
         val body = StringBuilder("[")
         for (i in 1..3000) {
             if (i > 1) body.append(',')
-            body.append("""{"num":$i,"name":"Movie $i","stream_type":"movie","stream_id":$i,"stream_icon":"","rating":"7.1","rating_5based":3.5,"added":"1600000000","category_id":"${(i % 40) + 1}","container_extension":"mp4","year":"2019"}""")
+            body.append("""{"num":$i,"name":"Movie $i","stream_type":"movie","stream_id":$i,"stream_icon":"","rating":"7.1","rating_5based":3.5,"added":"1600000000","category_id":"${(i % 30) + 1}","container_extension":"mp4","year":"2019"}""")
         }
         return body.append(']').toString()
     }
@@ -77,7 +78,7 @@ class MainFlowTest {
         val body = StringBuilder("[")
         for (i in 1..2000) {
             if (i > 1) body.append(',')
-            body.append("""{"num":$i,"name":"Series $i","series_id":$i,"cover":"","plot":"","cast":"","director":"","genre":"Drama","releaseDate":"2019-01-01","last_modified":"","rating":"8.1","rating_5based":4.0,"backdrop_path":[],"youtube_trailer":"","episode_run_time":"45","category_id":"${(i % 40) + 1}"}""")
+            body.append("""{"num":$i,"name":"Series $i","series_id":$i,"cover":"","plot":"","cast":"","director":"","genre":"Drama","releaseDate":"2019-01-01","last_modified":"","rating":"8.1","rating_5based":4.0,"backdrop_path":[],"youtube_trailer":"","episode_run_time":"45","category_id":"${(i % 20) + 1}"}""")
         }
         return body.append(']').toString()
     }
@@ -89,7 +90,9 @@ class MainFlowTest {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val action = request.requestUrl?.queryParameter("action").orEmpty()
                 val body = when (action) {
-                    "get_live_categories", "get_vod_categories", "get_series_categories" -> categoriesJson()
+                    "get_live_categories" -> categoriesJson("Live", 40)
+                    "get_vod_categories" -> categoriesJson("Movie", 30)
+                    "get_series_categories" -> categoriesJson("Series", 20)
                     "get_live_streams" -> liveJson()
                     "get_vod_streams" -> moviesJson()
                     "get_series" -> seriesJson()
@@ -168,6 +171,7 @@ class MainFlowTest {
         layout(drawer, 620, 1400)
         assertEquals(41, drawer.adapter?.itemCount)
         assertEquals("Live", drawerTitle.text.toString())
+        assertEquals("Lebanon", drawer.findViewHolderForAdapterPosition(1)?.itemView?.findViewById<TextView>(R.id.drawerName)?.text.toString())
 
         val switchMs = clickRow(drawer, 5)
         assertEquals(arabic, header.text.toString())
@@ -195,7 +199,8 @@ class MainFlowTest {
         assertEquals(View.VISIBLE, drawerBox.visibility)
         assertEquals("Movies", drawerTitle.text.toString())
         layout(drawer, 620, 1400)
-        assertEquals(41, drawer.adapter?.itemCount)
+        assertEquals(31, drawer.adapter?.itemCount)
+        assertEquals("Movie Category 1", drawer.findViewHolderForAdapterPosition(1)?.itemView?.findViewById<TextView>(R.id.drawerName)?.text.toString())
         clickRow(drawer, 1)
         assertEquals(View.GONE, drawerBox.visibility)
 
@@ -205,7 +210,8 @@ class MainFlowTest {
         menu.performClick(); idle()
         assertEquals("Series", drawerTitle.text.toString())
         layout(drawer, 620, 1400)
-        assertEquals(41, drawer.adapter?.itemCount)
+        assertEquals(21, drawer.adapter?.itemCount)
+        assertEquals("Series Category 1", drawer.findViewHolderForAdapterPosition(1)?.itemView?.findViewById<TextView>(R.id.drawerName)?.text.toString())
 
         val search = activity.findViewById<EditText>(R.id.drawerSearch)
         search.setText("قسم")

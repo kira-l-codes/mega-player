@@ -243,27 +243,48 @@ class ScreenshotTest {
         capture("05-settings", binding.root)
     }
 
-    private fun drawerCategories(): List<Category> = listOf(
-        Category("", "All"),
-        Category("1", "Lebanon"),
-        Category("2", "Sports"),
-        Category("3", "News"),
-        Category("4", "Cinema"),
-        Category("5", "Kids"),
-        Category("6", "Music"),
-        Category("7", "Documentary"),
-        Category("8", "النوات الرياضية العربية المباشرة والبطولات"),
-        Category("9", "مسلسلات وبرامج التلفزيون العربي والمنوعات"),
-        Category("10", "أفلام وثائقية باللغة العربية")
-    )
+    private data class DrawerRow(val id: String, val name: String, val count: Int)
 
-    private fun drawerCounts(selected: String): Map<String, Int> {
-        val counts = HashMap<String, Int>()
-        counts[""] = 12_480
-        listOf(1_204, 612, 88, 2_340, 45, 310, 122, 148, 530, 94).forEachIndexed { index, value ->
-            counts[(index + 1).toString()] = value
-        }
-        return counts
+    /** Each tab has its own categories from its own endpoint; these are deliberately different sets. */
+    private fun rowsFor(section: Int): List<DrawerRow> = when (section) {
+        R.id.tab_live -> listOf(
+            DrawerRow("", "All", 12_480),
+            DrawerRow("1", "Lebanon", 1_204),
+            DrawerRow("2", "Sports", 612),
+            DrawerRow("3", "News", 88),
+            DrawerRow("4", "Cinema", 2_340),
+            DrawerRow("5", "Kids", 45),
+            DrawerRow("6", "Music", 310),
+            DrawerRow("7", "Documentary", 122),
+            DrawerRow("8", "النوات الرياضية العربية المباشرة والبطولات", 148),
+            DrawerRow("9", "مسلسلات وبرامج التلفزيون العربي والمنوعات", 530),
+            DrawerRow("10", "أفلام وثائقية باللغة العربية", 94)
+        )
+
+        R.id.tab_movies -> listOf(
+            DrawerRow("", "All", 48_884),
+            DrawerRow("101", "Action & Thriller", 6_410),
+            DrawerRow("102", "Comedy", 5_220),
+            DrawerRow("103", "Drama", 4_870),
+            DrawerRow("104", "Horror", 2_140),
+            DrawerRow("105", "Sci-Fi & Fantasy", 1_980),
+            DrawerRow("106", "Kids & Animation", 1_150),
+            DrawerRow("107", "Romance", 940),
+            DrawerRow("108", "أفلام عربية حديثة", 1_830),
+            DrawerRow("109", "أفلام عربية كلاسيكية", 620)
+        )
+
+        else -> listOf(
+            DrawerRow("", "All", 9_730),
+            DrawerRow("201", "Drama", 3_120),
+            DrawerRow("202", "Crime & Mystery", 870),
+            DrawerRow("203", "Comedy", 1_240),
+            DrawerRow("204", "Sci-Fi", 410),
+            DrawerRow("205", "Documentary", 320),
+            DrawerRow("206", "Turkish Dramas", 960),
+            DrawerRow("207", "مسلسلات عربية درامية", 1_280),
+            DrawerRow("208", "مسلسلات تركية مدبلجة", 640)
+        )
     }
 
     private fun drawerScreen(section: Int, title: String, selected: String, query: String = ""): ActivityMainBinding {
@@ -279,9 +300,11 @@ class ScreenshotTest {
         val adapter = DrawerCategoryAdapter {}
         binding.drawerRecycler.layoutManager = LinearLayoutManager(binding.root.context)
         binding.drawerRecycler.adapter = adapter
-        val all = drawerCategories()
+        val rows = rowsFor(section)
+        val all = rows.map { Category(it.id, it.name) }
+        val counts = rows.associate { it.id to it.count }
         val shown = if (query.isBlank()) all else all.filter { it.name.contains(query, true) }
-        adapter.submit(shown, selected, drawerCounts(selected))
+        adapter.submit(shown, selected, counts)
         binding.drawerSearch.setText(query)
         binding.drawerSearch.hint = if (query.isBlank()) "Search categories…" else null
         flush()
@@ -296,13 +319,13 @@ class ScreenshotTest {
 
     @Test
     fun moviesDrawer() {
-        val binding = drawerScreen(R.id.tab_movies, "Movies", "4")
+        val binding = drawerScreen(R.id.tab_movies, "Movies", "103")
         capture("07-movies-drawer", binding.root)
     }
 
     @Test
     fun seriesDrawer() {
-        val binding = drawerScreen(R.id.tab_series, "Series", "9")
+        val binding = drawerScreen(R.id.tab_series, "Series", "207")
         capture("08-series-drawer", binding.root)
     }
 
