@@ -172,6 +172,7 @@ class MainFlowTest {
         val switchMs = clickRow(drawer, 5)
         assertEquals(arabic, header.text.toString())
         assertEquals(120, content.adapter?.itemCount)
+        println("SWITCH ms=$switchMs")
         assertTrue("category switch took $switchMs ms", switchMs < 400)
         assertEquals(View.GONE, drawerBox.visibility)
 
