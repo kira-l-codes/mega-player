@@ -1,0 +1,163 @@
+package com.kiralcodes.megaplayer.ui
+
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.kiralcodes.megaplayer.R
+import com.kiralcodes.megaplayer.data.LiveChannel
+import com.kiralcodes.megaplayer.databinding.ItemChannelBinding
+
+/**
+ * The browse list: the home rows (Continue watching, Recently added, Top rated) above the section
+ * itself, and the section as channels or as a poster grid. One adapter so the rows scroll with the
+ * list instead of being pinned above it.
+ */
+sealed class HomeItem {
+    data class Header(val title: String, val seeAllKey: String?) : HomeItem()
+    data class Back(val title: String) : HomeItem()
+    data class Resumes(val items: List<WideCard>) : HomeItem()
+    data class ResumeCell(val card: WideCard) : HomeItem()
+    data class PosterRow(val items: List<PosterItem>) : HomeItem()
+    data class ChannelLine(val channel: LiveChannel) : HomeItem()
+    data class PosterCell(val poster: PosterItem) : HomeItem()
+}
+
+class HomeAdapter(
+    private val onChannel: (LiveChannel) -> Unit,
+    private val onPoster: (PosterItem) -> Unit,
+    private val onResume: (WideCard) -> Unit,
+    private val onSeeAll: (String) -> Unit,
+    private val onBack: () -> Unit,
+    private val isFavourite: (String) -> Boolean,
+    private val onFavourite: (String) -> Unit
+) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+
+    private val items = ArrayList<HomeItem>()
+
+    fun submit(list: List<HomeItem>) {
+        items.clear()
+        items.addAll(list)
+        notifyDataSetChanged()
+    }
+
+    /** Poster cells take one column of the grid; everything else runs the full width. */
+    fun spanSize(position: Int): Int =
+        if (items.getOrNull(position) is HomeItem.PosterCell) 1 else SPAN
+
+    fun item(position: Int): HomeItem? = items.getOrNull(position)
+
+    override fun getItemCount(): Int = items.size
+
+    override fun getItemViewType(position: Int): Int = when (items[position]) {
+        is HomeItem.Header -> TYPE_HEADER
+        is HomeItem.Back -> TYPE_BACK
+        is HomeItem.Resumes -> TYPE_RESUME_ROW
+        is HomeItem.ResumeCell -> TYPE_RESUME_CELL
+        is HomeItem.PosterRow -> TYPE_POSTER_ROW
+        is HomeItem.ChannelLine -> TYPE_CHANNEL
+        is HomeItem.PosterCell -> TYPE_POSTER
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+        val inflater = LayoutInflater.from(parent.context)
+        return when (viewType) {
+            TYPE_HEADER -> HeaderHolder(inflater.inflate(R.layout.item_section_header, parent, false))
+            TYPE_BACK -> BackHolder(inflater.inflate(R.layout.item_seeall_back, parent, false))
+            TYPE_RESUME_ROW -> ResumeRowHolder(inflater.inflate(R.layout.item_row, parent, false))
+            TYPE_POSTER_ROW -> PosterRowHolder(inflater.inflate(R.layout.item_row, parent, false))
+            TYPE_RESUME_CELL -> CellHolder(inflater.inflate(R.layout.item_resume_card, parent, false))
+            TYPE_CHANNEL -> ChannelHolder(ItemChannelBinding.inflate(inflater, parent, false))
+            else -> CellHolder(inflater.inflate(R.layout.item_poster, parent, false))
+        }
+    }
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        when (val item = items[position]) {
+            is HomeItem.Header -> (holder as HeaderHolder).bind(item)
+            is HomeItem.Back -> (holder as BackHolder).bind(item)
+            is HomeItem.Resumes -> (holder as ResumeRowHolder).bind(item.items)
+            is HomeItem.PosterRow -> (holder as PosterRowHolder).bind(item.items)
+            is HomeItem.ResumeCell -> (holder as CellHolder).bindResume(item.card)
+            is HomeItem.ChannelLine -> (holder as ChannelHolder).bind(item.channel)
+            is HomeItem.PosterCell -> (holder as CellHolder).bindPoster(item.poster)
+        }
+    }
+
+    private inner class HeaderHolder(view: View) : RecyclerView.ViewHolder(view) {
+        private val title: TextView = view.findViewById(R.id.sectionTitle)
+        private val seeAll: TextView = view.findViewById(R.id.seeAll)
+
+        fun bind(item: HomeItem.Header) {
+            title.text = item.title
+            val key = item.seeAllKey
+            if (key == null) {
+                seeAll.visibility = View.GONE
+                seeAll.setOnClickListener(null)
+            } else {
+                seeAll.visibility = View.VISIBLE
+                seeAll.text = itemView.context.getString(R.string.see_all)
+                seeAll.setOnClickListener { onSeeAll(key) }
+            }
+        }
+    }
+
+    private inner class BackHolder(view: View) : RecyclerView.ViewHolder(view) {
+        private val title: TextView = view.findViewById(R.id.backTitle)
+        fun bind(item: HomeItem.Back) {
+            title.text = item.title
+            itemView.setOnClickListener { onBack() }
+        }
+    }
+
+    private inner class ResumeRowHolder(view: View) : RecyclerView.ViewHolder(view) {
+        private val adapter = ResumeAdapter(onClick = { onResume(it) })
+        private val list: RecyclerView = view.findViewById(R.id.rowRecycler)
+
+        init {
+            list.layoutManager = LinearLayoutManager(view.context, RecyclerView.HORIZONTAL, false)
+            list.adapter = adapter
+        }
+
+        fun bind(items: List<WideCard>) = adapter.setItems(items)
+    }
+
+    private inner class PosterRowHolder(view: View) : RecyclerView.ViewHolder(view) {
+        private val adapter =
+            PosterAdapter(R.layout.item_poster_row, { onPoster(it) }, isFavourite, onFavourite)
+        private val list: RecyclerView = view.findViewById(R.id.rowRecycler)
+
+        init {
+            list.layoutManager = LinearLayoutManager(view.context, RecyclerView.HORIZONTAL, false)
+            list.adapter = adapter
+        }
+
+        fun bind(items: List<PosterItem>) = adapter.setItems(items)
+    }
+
+    private inner class CellHolder(view: View) : RecyclerView.ViewHolder(view) {
+        fun bindPoster(poster: PosterItem) =
+            bindPosterCell(itemView, poster, isFavourite, onFavourite, onPoster)
+
+        fun bindResume(card: WideCard) = bindResumeCard(itemView, card, true, onResume)
+    }
+
+    private inner class ChannelHolder(private val binding: ItemChannelBinding) :
+        RecyclerView.ViewHolder(binding.root) {
+        fun bind(channel: LiveChannel) =
+            bindChannelRow(binding, channel, isFavourite, onFavourite, onChannel)
+    }
+
+    companion object {
+        const val SPAN = 3
+        private const val TYPE_HEADER = 0
+        private const val TYPE_BACK = 1
+        private const val TYPE_RESUME_ROW = 2
+        private const val TYPE_POSTER_ROW = 3
+        private const val TYPE_CHANNEL = 4
+        private const val TYPE_POSTER = 5
+        private const val TYPE_RESUME_CELL = 6
+    }
+}

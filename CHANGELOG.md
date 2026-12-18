@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.4.0 — 2026-12-19
+
+Several accounts, and the home rows from the design Kira approved.
+
+- Accounts: a card grid with the initial, the name, "Xtream Codes", the expiry and a gear on every
+  card, the active card outlined, and a dashed tile to add one. Reached from the profile menu only;
+  the app never opens on this screen.
+- Add or edit an account with a real connection test: nothing is saved until the provider accepts the
+  login, so every card on that screen works. Removing an account asks first and deletes its saved
+  lists and resume positions with it.
+- Profile menu from the account chip: the active account block, Switch account, Manage accounts,
+  Refresh playlist and Settings, exactly as drawn.
+- Every account is kept apart: its own saved catalogue, favourites, recently watched and resume
+  positions. Two subscriptions on the same phone never read each other's data.
+- Home rows on Live, Movies and Series, in this order above the section: Continue watching (wide tile
+  with the progress bar, opens at the saved second), Recently added and Top rated, each capped at
+  twelve with See All opening the full list. Rows with no data for that tab are left out: live has no
+  ratings, so Top rated does not appear there.
+- Resume: the player writes the position to the active account every five seconds and on leaving, and
+  reopening starts at that second. A title past 95% drops out of Continue watching.
+- Search moved to its own full-width row under the title, searching inside the current category.
+- Sort on Movies and Series: provider order, name A–Z, top rated or recently added.
+- Favourites: a heart on every channel row and every poster, filled amber when it is on.
+- Refresh playlist in the profile menu clears this account's saved catalogue and fetches it again.
+
 ## 0.3.1 — 2026-12-19
 
 The catalogue stays on the phone, so opening the app no longer waits for the provider.

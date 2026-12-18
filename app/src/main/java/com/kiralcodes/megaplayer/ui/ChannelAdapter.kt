@@ -1,17 +1,17 @@
 package com.kiralcodes.megaplayer.ui
 
 import android.view.LayoutInflater
-import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
-import coil.load
-import com.kiralcodes.megaplayer.R
 import com.kiralcodes.megaplayer.data.LiveChannel
 import com.kiralcodes.megaplayer.databinding.ItemChannelBinding
 
-/** Live TV rows: logo, full channel name, LIVE badge. */
-class ChannelAdapter(private val onClick: (LiveChannel) -> Unit) :
-    RecyclerView.Adapter<ChannelAdapter.Holder>() {
+/** Live TV rows: logo, full channel name, LIVE badge and the favourite heart. */
+class ChannelAdapter(
+    private val onClick: (LiveChannel) -> Unit,
+    private val isFavourite: (String) -> Boolean = { false },
+    private val onFavourite: (String) -> Unit = {}
+) : RecyclerView.Adapter<ChannelAdapter.Holder>() {
 
     private val items = ArrayList<LiveChannel>()
 
@@ -37,20 +37,7 @@ class ChannelAdapter(private val onClick: (LiveChannel) -> Unit) :
 
     inner class Holder(private val binding: ItemChannelBinding) :
         RecyclerView.ViewHolder(binding.root) {
-        fun bind(channel: LiveChannel) {
-            binding.name.text = channel.name
-            if (channel.icon.isNullOrBlank()) {
-                binding.logo.setImageResource(R.drawable.ic_channel)
-            } else {
-                binding.logo.load(channel.icon) {
-                    crossfade(true)
-                    placeholder(R.drawable.ic_channel)
-                    error(R.drawable.ic_channel)
-                }
-            }
-            binding.liveBadge.text = binding.root.context.getString(R.string.live_badge)
-            binding.liveBadge.visibility = View.VISIBLE
-            binding.root.setOnClickListener { onClick(channel) }
-        }
+        fun bind(channel: LiveChannel) =
+            bindChannelRow(binding, channel, isFavourite, onFavourite, onClick)
     }
 }

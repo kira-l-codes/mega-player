@@ -20,6 +20,13 @@ object XtreamParser {
 
     private fun JSONObject.number(key: String): Int? = text(key)?.toDoubleOrNull()?.toInt()
 
+    private fun JSONObject.ratingValue(key: String): Double? =
+        text(key)?.toDoubleOrNull()?.takeIf { it > 0.0 }
+
+    /** Panels send "added" as seconds since the epoch, sometimes as a string. */
+    private fun JSONObject.added(key: String): Long? =
+        text(key)?.toDoubleOrNull()?.toLong()?.takeIf { it > 0L }
+
     /** Panels sometimes prepend a byte-order mark, a PHP warning or blank lines before the JSON. */
     private fun payload(body: String, open: Char, close: Char): String? {
         val trimmed = body.trim().trimStart('\uFEFF')
@@ -77,7 +84,8 @@ object XtreamParser {
                     name = item.text("name") ?: id,
                     icon = item.text("stream_icon"),
                     categoryId = item.text("category_id"),
-                    epgChannelId = item.text("epg_channel_id")
+                    epgChannelId = item.text("epg_channel_id"),
+                    added = item.added("added")
                 )
             )
         }
@@ -96,7 +104,9 @@ object XtreamParser {
                     name = item.text("name") ?: id,
                     poster = item.text("stream_icon"),
                     rating = item.text("rating")?.takeIf { it != "0" && it != "0.0" },
+                    ratingValue = item.ratingValue("rating"),
                     year = item.text("year"),
+                    added = item.added("added"),
                     containerExtension = item.text("container_extension") ?: "mp4",
                     categoryId = item.text("category_id")
                 )
@@ -117,7 +127,9 @@ object XtreamParser {
                     name = item.text("name") ?: id,
                     cover = item.text("cover"),
                     rating = item.text("rating")?.takeIf { it != "0" && it != "0.0" },
+                    ratingValue = item.ratingValue("rating"),
                     year = item.text("releaseDate")?.take(4),
+                    added = item.added("last_modified") ?: item.added("added"),
                     genre = item.text("genre"),
                     plot = item.text("plot"),
                     categoryId = item.text("category_id")

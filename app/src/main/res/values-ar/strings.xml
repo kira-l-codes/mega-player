@@ -89,4 +89,39 @@
         <item quantity="many">%1$s مسلسل</item>
         <item quantity="other">%1$s مسلسل</item>
     </plurals>
+    <string name="search_in_category">ابحث في القسم</string>
+    <string name="sort">الترتيب</string>
+    <string name="see_all">عرض الكل</string>
+    <string name="continue_watching">متابعة المشاهدة</string>
+    <string name="recently_added">أُضيف حديثًا</string>
+    <string name="top_rated">الأعلى تقييمًا</string>
+    <string name="favourite">المفضلة</string>
+    <string name="minutes_left">بقي %1$d دقيقة</string>
+    <string name="search_no_results">لا نتائج لـ \"%1$s\".</string>
+
+    <string name="accounts">الحسابات</string>
+    <string name="accounts_hint">اشتراكاتك على هذا الهاتف، ولكل حساب قوائمه الخاصة.</string>
+    <string name="add_account">إضافة حساب</string>
+    <string name="edit_account">تعديل الحساب</string>
+    <string name="account_name">الاسم (اختياري)</string>
+    <string name="xtream_codes">Xtream Codes</string>
+    <string name="account_expiry">ينتهي في %1$s</string>
+    <string name="account_no_expiry">بلا تاريخ انتهاء</string>
+    <string name="account_active">الحساب النشط</string>
+    <string name="switch_account">تبديل الحساب</string>
+    <string name="manage_accounts">إدارة الحسابات</string>
+    <string name="refresh_playlist">تحديث قائمة القنوات</string>
+    <string name="remove_account">حذف هذا الحساب</string>
+    <string name="remove">حذف</string>
+    <string name="delete_account_title">حذف الحساب؟</string>
+    <string name="delete_account_message">سيُحذف %1$s من هذا الهاتف مع قوائمه المحفوظة ومواضع المتابعة.</string>
+    <string name="test_failed">تعذّر الاتصال بهذه البيانات.</string>
+    <string name="account_saved">تم حفظ الحساب</string>
+    <string name="refreshing_playlist">جارٍ تحديث القائمة…</string>
+    <string name="sort_provider">ترتيب المزوّد</string>
+    <string name="sort_name">الاسم (أ–ي)</string>
+    <string name="sort_rating">الأعلى تقييمًا</string>
+    <string name="sort_added">الأحدث إضافة</string>
+    <string name="save">حفظ</string>
+    <string name="season_episode">الموسم %1$d · الحلقة %2$d</string>
 </resources>

@@ -39,3 +39,29 @@ Live: `/live/{user}/{pass}/{id}.m3u8`. Movies: `/movie/{user}/{pass}/{id}.{ext}`
 ## 2026-12-18 — One main branch
 
 All work lands on `main`; releases are tagged from it.
+
+## 2026-12-19 — Accounts are a list on the phone, not a login screen
+
+Each subscription is an entry with its own id, the SHA-1 of server and username, which is also the
+name of its saved catalogue folder and of its favourites and resume file. That makes "two accounts
+never see each other's data" a property of the file layout instead of something the code has to
+remember. The 0.3.1 single login is migrated to the first account on first start.
+
+Adding or editing an account runs a real login against the provider before anything is written, so a
+card on the Accounts screen always points at a subscription that works.
+
+## 2026-12-19 — Resume position lives with the account, not the player
+
+The player writes `type:id`, the position, the duration and a timestamp to the active account's file
+every five seconds and on pause or stop. Continue watching reads that file, keeps anything started
+past five seconds and not yet 95% finished, and the tile's bar is the saved fraction. Reopening looks
+the position up by the same key, so the second the tile shows is the second playback starts from.
+Recent entries are capped at sixty, newest first.
+
+## 2026-12-19 — The home rows come from the provider's own data
+
+Recently added uses the `added` field (series also carry `last_modified`), top rated uses `rating`,
+both already in the catalogue payloads. Nothing is invented locally and no second request is made:
+the rows are sorted from the catalogue already in memory or on the phone. A row with fewer than two
+items is left out rather than shown half-empty, and live channels have no ratings, so Live shows
+Continue watching and Recently added only.

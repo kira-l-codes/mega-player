@@ -11,7 +11,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import coil.load
 import com.kiralcodes.megaplayer.R
-import com.kiralcodes.megaplayer.data.SessionStore
+import com.kiralcodes.megaplayer.data.AccountStore
+import com.kiralcodes.megaplayer.data.Episode
 import com.kiralcodes.megaplayer.data.XtreamApi
 import com.kiralcodes.megaplayer.databinding.ActivitySeriesDetailBinding
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +24,9 @@ class SeriesDetailActivity : AppCompatActivity() {
     private lateinit var binding: ActivitySeriesDetailBinding
     private lateinit var api: XtreamApi
     private lateinit var seriesId: String
-    private val episodeAdapter = EpisodeAdapter { episode -> openEpisode(episode.id, episode.containerExtension, episode.title) }
+    private var seriesName: String = ""
+    private var cover: String? = null
+    private val episodeAdapter = EpisodeAdapter { episode -> openEpisode(episode) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -31,19 +34,21 @@ class SeriesDetailActivity : AppCompatActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
         super.onCreate(savedInstanceState)
-        val store = SessionStore(this)
-        if (!store.isLoggedIn) {
+        val account = AccountStore(this).active()
+        if (account == null) {
             finish()
             return
         }
-        api = XtreamApi(store.server!!, store.username!!, store.password!!)
+        api = XtreamApi(account.server, account.username, account.password)
         seriesId = intent.getStringExtra(EXTRA_ID).orEmpty()
+        seriesName = intent.getStringExtra(EXTRA_NAME).orEmpty()
+        cover = intent.getStringExtra(EXTRA_COVER)
 
         binding = ActivitySeriesDetailBinding.inflate(layoutInflater)
         setContentView(binding.root)
         binding.root.applySystemBarInsets(includeTop = true, includeBottom = true)
 
-        binding.titleText.text = intent.getStringExtra(EXTRA_NAME).orEmpty()
+        binding.titleText.text = seriesName
         binding.backButton.setOnClickListener { finish() }
         binding.episodesRecycler.layoutManager = LinearLayoutManager(this)
         binding.episodesRecycler.adapter = episodeAdapter
@@ -71,9 +76,9 @@ class SeriesDetailActivity : AppCompatActivity() {
                         ?.let { context.getString(R.string.episodes) + ": $it" }
                 ).joinToString(" · ")
 
-                val cover = detail.cover ?: intent.getStringExtra(EXTRA_COVER)
-                if (!cover.isNullOrBlank()) {
-                    binding.cover.load(cover) {
+                val poster = detail.cover ?: cover
+                if (!poster.isNullOrBlank()) {
+                    binding.cover.load(poster) {
                         crossfade(true)
                         placeholder(R.drawable.ic_play)
                         error(R.drawable.ic_play)
@@ -94,8 +99,20 @@ class SeriesDetailActivity : AppCompatActivity() {
         }
     }
 
-    private fun openEpisode(id: String, extension: String, title: String) {
-        PlayerActivity.start(this, title, api.episodeUrl(id, extension))
+    private fun openEpisode(episode: Episode) {
+        val label = getString(R.string.season_episode, episode.season, episode.number)
+        PlayerActivity.start(
+            this,
+            PlaybackMedia(
+                type = "episode",
+                id = episode.id,
+                ext = episode.containerExtension,
+                title = seriesName.ifBlank { episode.title },
+                subtitle = label,
+                image = cover,
+                url = api.episodeUrl(episode.id, episode.containerExtension)
+            )
+        )
     }
 
     companion object {

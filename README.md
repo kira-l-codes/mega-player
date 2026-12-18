@@ -6,9 +6,10 @@ movies and series on your phone.
 Mega Player ships no content and is not affiliated with any provider. You need your own
 subscription: the app asks for the server address, username and password you were given.
 
-## What works today (0.3.1)
+## What works today (0.4.0)
 
-- Sign in with an Xtream account (server, username, password); the account stays on the phone.
+- Several Xtream accounts on one phone: add them with a connection test, switch from the profile
+  menu, edit or remove them. Each account keeps its own catalogue, favourites and resume positions.
 - Live TV: channels with their logos, filtered by category.
 - Movies: poster grid, filtered by category.
 - Series: poster grid, then seasons and episodes; tap an episode to play it.
@@ -18,11 +19,16 @@ subscription: the app asks for the server address, username and password you wer
 - One category drawer per tab, from the menu icon in the header: the tab name, a search field and
   every category with its item count. The header names the category you are in, and every category
   keeps its own scroll position. Arabic rows mirror to the right edge.
+- Home rows on every tab: Continue watching with a progress bar per title that reopens at the saved
+  second, Recently added and Top rated, each with See All.
+- Search inside the current category, and sort on Movies and Series (provider order, name, top rated,
+  recently added).
+- Favourites: a heart on channel rows and posters.
 - Playback with ExoPlayer: HLS live streams, movies and episodes, full screen in landscape.
 - English by default, full Arabic translation, and a language switch in Settings.
 - Update check against GitHub Releases on every app open.
 
-Nothing else yet: no favourites, no EPG guide, no resume-where-you-stopped, no search.
+Nothing else yet: no EPG guide, no downloads, no casting.
 
 ## Install
 

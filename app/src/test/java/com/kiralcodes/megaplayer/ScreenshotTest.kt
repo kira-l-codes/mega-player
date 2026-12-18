@@ -170,7 +170,7 @@ class ScreenshotTest {
             R.id.tab_live -> {
                 binding.bottomNav.selectedItemId = R.id.tab_live
                 binding.countText.text = "12,480 channels"
-                val adapter = ChannelAdapter {}
+                val adapter = ChannelAdapter(onClick = {})
                 binding.contentRecycler.layoutManager = LinearLayoutManager(activity)
                 binding.contentRecycler.adapter = adapter
                 adapter.setItems(channels(items))
@@ -179,7 +179,7 @@ class ScreenshotTest {
             R.id.tab_movies -> {
                 binding.bottomNav.selectedItemId = R.id.tab_movies
                 binding.countText.text = "3,214 movies"
-                val adapter = PosterAdapter {}
+                val adapter = PosterAdapter(onClick = {})
                 binding.contentRecycler.layoutManager = GridLayoutManager(activity, 3)
                 binding.contentRecycler.adapter = adapter
                 adapter.setItems(posters(items, series = false))
@@ -188,7 +188,7 @@ class ScreenshotTest {
             else -> {
                 binding.bottomNav.selectedItemId = R.id.tab_series
                 binding.countText.text = "812 series"
-                val adapter = PosterAdapter {}
+                val adapter = PosterAdapter(onClick = {})
                 binding.contentRecycler.layoutManager = GridLayoutManager(activity, 3)
                 binding.contentRecycler.adapter = adapter
                 adapter.setItems(posters(items, series = true))

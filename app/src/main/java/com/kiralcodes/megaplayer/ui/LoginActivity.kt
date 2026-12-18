@@ -9,19 +9,20 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.kiralcodes.megaplayer.R
+import com.kiralcodes.megaplayer.data.Account
 import com.kiralcodes.megaplayer.data.AccountInfo
-import com.kiralcodes.megaplayer.data.CatalogueStore
-import com.kiralcodes.megaplayer.data.SessionStore
+import com.kiralcodes.megaplayer.data.AccountStore
 import com.kiralcodes.megaplayer.data.XtreamApi
 import com.kiralcodes.megaplayer.databinding.ActivityLoginBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** First run, or the last account was removed. Signs in and keeps the account on the phone. */
 class LoginActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityLoginBinding
-    private lateinit var store: SessionStore
+    private lateinit var store: AccountStore
     private var loading = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,7 +31,7 @@ class LoginActivity : AppCompatActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
         super.onCreate(savedInstanceState)
-        store = SessionStore(this)
+        store = AccountStore(this)
         if (store.isLoggedIn && intent.getBooleanExtra(EXTRA_SIGNED_OUT, false).not()) {
             openMain()
             return
@@ -39,8 +40,10 @@ class LoginActivity : AppCompatActivity() {
         setContentView(binding.root)
         binding.root.applySystemBarInsets(includeTop = true, includeBottom = true)
 
-        store.server?.let { binding.serverInput.setText(it) }
-        store.username?.let { binding.usernameInput.setText(it) }
+        store.accounts().firstOrNull()?.let {
+            binding.serverInput.setText(it.server)
+            binding.usernameInput.setText(it.username)
+        }
 
         binding.connectButton.setOnClickListener { connect() }
         binding.passwordInput.setOnEditorActionListener { _, actionId, _ ->
@@ -79,15 +82,26 @@ class LoginActivity : AppCompatActivity() {
         }
     }
 
-    private fun onSignedIn(server: String, username: String, password: String, account: AccountInfo) {
-        val expires = account.expiresAt
+    private fun onSignedIn(server: String, username: String, password: String, info: AccountInfo) {
+        val expires = info.expiresAt
         if (expires != null && expires > 0 && expires * 1000L < System.currentTimeMillis()) {
             showError(getString(R.string.login_expired))
             return
         }
-        // A new account starts from a clean catalogue: the saved lists belong to the old one.
-        CatalogueStore(this).clear()
-        store.save(server, username, password)
+        val id = AccountStore.idFor(server, username)
+        val existing = store.accounts().firstOrNull { it.id == id }
+        store.save(
+            Account(
+                id = id,
+                server = server,
+                username = username,
+                password = password,
+                label = existing?.label ?: username,
+                expiresAt = expires,
+                addedAt = existing?.addedAt ?: System.currentTimeMillis()
+            )
+        )
+        store.setActive(id)
         openMain()
     }
 

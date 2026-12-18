@@ -8,8 +8,11 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ApplicationProvider
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.kiralcodes.megaplayer.data.Account
+import com.kiralcodes.megaplayer.data.AccountStore
 import com.kiralcodes.megaplayer.data.CatalogueStore
-import com.kiralcodes.megaplayer.data.SessionStore
+import com.kiralcodes.megaplayer.ui.HomeAdapter
+import com.kiralcodes.megaplayer.ui.HomeItem
 import com.kiralcodes.megaplayer.ui.MainActivity
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -106,8 +109,19 @@ class MainFlowTest {
         }
         server.start()
         CatalogueStore(ApplicationProvider.getApplicationContext()).clear()
-        SessionStore(ApplicationProvider.getApplicationContext())
-            .save(server.url("/").toString(), "kira", "secret")
+        val url = server.url("/").toString()
+        val accounts = AccountStore(ApplicationProvider.getApplicationContext())
+        val account = Account(
+            id = AccountStore.idFor(url, "kira"),
+            server = url,
+            username = "kira",
+            password = "secret",
+            label = "kira",
+            expiresAt = null,
+            addedAt = System.currentTimeMillis()
+        )
+        accounts.save(account)
+        accounts.setActive(account.id)
     }
 
     private var serverGone = false
@@ -129,6 +143,24 @@ class MainFlowTest {
             Thread.sleep(20)
         }
         fail("timed out waiting for $what")
+    }
+
+    private fun channelCount(recycler: RecyclerView): Int {
+        val adapter = recycler.adapter as? HomeAdapter ?: return 0
+        var count = 0
+        for (i in 0 until adapter.itemCount) {
+            if (adapter.item(i) is HomeItem.ChannelLine) count++
+        }
+        return count
+    }
+
+    private fun posterCount(recycler: RecyclerView): Int {
+        val adapter = recycler.adapter as? HomeAdapter ?: return 0
+        var count = 0
+        for (i in 0 until adapter.itemCount) {
+            if (adapter.item(i) is HomeItem.PosterCell) count++
+        }
+        return count
     }
 
     private fun layout(view: View, width: Int = 720, height: Int = 1600) {
@@ -168,7 +200,7 @@ class MainFlowTest {
         val nav = activity.findViewById<BottomNavigationView>(R.id.bottomNav)
         layout(root)
 
-        waitFor("live catalogue") { (content.adapter?.itemCount ?: 0) > 0 }
+        waitFor("live catalogue") { channelCount(content) > 0 }
         assertEquals("Live", header.text.toString())
 
         menu.performClick()
@@ -181,7 +213,7 @@ class MainFlowTest {
 
         val switchMs = clickRow(drawer, 5)
         assertEquals(arabic, header.text.toString())
-        assertEquals(120, content.adapter?.itemCount)
+        assertEquals(120, channelCount(content))
         println("SWITCH ms=$switchMs")
         assertTrue("category switch took $switchMs ms", switchMs < 400)
         assertEquals(View.GONE, drawerBox.visibility)
@@ -199,7 +231,7 @@ class MainFlowTest {
         assertEquals(before, after)
 
         nav.selectedItemId = R.id.tab_movies
-        waitFor("movies catalogue") { (content.adapter?.itemCount ?: 0) > 0 }
+        waitFor("movies catalogue") { posterCount(content) > 0 }
         assertEquals("Movies", header.text.toString())
         menu.performClick(); idle()
         assertEquals(View.VISIBLE, drawerBox.visibility)
@@ -211,7 +243,7 @@ class MainFlowTest {
         assertEquals(View.GONE, drawerBox.visibility)
 
         nav.selectedItemId = R.id.tab_series
-        waitFor("series catalogue") { (content.adapter?.itemCount ?: 0) > 0 }
+        waitFor("series catalogue") { posterCount(content) > 0 }
         assertEquals("Series", header.text.toString())
         menu.performClick(); idle()
         assertEquals("Series", drawerTitle.text.toString())
@@ -234,7 +266,7 @@ class MainFlowTest {
         var activity = controller.get()
         var content = activity.findViewById<RecyclerView>(R.id.contentRecycler)
         layout(activity.findViewById<View>(R.id.rootView))
-        waitFor("live catalogue") { (content.adapter?.itemCount ?: 0) > 0 }
+        waitFor("live catalogue") { channelCount(content) > 0 }
         println("COLD ms=" + (System.currentTimeMillis() - coldStart))
 
         val store = CatalogueStore(ApplicationProvider.getApplicationContext())
@@ -251,11 +283,11 @@ class MainFlowTest {
         activity = controller.get()
         content = activity.findViewById<RecyclerView>(R.id.contentRecycler)
         layout(activity.findViewById<View>(R.id.rootView))
-        waitFor("cached live catalogue") { (content.adapter?.itemCount ?: 0) > 0 }
+        waitFor("cached live catalogue") { channelCount(content) > 0 }
         val warmMs = System.currentTimeMillis() - started
         println("WARM ms=$warmMs rows=${content.adapter?.itemCount} requests=$requestCount")
         assertEquals("a warm start must not call the server", requestsBefore, requestCount)
-        assertEquals(120, content.adapter?.itemCount)
+        assertEquals(120, channelCount(content))
         assertTrue("warm start took $warmMs ms", warmMs < 3_000)
     }
 }

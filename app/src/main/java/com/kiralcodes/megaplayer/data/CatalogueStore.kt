@@ -17,7 +17,8 @@ class CatalogueStore(context: Context) {
         val name: String,
         val image: String?,
         val extra: String?,
-        val categoryId: String
+        val categoryId: String,
+        val added: Long? = null
     )
 
     data class Cached(
@@ -61,7 +62,7 @@ class CatalogueStore(context: Context) {
                 while (line != null) {
                     val parts = line.split('\t')
                     when (parts.firstOrNull()) {
-                        "v1" -> savedAt = parts.getOrNull(1)?.toLongOrNull() ?: 0L
+                        "v1", "v2" -> savedAt = parts.getOrNull(1)?.toLongOrNull() ?: 0L
                         "C" -> if (parts.size >= 3) {
                             categories.add(Category(parts[1], parts[2]))
                         }
@@ -73,7 +74,8 @@ class CatalogueStore(context: Context) {
                                     name = parts[2],
                                     image = parts[3].ifBlank { null },
                                     extra = parts[4].ifBlank { null },
-                                    categoryId = parts[5]
+                                    categoryId = parts[5],
+                                    added = parts.getOrNull(6)?.toLongOrNull()?.takeIf { it > 0L }
                                 )
                             )
                         }
@@ -92,7 +94,7 @@ class CatalogueStore(context: Context) {
         val temp = File(dir, "$section.tmp")
         runCatching {
             temp.bufferedWriter().use { writer ->
-                writer.write("v1\t" + System.currentTimeMillis() + "\n")
+                writer.write("v2\t" + System.currentTimeMillis() + "\n")
                 for (category in categories) {
                     writer.write("C\t" + clean(category.id) + "\t" + clean(category.name) + "\n")
                 }
@@ -100,7 +102,7 @@ class CatalogueStore(context: Context) {
                     writer.write(
                         "I\t" + clean(item.id) + "\t" + clean(item.name) + "\t" +
                             clean(item.image.orEmpty()) + "\t" + clean(item.extra.orEmpty()) + "\t" +
-                            clean(item.categoryId) + "\n"
+                            clean(item.categoryId) + "\t" + (item.added ?: 0L) + "\n"
                     )
                 }
             }
@@ -112,6 +114,11 @@ class CatalogueStore(context: Context) {
     /** Everything goes when the account changes or the credentials stop working. */
     fun clear() {
         runCatching { root.deleteRecursively() }
+    }
+
+    /** Drops the saved lists of one account, for Refresh playlist. */
+    fun clear(key: String) {
+        runCatching { File(root, key).deleteRecursively() }
     }
 
     fun keepOnly(key: String) {

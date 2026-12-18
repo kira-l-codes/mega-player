@@ -15,7 +15,8 @@ data class LiveChannel(
     val name: String,
     val icon: String?,
     val categoryId: String?,
-    val epgChannelId: String?
+    val epgChannelId: String?,
+    val added: Long? = null
 )
 
 data class Movie(
@@ -23,7 +24,9 @@ data class Movie(
     val name: String,
     val poster: String?,
     val rating: String?,
+    val ratingValue: Double?,
     val year: String?,
+    val added: Long?,
     val containerExtension: String,
     val categoryId: String?
 )
@@ -33,7 +36,9 @@ data class Series(
     val name: String,
     val cover: String?,
     val rating: String?,
+    val ratingValue: Double?,
     val year: String?,
+    val added: Long?,
     val genre: String?,
     val plot: String?,
     val categoryId: String?
