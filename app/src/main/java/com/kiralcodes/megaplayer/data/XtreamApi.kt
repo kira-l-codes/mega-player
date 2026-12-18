@@ -6,21 +6,33 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
+import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
+import kotlin.random.Random
 
-/** Talks to an Xtream Codes server (player_api.php) and builds playback URLs. */
+/**
+ * Talks to an Xtream Codes server (player_api.php) and builds playback URLs.
+ *
+ * The data strategy follows what works on large providers: the whole catalogue is fetched once per
+ * kind, categories come from their own endpoint, and the app filters locally. A panel will ban an
+ * address that fires a burst of requests, so at most two go out at a time, and a request that fails
+ * for a passing reason is retried with a growing pause.
+ */
 class XtreamApi(server: String, private val username: String, private val password: String) {
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(CATALOG_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
+
+    private val gate = Semaphore(MAX_PARALLEL)
 
     val base: String = normalize(server)
 
     private fun normalize(raw: String): String {
         var value = raw.trim()
         if (!value.startsWith("http://") && !value.startsWith("https://")) value = "http://$value"
+        value = value.replace(Regex("/(player_api\\.php|get\\.php|panel_api\\.php).*$", RegexOption.IGNORE_CASE), "")
         while (value.endsWith("/")) value = value.dropLast(1)
         return value
     }
@@ -35,14 +47,36 @@ class XtreamApi(server: String, private val username: String, private val passwo
         return builder.build()
     }
 
-    private fun get(url: HttpUrl): String {
-        val request = Request.Builder()
-            .url(url)
-            .header("User-Agent", "MegaPlayer/${BuildConfig.VERSION_NAME}")
-            .build()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            return response.body?.string() ?: throw IOException("Empty response")
+    private fun get(url: HttpUrl, retries: Int = RETRIES): String {
+        var attempt = 0
+        while (true) {
+            try {
+                return execute(url)
+            } catch (error: AuthException) {
+                throw error
+            } catch (error: IOException) {
+                if (attempt >= retries) throw error
+                attempt++
+                Thread.sleep(1000L * (1 shl (attempt - 1)) + Random.nextLong(400))
+            }
+        }
+    }
+
+    private fun execute(url: HttpUrl): String {
+        gate.acquire()
+        try {
+            val request = Request.Builder()
+                .url(url)
+                .header("User-Agent", "MegaPlayer/${BuildConfig.VERSION_NAME}")
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+                val body = response.body?.string()
+                if (body.isNullOrBlank()) throw IOException("Empty response")
+                return body
+            }
+        } finally {
+            gate.release()
         }
     }
 
@@ -52,26 +86,21 @@ class XtreamApi(server: String, private val username: String, private val passwo
     fun liveCategories(): List<Category> =
         XtreamParser.parseCategories(get(apiUrl("get_live_categories")))
 
-    fun liveChannels(categoryId: String?): List<LiveChannel> {
-        val params = if (categoryId.isNullOrBlank()) emptyMap() else mapOf("category_id" to categoryId)
-        return XtreamParser.parseLiveChannels(get(apiUrl("get_live_streams", params)))
-    }
+    /** The whole live catalogue: one request, then the app filters by category locally. */
+    fun liveChannels(): List<LiveChannel> =
+        XtreamParser.parseLiveChannels(get(apiUrl("get_live_streams"), retries = CATALOG_RETRIES))
 
     fun vodCategories(): List<Category> =
         XtreamParser.parseCategories(get(apiUrl("get_vod_categories")))
 
-    fun movies(categoryId: String?): List<Movie> {
-        val params = if (categoryId.isNullOrBlank()) emptyMap() else mapOf("category_id" to categoryId)
-        return XtreamParser.parseMovies(get(apiUrl("get_vod_streams", params)))
-    }
+    fun movies(): List<Movie> =
+        XtreamParser.parseMovies(get(apiUrl("get_vod_streams"), retries = CATALOG_RETRIES))
 
     fun seriesCategories(): List<Category> =
         XtreamParser.parseCategories(get(apiUrl("get_series_categories")))
 
-    fun series(categoryId: String?): List<Series> {
-        val params = if (categoryId.isNullOrBlank()) emptyMap() else mapOf("category_id" to categoryId)
-        return XtreamParser.parseSeries(get(apiUrl("get_series", params)))
-    }
+    fun series(): List<Series> =
+        XtreamParser.parseSeries(get(apiUrl("get_series"), retries = CATALOG_RETRIES))
 
     fun seriesDetail(seriesId: String): SeriesDetail =
         XtreamParser.parseSeriesDetail(get(apiUrl("get_series_info", mapOf("series_id" to seriesId))))
@@ -84,4 +113,11 @@ class XtreamApi(server: String, private val username: String, private val passwo
 
     fun episodeUrl(episodeId: String, extension: String): String =
         "$base/series/$username/$password/$episodeId.$extension"
+
+    private companion object {
+        const val MAX_PARALLEL = 2
+        const val RETRIES = 3
+        const val CATALOG_RETRIES = 1
+        const val CATALOG_TIMEOUT_SECONDS = 90L
+    }
 }

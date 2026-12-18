@@ -20,16 +20,23 @@ object XtreamParser {
 
     private fun JSONObject.number(key: String): Int? = text(key)?.toDoubleOrNull()?.toInt()
 
+    /** Panels sometimes prepend a byte-order mark, a PHP warning or blank lines before the JSON. */
+    private fun payload(body: String, open: Char, close: Char): String? {
+        val trimmed = body.trim().trimStart('\uFEFF')
+        val start = trimmed.indexOf(open)
+        val end = trimmed.lastIndexOf(close)
+        if (start < 0 || end <= start) return null
+        return trimmed.substring(start, end + 1)
+    }
+
     private fun arrayOf(body: String): JSONArray? {
-        val trimmed = body.trim()
-        if (!trimmed.startsWith("[")) return null
-        return runCatching { JSONArray(trimmed) }.getOrNull()
+        val json = payload(body, '[', ']') ?: return null
+        return runCatching { JSONArray(json) }.getOrNull()
     }
 
     private fun objectOf(body: String): JSONObject? {
-        val trimmed = body.trim()
-        if (!trimmed.startsWith("{")) return null
-        return runCatching { JSONObject(trimmed) }.getOrNull()
+        val json = payload(body, '{', '}') ?: return null
+        return runCatching { JSONObject(json) }.getOrNull()
     }
 
     /** Returns the account when the server accepts the login, null when it does not. */

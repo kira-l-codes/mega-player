@@ -3,6 +3,8 @@ package com.kiralcodes.megaplayer.ui
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
@@ -28,6 +30,10 @@ class SettingsActivity : AppCompatActivity() {
     private var updatingLanguage = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
         super.onCreate(savedInstanceState)
         store = SessionStore(this)
         binding = ActivitySettingsBinding.inflate(layoutInflater)

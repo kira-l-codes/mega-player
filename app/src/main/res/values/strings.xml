@@ -61,4 +61,16 @@
     <string name="change_account_confirm">Sign out and use another account?</string>
     <string name="yes">Yes</string>
     <string name="cancel">Cancel</string>
+    <plurals name="channel_count">
+        <item quantity="one">%1$s channel</item>
+        <item quantity="other">%1$s channels</item>
+    </plurals>
+    <plurals name="movie_count">
+        <item quantity="one">%1$s movie</item>
+        <item quantity="other">%1$s movies</item>
+    </plurals>
+    <plurals name="series_count">
+        <item quantity="one">%1$s series</item>
+        <item quantity="other">%1$s series</item>
+    </plurals>
 </resources>

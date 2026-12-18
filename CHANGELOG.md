@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.0 — 2026-12-18
+
+Large-source rewrite, after the first real provider (thousands of channels, movies and series).
+
+- Live, movies and series each load from their own endpoints (`get_live_streams`, `get_vod_streams`,
+  `get_series`) with their own category endpoints. A movie can never appear as a live channel.
+- Each catalogue is fetched once, grouped by category on the phone and cached in memory, so the
+  category chips and tab switches are instant after the first load. Chips show how many items they hold.
+- Loading state shows what is happening instead of a frozen screen; long lists render in pages of 120.
+- At most two requests to the provider at a time, retries with a growing pause, and a 90 second
+  timeout for a whole catalogue: panels ban addresses that send bursts.
+- Panels that put a byte-order mark or a PHP warning before the JSON no longer break parsing.
+- Header stays below the status bar and the notch (real edge-to-edge insets), one title per screen.
+- Cards: movies and series are 2:3 posters with the name on two lines; live rows are a logo, the full
+  name and a LIVE badge that no longer overlaps the text.
+
 ## 0.1.2 — 2026-12-18
 
 - Screens now stay clear of the status bar and the clock (Android 15 draws apps edge to edge).

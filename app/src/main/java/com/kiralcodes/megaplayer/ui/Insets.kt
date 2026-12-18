@@ -5,8 +5,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
 /**
- * Android 15 draws every app edge to edge, so each screen has to keep its own content
- * clear of the status bar (and, where it matters, the navigation bar).
+ * Android 15 draws every app edge to edge, and phones with a notch report that cutout
+ * separately from the status bar. Each screen keeps its content clear of both.
  */
 fun View.applySystemBarInsets(includeTop: Boolean = true, includeBottom: Boolean = false) {
     val initialLeft = paddingLeft
@@ -14,7 +14,9 @@ fun View.applySystemBarInsets(includeTop: Boolean = true, includeBottom: Boolean
     val initialRight = paddingRight
     val initialBottom = paddingBottom
     ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
-        val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+        val bars = insets.getInsets(
+            WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+        )
         view.setPadding(
             initialLeft + if (includeTop) bars.left else 0,
             initialTop + if (includeTop) bars.top else 0,

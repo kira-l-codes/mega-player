@@ -61,4 +61,28 @@
     <string name="change_account_confirm">تطلع وتسجّل دخول بحساب تاني؟</string>
     <string name="yes">نعم</string>
     <string name="cancel">إلغاء</string>
+    <plurals name="channel_count">
+        <item quantity="zero">ما في قنوات</item>
+        <item quantity="one">قناة وحدة</item>
+        <item quantity="two">قناتان</item>
+        <item quantity="few">%1$s قنوات</item>
+        <item quantity="many">%1$s قناة</item>
+        <item quantity="other">%1$s قناة</item>
+    </plurals>
+    <plurals name="movie_count">
+        <item quantity="zero">ما في أفلام</item>
+        <item quantity="one">فيلم واحد</item>
+        <item quantity="two">فيلمان</item>
+        <item quantity="few">%1$s أفلام</item>
+        <item quantity="many">%1$s فيلم</item>
+        <item quantity="other">%1$s فيلم</item>
+    </plurals>
+    <plurals name="series_count">
+        <item quantity="zero">ما في مسلسلات</item>
+        <item quantity="one">مسلسل واحد</item>
+        <item quantity="two">مسلسلان</item>
+        <item quantity="few">%1$s مسلسلات</item>
+        <item quantity="many">%1$s مسلسل</item>
+        <item quantity="other">%1$s مسلسل</item>
+    </plurals>
 </resources>

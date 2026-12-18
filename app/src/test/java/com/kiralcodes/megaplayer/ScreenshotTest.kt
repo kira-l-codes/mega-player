@@ -2,19 +2,27 @@ package com.kiralcodes.megaplayer
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.os.Looper
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.kiralcodes.megaplayer.data.Category
 import com.kiralcodes.megaplayer.data.LiveChannel
-import com.kiralcodes.megaplayer.ui.CategoryAdapter
-import com.kiralcodes.megaplayer.ui.Row
-import com.kiralcodes.megaplayer.ui.RowAdapter
 import com.kiralcodes.megaplayer.databinding.ActivityLoginBinding
 import com.kiralcodes.megaplayer.databinding.ActivityMainBinding
 import com.kiralcodes.megaplayer.databinding.ActivitySettingsBinding
+import com.kiralcodes.megaplayer.ui.CategoryAdapter
+import com.kiralcodes.megaplayer.ui.ChannelAdapter
+import com.kiralcodes.megaplayer.ui.PosterAdapter
+import com.kiralcodes.megaplayer.ui.PosterItem
+import com.kiralcodes.megaplayer.ui.applySystemBarInsets
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -25,8 +33,9 @@ import java.io.File
 import java.io.FileOutputStream
 
 /**
- * Renders the real layouts with sample data so we can look at the screens without a device.
- * Run: gradle :app:testDebugUnitTest --tests '*ScreenshotTest*'
+ * Renders the real layouts with sample data, with a simulated status bar and navigation bar
+ * so the screenshots show what the phone shows. Run with:
+ *   ./gradlew :app:testDebugUnitTest --tests '*ScreenshotTest*'
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w360dp-h800dp-xhdpi")
@@ -38,15 +47,27 @@ class ScreenshotTest {
         return controller.setup().get()
     }
 
-    private fun flush(times: Int = 40) {
+    private fun flush(times: Int = 30) {
         repeat(times) {
             shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(10)
+            Thread.sleep(5)
         }
     }
 
-    private fun capture(name: String, root: View) {
+    private fun simulateBars(root: View, statusBarDp: Int = 28, navBarDp: Int = 48) {
+        val density = root.context.resources.displayMetrics.density
+        val insets = WindowInsetsCompat.Builder()
+            .setInsets(
+                WindowInsetsCompat.Type.systemBars(),
+                Insets.of(0, (statusBarDp * density).toInt(), 0, (navBarDp * density).toInt())
+            )
+            .build()
+        ViewCompat.dispatchApplyWindowInsets(root, insets)
+    }
+
+    private fun capture(name: String, root: View, drawSystemBars: Boolean = true) {
         val metrics = root.context.resources.displayMetrics
+        val density = metrics.density
         val width = metrics.widthPixels
         val height = metrics.heightPixels
         root.measure(
@@ -54,11 +75,34 @@ class ScreenshotTest {
             View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
         )
         root.layout(0, 0, width, height)
-        flush(5)
+        flush(4)
+
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(0xFF0B0D12.toInt())
         root.draw(canvas)
+
+        if (drawSystemBars) {
+            val statusHeight = (28 * density).toInt()
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = 12 * density
+                alpha = 220
+            }
+            canvas.drawText("20:45", 14 * density, statusHeight * 0.72f, paint)
+            val right = width - 14 * density
+            canvas.drawRect(right - 26 * density, statusHeight * 0.42f, right - 4 * density, statusHeight * 0.72f, paint)
+            val navPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                alpha = 90
+            }
+            val barTop = height - (10 * density)
+            canvas.drawRoundRect(
+                width / 2f - 50 * density, barTop, width / 2f + 50 * density, barTop + 3 * density,
+                2 * density, 2 * density, navPaint
+            )
+        }
+
         val dir = File("build/screenshots").apply { mkdirs() }
         FileOutputStream(File(dir, "$name.png")).use {
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
@@ -66,118 +110,126 @@ class ScreenshotTest {
         println("SCREENSHOT $name -> ${File(dir, "$name.png").absolutePath}")
     }
 
-    @Test
-    fun login() {
-        val activity = host()
-        val binding = ActivityLoginBinding.inflate(activity.layoutInflater)
-        activity.setContentView(binding.root)
-        binding.serverInput.setText("http://provider.example:8080")
-        binding.usernameInput.setText("kira")
-        capture("01-login", binding.root)
-    }
-
     private fun categories(): List<Category> = listOf(
         Category("", "All"),
         Category("1", "Lebanon"),
         Category("2", "Sports"),
         Category("3", "News"),
-        Category("4", "Movies"),
+        Category("4", "Cinema"),
         Category("5", "Kids")
     )
 
-    private fun liveRows(): List<Row> = listOf(
-        "LBC", "MTV", "Al Jadeed", "Future TV", "OTV", "Tele Liban",
-        "beIN Sports 1", "beIN Sports 2", "Sky News Arabia", "Al Jazeera"
-    ).mapIndexed { index, name ->
-        Row.Channel(LiveChannel("$index", name, null, "1", null))
-    }
-
-    private fun posterRows(series: Boolean): List<Row> {
-        val names = if (series) {
-            listOf("Breaking Bad", "The Wire", "Succession", "Dark", "Severance", "The Bear",
-                "Chernobyl", "Fargo", "Better Call Saul")
-        } else {
-            listOf("Heat", "The Godfather", "Goodfellas", "Casino", "Pulp Fiction", "Se7en",
-                "The Departed", "Sicario", "Prisoners")
-        }
-        return names.mapIndexed { index, name ->
-            Row.Poster(
+    private fun channels(count: Int): List<LiveChannel> {
+        val names = listOf(
+            "LBC International", "MTV Lebanon", "Al Jadeed", "Future TV", "OTV",
+            "Tele Liban", "beIN Sports 1 HD", "beIN Sports 2 HD", "Sky News Arabia",
+            "Al Jazeera", "MBC 1", "Rotana Cinema", "National Geographic Abu Dhabi"
+        )
+        return (0 until count).map { index ->
+            LiveChannel(
                 id = "$index",
-                title = name,
-                image = null,
-                subtitle = if (series) "2019 · Drama" else "1995 · ★ 8.3",
-                isSeries = series
+                name = names[index % names.size] + " " + (index + 1),
+                icon = null,
+                categoryId = "1",
+                epgChannelId = null
             )
         }
     }
 
-    @Test
-    fun live() {
+    private fun posters(count: Int, series: Boolean): List<PosterItem> {
+        val names = if (series) {
+            listOf("Breaking Bad", "The Wire", "Succession", "Dark", "Severance", "The Bear")
+        } else {
+            listOf("Heat", "The Godfather", "Goodfellas", "Casino", "Pulp Fiction", "Se7en")
+        }
+        return (0 until count).map { index ->
+            PosterItem(
+                id = "$index",
+                title = names[index % names.size] + " " + (index + 1),
+                image = null,
+                subtitle = if (series) "2019 · Drama" else "1995 · ★ 8.3",
+                isSeries = series,
+                categoryId = "1"
+            )
+        }
+    }
+
+    private fun mainScreen(section: Int, items: Int): ActivityMainBinding {
         val activity = host()
         val binding = ActivityMainBinding.inflate(activity.layoutInflater)
         activity.setContentView(binding.root)
+        binding.root.applySystemBarInsets(includeTop = true, includeBottom = false)
+        simulateBars(binding.root)
         binding.accountChip.text = "kira"
         binding.progress.visibility = View.GONE
-        binding.bottomNav.selectedItemId = R.id.tab_live
+        binding.countText.visibility = View.VISIBLE
 
         val categoryAdapter = CategoryAdapter {}
         binding.categoriesRecycler.layoutManager =
-            LinearLayoutManager(activity, androidx.recyclerview.widget.RecyclerView.HORIZONTAL, false)
+            LinearLayoutManager(activity, RecyclerView.HORIZONTAL, false)
         binding.categoriesRecycler.adapter = categoryAdapter
         categoryAdapter.submit(categories(), "")
 
-        val rowAdapter = RowAdapter {}
-        binding.contentRecycler.layoutManager = LinearLayoutManager(activity)
-        binding.contentRecycler.adapter = rowAdapter
-        rowAdapter.submitList(liveRows())
+        when (section) {
+            R.id.tab_live -> {
+                binding.bottomNav.selectedItemId = R.id.tab_live
+                binding.countText.text = "12,480 channels"
+                val adapter = ChannelAdapter {}
+                binding.contentRecycler.layoutManager = LinearLayoutManager(activity)
+                binding.contentRecycler.adapter = adapter
+                adapter.setItems(channels(items))
+            }
+
+            R.id.tab_movies -> {
+                binding.bottomNav.selectedItemId = R.id.tab_movies
+                binding.countText.text = "3,214 movies"
+                val adapter = PosterAdapter {}
+                binding.contentRecycler.layoutManager = GridLayoutManager(activity, 3)
+                binding.contentRecycler.adapter = adapter
+                adapter.setItems(posters(items, series = false))
+            }
+
+            else -> {
+                binding.bottomNav.selectedItemId = R.id.tab_series
+                binding.countText.text = "812 series"
+                val adapter = PosterAdapter {}
+                binding.contentRecycler.layoutManager = GridLayoutManager(activity, 3)
+                binding.contentRecycler.adapter = adapter
+                adapter.setItems(posters(items, series = true))
+            }
+        }
         flush()
+        return binding
+    }
+
+    @Test
+    fun live() {
+        val binding = mainScreen(R.id.tab_live, 14)
         capture("02-live", binding.root)
     }
 
     @Test
     fun movies() {
-        val activity = host()
-        val binding = ActivityMainBinding.inflate(activity.layoutInflater)
-        activity.setContentView(binding.root)
-        binding.accountChip.text = "kira"
-        binding.progress.visibility = View.GONE
-        binding.bottomNav.selectedItemId = R.id.tab_movies
-
-        val categoryAdapter = CategoryAdapter {}
-        binding.categoriesRecycler.layoutManager =
-            LinearLayoutManager(activity, androidx.recyclerview.widget.RecyclerView.HORIZONTAL, false)
-        binding.categoriesRecycler.adapter = categoryAdapter
-        categoryAdapter.submit(categories(), "")
-
-        val rowAdapter = RowAdapter {}
-        binding.contentRecycler.layoutManager = GridLayoutManager(activity, 3)
-        binding.contentRecycler.adapter = rowAdapter
-        rowAdapter.submitList(posterRows(false))
-        flush()
+        val binding = mainScreen(R.id.tab_movies, 12)
         capture("03-movies", binding.root)
     }
 
     @Test
     fun series() {
-        val activity = host()
-        val binding = ActivityMainBinding.inflate(activity.layoutInflater)
-        activity.setContentView(binding.root)
-        binding.accountChip.text = "kira"
-        binding.progress.visibility = View.GONE
-        binding.bottomNav.selectedItemId = R.id.tab_series
-
-        val categoryAdapter = CategoryAdapter {}
-        binding.categoriesRecycler.layoutManager =
-            LinearLayoutManager(activity, androidx.recyclerview.widget.RecyclerView.HORIZONTAL, false)
-        binding.categoriesRecycler.adapter = categoryAdapter
-        categoryAdapter.submit(categories(), "")
-
-        val rowAdapter = RowAdapter {}
-        binding.contentRecycler.layoutManager = GridLayoutManager(activity, 3)
-        binding.contentRecycler.adapter = rowAdapter
-        rowAdapter.submitList(posterRows(true))
-        flush()
+        val binding = mainScreen(R.id.tab_series, 12)
         capture("04-series", binding.root)
+    }
+
+    @Test
+    fun login() {
+        val activity = host()
+        val binding = ActivityLoginBinding.inflate(activity.layoutInflater)
+        activity.setContentView(binding.root)
+        binding.root.applySystemBarInsets(includeTop = true, includeBottom = true)
+        simulateBars(binding.root)
+        binding.serverInput.setText("http://provider.example:8080")
+        binding.usernameInput.setText("kira")
+        capture("01-login", binding.root)
     }
 
     @Test
@@ -185,10 +237,12 @@ class ScreenshotTest {
         val activity = host()
         val binding = ActivitySettingsBinding.inflate(activity.layoutInflater)
         activity.setContentView(binding.root)
+        binding.root.applySystemBarInsets(includeTop = true, includeBottom = true)
+        simulateBars(binding.root)
         binding.serverValue.text = "Server: http://provider.example:8080"
         binding.usernameValue.text = "Username: kira"
         binding.expiresValue.text = "Expires: 13/12/2029"
-        binding.versionText.text = "Version 0.1.2"
+        binding.versionText.text = "Version 0.2.0"
         binding.languageGroup.check(R.id.langSystem)
         capture("05-settings", binding.root)
     }
