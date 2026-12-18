@@ -49,6 +49,7 @@ class MainActivity : AppCompatActivity() {
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.root.applySystemBarInsets(includeTop = true, includeBottom = false)
 
         binding.accountChip.text = store.username
         binding.accountChip.setOnClickListener { openSettings() }

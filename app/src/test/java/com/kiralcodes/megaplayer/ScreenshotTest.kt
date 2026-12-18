@@ -14,6 +14,7 @@ import com.kiralcodes.megaplayer.ui.Row
 import com.kiralcodes.megaplayer.ui.RowAdapter
 import com.kiralcodes.megaplayer.databinding.ActivityLoginBinding
 import com.kiralcodes.megaplayer.databinding.ActivityMainBinding
+import com.kiralcodes.megaplayer.databinding.ActivitySettingsBinding
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -28,7 +29,7 @@ import java.io.FileOutputStream
  * Run: gradle :app:testDebugUnitTest --tests '*ScreenshotTest*'
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = "w411dp-h891dp-xxhdpi")
+@Config(qualifiers = "w360dp-h800dp-xhdpi")
 class ScreenshotTest {
 
     private fun host(): AppCompatActivity {
@@ -45,9 +46,9 @@ class ScreenshotTest {
     }
 
     private fun capture(name: String, root: View) {
-        val density = root.context.resources.displayMetrics.density
-        val width = (411 * density).toInt()
-        val height = (891 * density).toInt()
+        val metrics = root.context.resources.displayMetrics
+        val width = metrics.widthPixels
+        val height = metrics.heightPixels
         root.measure(
             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
@@ -177,5 +178,18 @@ class ScreenshotTest {
         rowAdapter.submitList(posterRows(true))
         flush()
         capture("04-series", binding.root)
+    }
+
+    @Test
+    fun settings() {
+        val activity = host()
+        val binding = ActivitySettingsBinding.inflate(activity.layoutInflater)
+        activity.setContentView(binding.root)
+        binding.serverValue.text = "Server: http://provider.example:8080"
+        binding.usernameValue.text = "Username: kira"
+        binding.expiresValue.text = "Expires: 13/12/2029"
+        binding.versionText.text = "Version 0.1.2"
+        binding.languageGroup.check(R.id.langSystem)
+        capture("05-settings", binding.root)
     }
 }

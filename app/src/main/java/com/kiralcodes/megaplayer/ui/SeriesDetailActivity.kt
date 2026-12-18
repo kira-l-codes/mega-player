@@ -35,6 +35,7 @@ class SeriesDetailActivity : AppCompatActivity() {
 
         binding = ActivitySeriesDetailBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.root.applySystemBarInsets(includeTop = true, includeBottom = true)
 
         binding.titleText.text = intent.getStringExtra(EXTRA_NAME).orEmpty()
         binding.backButton.setOnClickListener { finish() }

@@ -32,6 +32,7 @@ class SettingsActivity : AppCompatActivity() {
         store = SessionStore(this)
         binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.root.applySystemBarInsets(includeTop = true, includeBottom = true)
 
         binding.backButton.setOnClickListener { finish() }
         binding.versionText.text = getString(R.string.settings_version, BuildConfig.VERSION_NAME)

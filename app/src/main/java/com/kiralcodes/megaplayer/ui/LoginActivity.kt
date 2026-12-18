@@ -30,6 +30,7 @@ class LoginActivity : AppCompatActivity() {
         }
         binding = ActivityLoginBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.root.applySystemBarInsets(includeTop = true, includeBottom = true)
 
         store.server?.let { binding.serverInput.setText(it) }
         store.username?.let { binding.usernameInput.setText(it) }

@@ -42,7 +42,7 @@
     <string name="settings_no_expiry">No expiry</string>
     <string name="settings_change_account">Change account</string>
     <string name="settings_language">Language</string>
-    <string name="language_system">Phone language</string>
+    <string name="language_system">System</string>
     <string name="language_english">English</string>
     <string name="language_arabic">العربية</string>
     <string name="settings_updates">Check for updates</string>

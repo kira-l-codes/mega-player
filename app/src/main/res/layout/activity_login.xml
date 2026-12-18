@@ -46,13 +46,13 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="30dp"
-            android:hint="@string/server_label">
+            android:hint="@string/server_label"
+            app:placeholderText="@string/server_hint">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/serverInput"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="@string/server_hint"
                 android:imeOptions="actionNext"
                 android:inputType="textUri"
                 android:maxLines="1" />
