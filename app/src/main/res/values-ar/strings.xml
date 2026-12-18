@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ميجا بلاير</string>
+
+    <string name="login_subtitle">سجّل دخولك باشتراكك: السيرفر، اسم المستخدم وكلمة السر.</string>
+    <string name="server_label">عنوان السيرفر</string>
+    <string name="server_hint">http://example.com:8080</string>
+    <string name="username_label">اسم المستخدم</string>
+    <string name="password_label">كلمة السر</string>
+    <string name="connect">دخول</string>
+    <string name="connecting">عم نسجّل الدخول…</string>
+    <string name="login_missing_fields">عبّي عنوان السيرفر واسم المستخدم وكلمة السر.</string>
+    <string name="login_failed">ما قدرنا نسجّل الدخول. تأكد من عنوان السيرفر وبياناتك وجرّب مرة تانية.</string>
+    <string name="login_expired">هذا الاشتراك منتهي.</string>
+
+    <string name="nav_live">مباشر</string>
+    <string name="nav_movies">أفلام</string>
+    <string name="nav_series">مسلسلات</string>
+    <string name="nav_settings">الإعدادات</string>
+
+    <string name="all_categories">الكل</string>
+    <string name="loading">جارٍ التحميل…</string>
+    <string name="empty_live">ما في قنوات بهذا القسم.</string>
+    <string name="empty_movies">ما في أفلام بهذا القسم.</string>
+    <string name="empty_series">ما في مسلسلات بهذا القسم.</string>
+    <string name="load_failed">ما قدرنا نحمّل. تأكد من الاتصال وجرّب مرة تانية.</string>
+    <string name="retry">إعادة المحاولة</string>
+    <string name="live_badge">مباشر</string>
+    <string name="channel_fallback">قناة</string>
+
+    <string name="episodes">الحلقات</string>
+    <string name="season_number">الموسم %1$d</string>
+    <string name="episode_number">الحلقة %1$d</string>
+    <string name="no_episodes">ما في حلقات لهذا المسلسل.</string>
+
+    <string name="player_error">هذا البث ما اشتغل. جرّب غيره.</string>
+
+    <string name="settings_account">الحساب</string>
+    <string name="settings_server">السيرفر</string>
+    <string name="settings_username">اسم المستخدم</string>
+    <string name="settings_expires">ينتهي</string>
+    <string name="settings_no_expiry">بلا تاريخ انتهاء</string>
+    <string name="settings_change_account">تغيير الحساب</string>
+    <string name="settings_language">اللغة</string>
+    <string name="language_system">لغة الهاتف</string>
+    <string name="language_english">English</string>
+    <string name="language_arabic">العربية</string>
+    <string name="settings_updates">التحقق من التحديثات</string>
+    <string name="settings_about">عن التطبيق</string>
+    <string name="settings_version">الإصدار %1$s</string>
+    <string name="settings_repo">الكود على GitHub</string>
+
+    <string name="update_title">في تحديث جديد</string>
+    <string name="update_message">الإصدار %1$s جاهز للتنزيل.</string>
+    <string name="update_download">تنزيل</string>
+    <string name="update_later">لاحقًا</string>
+    <string name="update_latest">انت على آخر إصدار (%1$s).</string>
+    <string name="update_check_failed">ما قدرنا نتحقق من التحديثات هلق.</string>
+
+    <string name="back">رجوع</string>
+    <string name="change_account_confirm">تطلع وتسجّل دخول بحساب تاني؟</string>
+    <string name="yes">نعم</string>
+    <string name="cancel">إلغاء</string>
+</resources>

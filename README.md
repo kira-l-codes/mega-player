@@ -1,0 +1,55 @@
+# Mega Player
+
+An IPTV player for Android. Sign in with your own Xtream Codes account and watch live TV,
+movies and series on your phone.
+
+Mega Player ships no content and is not affiliated with any provider. You need your own
+subscription: the app asks for the server address, username and password you were given.
+
+## What works today (0.1.0)
+
+- Sign in with an Xtream account (server, username, password); the account stays on the phone.
+- Live TV: channels with their logos, filtered by category.
+- Movies: poster grid, filtered by category.
+- Series: poster grid, then seasons and episodes; tap an episode to play it.
+- Playback with ExoPlayer: HLS live streams, movies and episodes, full screen in landscape.
+- English by default, full Arabic translation, and a language switch in Settings.
+- Update check against GitHub Releases on every app open.
+
+Nothing else yet: no favourites, no EPG guide, no resume-where-you-stopped, no search.
+
+## Install
+
+Download the APK from [Releases](https://github.com/kira-l-codes/mega-player/releases) and
+install it on the phone. Newer releases install over the old one and keep your account.
+
+Android 7.0 (API 24) and newer.
+
+## Build
+
+```
+./gradlew assembleRelease
+```
+
+The release build needs a signing key. Put `keystore.properties` in the project root:
+
+```
+storeFile=/absolute/path/to/mega-player.jks
+storePassword=...
+keyAlias=megaplayer
+keyPassword=...
+```
+
+Without that file the release APK is built unsigned.
+
+## How it is put together
+
+- `data/` — the Xtream Codes client (`player_api.php`), JSON parsing and the saved session.
+- `ui/` — login, browse (live / movies / series), series details, player, settings.
+- `update/` — the GitHub Releases update check.
+
+Kotlin, Android Views, Media3/ExoPlayer, OkHttp, Coil.
+
+## Licence
+
+No licence file yet. The code is here for personal use.
