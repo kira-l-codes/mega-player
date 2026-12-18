@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0 — 2026-12-18
+
+The category drawer, from the design Kira approved.
+
+- One drawer per tab, opened from the menu icon in the header: the tab name and a close button,
+  a search field, and every category with the number of items it holds. The current category is
+  marked with the amber bar and amber text.
+- The chip row is gone. The header names the category you are in, so nothing on the screen does the
+  same job twice.
+- Every category keeps its own scroll position: coming back to a category returns you where you left it.
+- Arabic category rows mirror the Latin ones exactly: name against the right edge, count on the left,
+  amber bar on the right. Latin rows keep their own geometry on the same screen.
+- The drawer is a virtualised list and filters as you type: 50,000 categories open and filter in well
+  under a second on the test source.
+- Long Arabic names wrap to a second line instead of clipping.
+
 ## 0.2.0 — 2026-12-18
 
 Large-source rewrite, after the first real provider (thousands of channels, movies and series).

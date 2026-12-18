@@ -1,0 +1,216 @@
+package com.kiralcodes.megaplayer
+
+import android.os.Looper
+import android.view.View
+import android.widget.EditText
+import android.widget.TextView
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import androidx.test.core.app.ApplicationProvider
+import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.kiralcodes.megaplayer.data.SessionStore
+import com.kiralcodes.megaplayer.ui.MainActivity
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/**
+ * Drives the real browse screen against a mock panel with a large catalogue: thousands of items,
+ * forty categories and long Arabic names. Checks the drawer on every tab, that a category switch is
+ * immediate, and that each category comes back to the scroll position it was left at.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w360dp-h800dp-xhdpi")
+class MainFlowTest {
+
+    private lateinit var server: MockWebServer
+    private val arabic = "النوات الرياضية العربية المباشرة والبطولات والقنوات الوثائقية"
+
+    private fun categoriesJson(): String {
+        val body = StringBuilder("[")
+        for (id in 1..40) {
+            if (id > 1) body.append(',')
+            val name = when (id) {
+                1 -> "Lebanon"
+                2 -> "Sports"
+                3 -> "News"
+                4 -> "Cinema"
+                5 -> arabic
+                else -> if (id % 5 == 0) "قسم عربي طويل جداً رقم $id للاختبار" else "Category $id"
+            }
+            body.append("""{"category_id":"$id","category_name":"$name","parent_id":0}""")
+        }
+        return body.append(']').toString()
+    }
+
+    private fun liveJson(): String {
+        val body = StringBuilder("[")
+        for (i in 1..6000) {
+            if (i > 1) body.append(',')
+            body.append("""{"num":$i,"name":"Channel $i HD","stream_type":"live","stream_id":$i,"stream_icon":"","epg_channel_id":"","category_id":"${(i % 40) + 1}"}""")
+        }
+        return body.append(']').toString()
+    }
+
+    private fun moviesJson(): String {
+        val body = StringBuilder("[")
+        for (i in 1..3000) {
+            if (i > 1) body.append(',')
+            body.append("""{"num":$i,"name":"Movie $i","stream_type":"movie","stream_id":$i,"stream_icon":"","rating":"7.1","rating_5based":3.5,"added":"1600000000","category_id":"${(i % 40) + 1}","container_extension":"mp4","year":"2019"}""")
+        }
+        return body.append(']').toString()
+    }
+
+    private fun seriesJson(): String {
+        val body = StringBuilder("[")
+        for (i in 1..2000) {
+            if (i > 1) body.append(',')
+            body.append("""{"num":$i,"name":"Series $i","series_id":$i,"cover":"","plot":"","cast":"","director":"","genre":"Drama","releaseDate":"2019-01-01","last_modified":"","rating":"8.1","rating_5based":4.0,"backdrop_path":[],"youtube_trailer":"","episode_run_time":"45","category_id":"${(i % 40) + 1}"}""")
+        }
+        return body.append(']').toString()
+    }
+
+    @Before
+    fun setUp() {
+        server = MockWebServer()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val action = request.requestUrl?.queryParameter("action").orEmpty()
+                val body = when (action) {
+                    "get_live_categories", "get_vod_categories", "get_series_categories" -> categoriesJson()
+                    "get_live_streams" -> liveJson()
+                    "get_vod_streams" -> moviesJson()
+                    "get_series" -> seriesJson()
+                    else -> "{}"
+                }
+                return MockResponse().setBody(body)
+            }
+        }
+        server.start()
+        SessionStore(ApplicationProvider.getApplicationContext())
+            .save(server.url("/").toString(), "kira", "secret")
+    }
+
+    @After
+    fun tearDown() {
+        server.shutdown()
+    }
+
+    private fun idle() {
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun waitFor(what: String, timeoutMs: Long = 25_000, condition: () -> Boolean) {
+        val end = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < end) {
+            idle()
+            if (condition()) return
+            Thread.sleep(20)
+        }
+        fail("timed out waiting for $what")
+    }
+
+    private fun layout(view: View, width: Int = 720, height: Int = 1600) {
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+        )
+        view.layout(0, 0, width, height)
+        idle()
+    }
+
+    private fun clickRow(drawer: RecyclerView, position: Int): Long {
+        layout(drawer, 620, 1400)
+        val holder = drawer.findViewHolderForAdapterPosition(position)
+        if (holder == null) {
+            fail("no drawer row at $position")
+            return 0
+        }
+        val started = System.currentTimeMillis()
+        holder.itemView.performClick()
+        val elapsed = System.currentTimeMillis() - started
+        idle()
+        return elapsed
+    }
+
+    @Test
+    fun drawerOnEveryTab() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val activity = controller.get()
+        val root = activity.findViewById<View>(R.id.rootView)
+        val content = activity.findViewById<RecyclerView>(R.id.contentRecycler)
+        val header = activity.findViewById<TextView>(R.id.headerTitle)
+        val drawer = activity.findViewById<RecyclerView>(R.id.drawerRecycler)
+        val drawerBox = activity.findViewById<View>(R.id.drawerContainer)
+        val drawerTitle = activity.findViewById<TextView>(R.id.drawerTitle)
+        val menu = activity.findViewById<View>(R.id.menuButton)
+        val nav = activity.findViewById<BottomNavigationView>(R.id.bottomNav)
+        layout(root)
+
+        waitFor("live catalogue") { (content.adapter?.itemCount ?: 0) > 0 }
+        assertEquals("Live", header.text.toString())
+
+        menu.performClick()
+        idle()
+        assertEquals(View.VISIBLE, drawerBox.visibility)
+        layout(drawer, 620, 1400)
+        assertEquals(41, drawer.adapter?.itemCount)
+        assertEquals("Live", drawerTitle.text.toString())
+
+        val switchMs = clickRow(drawer, 5)
+        assertEquals(arabic, header.text.toString())
+        assertEquals(120, content.adapter?.itemCount)
+        assertTrue("category switch took $switchMs ms", switchMs < 400)
+        assertEquals(View.GONE, drawerBox.visibility)
+
+        layout(content)
+        (content.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(100, 0)
+        layout(content)
+        val before = (content.layoutManager as LinearLayoutManager).findFirstVisibleItemPosition()
+        menu.performClick(); idle(); clickRow(drawer, 2)
+        assertEquals("Sports", header.text.toString())
+        menu.performClick(); idle(); clickRow(drawer, 5)
+        layout(content)
+        val after = (content.layoutManager as LinearLayoutManager).findFirstVisibleItemPosition()
+        println("SCROLL before=$before after=$after")
+        assertEquals(before, after)
+
+        nav.selectedItemId = R.id.tab_movies
+        waitFor("movies catalogue") { (content.adapter?.itemCount ?: 0) > 0 }
+        assertEquals("Movies", header.text.toString())
+        menu.performClick(); idle()
+        assertEquals(View.VISIBLE, drawerBox.visibility)
+        assertEquals("Movies", drawerTitle.text.toString())
+        layout(drawer, 620, 1400)
+        assertEquals(41, drawer.adapter?.itemCount)
+        clickRow(drawer, 1)
+        assertEquals(View.GONE, drawerBox.visibility)
+
+        nav.selectedItemId = R.id.tab_series
+        waitFor("series catalogue") { (content.adapter?.itemCount ?: 0) > 0 }
+        assertEquals("Series", header.text.toString())
+        menu.performClick(); idle()
+        assertEquals("Series", drawerTitle.text.toString())
+        layout(drawer, 620, 1400)
+        assertEquals(41, drawer.adapter?.itemCount)
+
+        val search = activity.findViewById<EditText>(R.id.drawerSearch)
+        search.setText("قسم")
+        idle()
+        val filtered = drawer.adapter?.itemCount ?: 0
+        println("SEARCH hits=$filtered")
+        assertTrue("search returned $filtered rows", filtered in 1..40)
+    }
+}

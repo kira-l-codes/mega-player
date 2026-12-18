@@ -2,8 +2,12 @@ package com.kiralcodes.megaplayer.ui
 
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.View
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -29,6 +33,10 @@ import java.util.Locale
  * Browse screen. Each tab loads its own catalogue once (live, movies and series come from their own
  * endpoints, never a mixed list), keeps it grouped by category in memory, and filters locally, so
  * switching categories or tabs is instant on a source with tens of thousands of items.
+ *
+ * Categories live in one drawer, opened from the header, with the search field and the item count
+ * on every row. The header names the category you are in; there is no second control for the same
+ * job. Every category keeps its own scroll position.
  */
 class MainActivity : AppCompatActivity() {
 
@@ -58,6 +66,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var store: SessionStore
     private lateinit var api: XtreamApi
+    private lateinit var drawerAdapter: DrawerCategoryAdapter
 
     private val channelAdapter = ChannelAdapter { channel ->
         PlayerActivity.start(this, channel.name, api.liveUrl(channel.id))
@@ -71,13 +80,16 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private val categoryAdapter = CategoryAdapter { category -> pickCategory(category) }
-
     private val tabs = HashMap<Section, Tab>()
     private var section = Section.LIVE
     private var loadJob: Job? = null
     private var requestId = 0
     private var shown = 0
+
+    /** Category id -> first visible position and top offset, kept for the current session. */
+    private val scrollPositions = HashMap<String, Pair<Int, Int>>()
+    private var drawerOpen = false
+    private var drawerAll: List<Category> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -94,14 +106,28 @@ class MainActivity : AppCompatActivity() {
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        binding.root.applySystemBarInsets(includeTop = true, includeBottom = false)
+        binding.contentRoot.applySystemBarInsets(includeTop = true, includeBottom = false)
+        binding.drawerPanel.applySystemBarInsets(includeTop = true, includeBottom = true)
 
         binding.accountChip.text = store.username
         binding.accountChip.setOnClickListener { openSettings() }
 
-        binding.categoriesRecycler.layoutManager =
-            LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
-        binding.categoriesRecycler.adapter = categoryAdapter
+        binding.menuButton.setOnClickListener { openDrawer() }
+        binding.drawerClose.setOnClickListener { closeDrawer() }
+        binding.drawerScrim.setOnClickListener { closeDrawer() }
+
+        drawerAdapter = DrawerCategoryAdapter { category ->
+            pickCategory(category)
+            closeDrawer()
+        }
+        binding.drawerRecycler.layoutManager = LinearLayoutManager(this)
+        binding.drawerRecycler.adapter = drawerAdapter
+        binding.drawerSearch.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun afterTextChanged(s: Editable?) = filterDrawer(s?.toString().orEmpty())
+        })
+
         binding.retryButton.setOnClickListener { reload() }
         binding.contentRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
@@ -142,6 +168,17 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (drawerOpen) {
+                    closeDrawer()
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        })
+
         showSection(Section.LIVE)
         UpdateChecker.check(this, announceWhenCurrent = false)
     }
@@ -168,6 +205,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showSection(next: Section) {
+        if (next == section && tabs[next]?.loaded == true) return
+        saveScroll()
         section = next
         val tab = tabs.getOrPut(next) { Tab() }
         binding.contentRecycler.layoutManager =
@@ -175,42 +214,125 @@ class MainActivity : AppCompatActivity() {
         binding.contentRecycler.adapter =
             if (next == Section.LIVE) channelAdapter else posterAdapter
         if (tab.loaded) {
-            showCategories(tab)
             render(tab)
         } else {
-            categoryAdapter.submit(
-                listOf(Category("", getString(R.string.all_categories))),
-                null,
-                emptyMap()
-            )
+            binding.headerTitle.text = sectionTitle(next)
             loadTab(next)
         }
     }
 
     private fun pickCategory(category: Category) {
         val tab = tabs.getOrPut(section) { Tab() }
+        saveScroll()
         tab.selected = category.id.ifBlank { null }
-        categoryAdapter.select(tab.selected)
+        drawerAdapter.select(tab.selected)
         render(tab)
     }
 
     private fun reload() {
+        saveScroll()
         tabs[section] = Tab()
         loadTab(section)
     }
 
-    private fun showCategories(tab: Tab) {
-        val counts = HashMap<String, Int>()
+    // region drawer
+
+    private fun openDrawer() {
+        if (drawerOpen) return
+        drawerOpen = true
+        val tab = tabs[section]
+        binding.drawerTitle.text = sectionTitle(section)
+        binding.drawerSearch.setText("")
+        binding.drawerContainer.visibility = View.VISIBLE
+
+        val width = (resources.displayMetrics.widthPixels * DRAWER_WIDTH).toInt()
+        binding.drawerPanel.layoutParams = binding.drawerPanel.layoutParams.also { it.width = width }
+        binding.drawerPanel.background = drawerBackground()
+        val from = if (isRtlLayout()) width.toFloat() else -width.toFloat()
+        binding.drawerPanel.translationX = from
+        binding.drawerScrim.alpha = 0f
+        binding.drawerPanel.animate().translationX(0f).setDuration(180).start()
+        binding.drawerScrim.animate().alpha(1f).setDuration(180).start()
+
+        drawerAll = listOf(Category("", getString(R.string.all_categories))) +
+            (tab?.categories ?: emptyList())
+        drawerAdapter.submit(drawerAll, tab?.selected, countsFor(tab))
+        val selected = drawerAdapter.selectedPosition()
+        if (selected > 0) binding.drawerRecycler.scrollToPosition(selected)
+    }
+
+    private fun closeDrawer() {
+        if (!drawerOpen) return
+        drawerOpen = false
+        val width = binding.drawerPanel.width.toFloat()
+        val to = if (isRtlLayout()) width else -width
+        binding.drawerPanel.animate().translationX(to).setDuration(160).start()
+        binding.drawerScrim.animate().alpha(0f).setDuration(160).withEndAction {
+            if (!drawerOpen) binding.drawerContainer.visibility = View.GONE
+        }.start()
+        binding.drawerSearch.clearFocus()
+    }
+
+    private fun filterDrawer(query: String) {
+        val tab = tabs[section]
+        val trimmed = query.trim()
+        val filtered = if (trimmed.isEmpty()) {
+            drawerAll
+        } else {
+            drawerAll.filter { it.name.contains(trimmed, ignoreCase = true) }
+        }
+        drawerAdapter.submit(filtered, tab?.selected, countsFor(tab))
+        if (trimmed.isEmpty()) {
+            val selected = drawerAdapter.selectedPosition()
+            if (selected > 0) binding.drawerRecycler.scrollToPosition(selected)
+        }
+    }
+
+    private fun countsFor(tab: Tab?): Map<String, Int> {
+        if (tab == null) return emptyMap()
         val groups: Map<String, List<*>> =
             if (section == Section.LIVE) tab.channelGroups else tab.posterGroups
+        val counts = HashMap<String, Int>()
+        counts[""] = groups[ALL]?.size ?: 0
         for ((key, value) in groups) {
             if (key != ALL) counts[key] = value.size
         }
-        categoryAdapter.submit(
-            listOf(Category("", getString(R.string.all_categories))) + tab.categories,
-            tab.selected,
-            counts
-        )
+        for (category in tab.categories) {
+            if (!counts.containsKey(category.id)) counts[category.id] = 0
+        }
+        return counts
+    }
+
+    private fun drawerBackground(): GradientDrawable {
+        val radius = 18f * resources.displayMetrics.density
+        val radii = if (isRtlLayout()) {
+            floatArrayOf(radius, radius, 0f, 0f, 0f, 0f, radius, radius)
+        } else {
+            floatArrayOf(0f, 0f, radius, radius, radius, radius, 0f, 0f)
+        }
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor(getColor(R.color.surface))
+            cornerRadii = radii
+        }
+    }
+
+    private fun isRtlLayout(): Boolean =
+        resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+
+    // endregion
+
+    private fun sectionTitle(target: Section): String = getString(
+        when (target) {
+            Section.LIVE -> R.string.nav_live
+            Section.MOVIES -> R.string.nav_movies
+            Section.SERIES -> R.string.nav_series
+        }
+    )
+
+    private fun currentTitle(tab: Tab): String {
+        val id = tab.selected ?: return sectionTitle(section)
+        return tab.categories.firstOrNull { it.id == id }?.name ?: sectionTitle(section)
     }
 
     private fun loadTab(target: Section) {
@@ -232,7 +354,6 @@ class MainActivity : AppCompatActivity() {
                 tab.loaded = true
                 tab.selected = null
                 if (target == section) {
-                    showCategories(tab)
                     render(tab)
                 }
             }.onFailure { error ->
@@ -306,6 +427,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun render(tab: Tab) {
         binding.progress.visibility = View.GONE
+        binding.headerTitle.text = currentTitle(tab)
         val key = tab.selected ?: ALL
         val channels = tab.channelGroups[key].orEmpty()
         val posters = tab.posterGroups[key].orEmpty()
@@ -326,10 +448,18 @@ class MainActivity : AppCompatActivity() {
         }
         binding.countText.visibility = View.VISIBLE
 
-        shown = 0
-        if (section == Section.LIVE) channelAdapter.setItems(emptyList())
-        else posterAdapter.setItems(emptyList())
-        appendPage(tab)
+        val saved = scrollPositions[scrollKey(tab)]
+        val start = saved?.first ?: 0
+        shown = minOf(count, maxOf(PAGE_SIZE, start + PAGE_SIZE))
+        if (section == Section.LIVE) {
+            channelAdapter.setItems(if (shown == 0) emptyList() else channels.subList(0, shown))
+        } else {
+            posterAdapter.setItems(if (shown == 0) emptyList() else posters.subList(0, shown))
+        }
+        if (start > 0) {
+            (binding.contentRecycler.layoutManager as? LinearLayoutManager)
+                ?.scrollToPositionWithOffset(start, saved?.second ?: 0)
+        }
 
         if (count == 0) {
             showEmpty(
@@ -342,6 +472,19 @@ class MainActivity : AppCompatActivity() {
         } else {
             binding.emptyState.visibility = View.GONE
         }
+    }
+
+    private fun scrollKey(tab: Tab): String = section.name + ":" + (tab.selected ?: ALL)
+
+    private fun saveScroll() {
+        val tab = tabs[section] ?: return
+        if (!tab.loaded) return
+        val layoutManager = binding.contentRecycler.layoutManager as? LinearLayoutManager ?: return
+        val position = layoutManager.findFirstVisibleItemPosition()
+        if (position == RecyclerView.NO_POSITION) return
+        val view = layoutManager.findViewByPosition(position) ?: return
+        scrollPositions[scrollKey(tab)] =
+            position to (view.top - binding.contentRecycler.paddingTop)
     }
 
     private fun appendPage(current: Tab? = null) {
@@ -394,5 +537,6 @@ class MainActivity : AppCompatActivity() {
         const val PAGE_SIZE = 120
         const val PREFETCH = 12
         const val MOVIE_EXTENSION = "mp4"
+        const val DRAWER_WIDTH = 0.86f
     }
 }

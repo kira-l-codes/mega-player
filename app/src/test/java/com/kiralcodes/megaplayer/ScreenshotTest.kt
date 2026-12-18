@@ -18,7 +18,7 @@ import com.kiralcodes.megaplayer.data.LiveChannel
 import com.kiralcodes.megaplayer.databinding.ActivityLoginBinding
 import com.kiralcodes.megaplayer.databinding.ActivityMainBinding
 import com.kiralcodes.megaplayer.databinding.ActivitySettingsBinding
-import com.kiralcodes.megaplayer.ui.CategoryAdapter
+import com.kiralcodes.megaplayer.ui.DrawerCategoryAdapter
 import com.kiralcodes.megaplayer.ui.ChannelAdapter
 import com.kiralcodes.megaplayer.ui.PosterAdapter
 import com.kiralcodes.megaplayer.ui.PosterItem
@@ -164,11 +164,7 @@ class ScreenshotTest {
         binding.progress.visibility = View.GONE
         binding.countText.visibility = View.VISIBLE
 
-        val categoryAdapter = CategoryAdapter {}
-        binding.categoriesRecycler.layoutManager =
-            LinearLayoutManager(activity, RecyclerView.HORIZONTAL, false)
-        binding.categoriesRecycler.adapter = categoryAdapter
-        categoryAdapter.submit(categories(), "")
+        binding.headerTitle.text = "Live"
 
         when (section) {
             R.id.tab_live -> {
@@ -245,5 +241,74 @@ class ScreenshotTest {
         binding.versionText.text = "Version 0.2.0"
         binding.languageGroup.check(R.id.langSystem)
         capture("05-settings", binding.root)
+    }
+
+    private fun drawerCategories(): List<Category> = listOf(
+        Category("", "All"),
+        Category("1", "Lebanon"),
+        Category("2", "Sports"),
+        Category("3", "News"),
+        Category("4", "Cinema"),
+        Category("5", "Kids"),
+        Category("6", "Music"),
+        Category("7", "Documentary"),
+        Category("8", "النوات الرياضية العربية المباشرة والبطولات"),
+        Category("9", "مسلسلات وبرامج التلفزيون العربي والمنوعات"),
+        Category("10", "أفلام وثائقية باللغة العربية")
+    )
+
+    private fun drawerCounts(selected: String): Map<String, Int> {
+        val counts = HashMap<String, Int>()
+        counts[""] = 12_480
+        listOf(1_204, 612, 88, 2_340, 45, 310, 122, 148, 530, 94).forEachIndexed { index, value ->
+            counts[(index + 1).toString()] = value
+        }
+        return counts
+    }
+
+    private fun drawerScreen(section: Int, title: String, selected: String, query: String = ""): ActivityMainBinding {
+        val binding = mainScreen(section, 12)
+        binding.headerTitle.text = title
+        binding.drawerTitle.text = title
+        binding.drawerContainer.visibility = View.VISIBLE
+        binding.drawerScrim.alpha = 1f
+        val density = binding.root.context.resources.displayMetrics.density
+        binding.drawerPanel.layoutParams = binding.drawerPanel.layoutParams.also {
+            it.width = (binding.root.context.resources.displayMetrics.widthPixels * 0.86f).toInt()
+        }
+        val adapter = DrawerCategoryAdapter {}
+        binding.drawerRecycler.layoutManager = LinearLayoutManager(binding.root.context)
+        binding.drawerRecycler.adapter = adapter
+        val all = drawerCategories()
+        val shown = if (query.isBlank()) all else all.filter { it.name.contains(query, true) }
+        adapter.submit(shown, selected, drawerCounts(selected))
+        binding.drawerSearch.setText(query)
+        binding.drawerSearch.hint = if (query.isBlank()) "Search categories…" else null
+        flush()
+        return binding
+    }
+
+    @Test
+    fun liveDrawer() {
+        val binding = drawerScreen(R.id.tab_live, "Live", "2")
+        capture("06-live-drawer", binding.root)
+    }
+
+    @Test
+    fun moviesDrawer() {
+        val binding = drawerScreen(R.id.tab_movies, "Movies", "4")
+        capture("07-movies-drawer", binding.root)
+    }
+
+    @Test
+    fun seriesDrawer() {
+        val binding = drawerScreen(R.id.tab_series, "Series", "9")
+        capture("08-series-drawer", binding.root)
+    }
+
+    @Test
+    fun drawerSearch() {
+        val binding = drawerScreen(R.id.tab_live, "Live", "2", query = "رياض")
+        capture("09-drawer-search", binding.root)
     }
 }

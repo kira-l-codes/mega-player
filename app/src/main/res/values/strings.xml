@@ -19,6 +19,9 @@
     <string name="nav_settings">Settings</string>
 
     <string name="all_categories">All</string>
+    <string name="menu">Menu</string>
+    <string name="close">Close</string>
+    <string name="search_categories">Search categories…</string>
     <string name="loading">Loading…</string>
     <string name="empty_live">No channels here yet.</string>
     <string name="empty_movies">No movies here yet.</string>

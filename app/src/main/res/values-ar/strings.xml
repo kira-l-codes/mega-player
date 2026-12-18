@@ -19,6 +19,9 @@
     <string name="nav_settings">الإعدادات</string>
 
     <string name="all_categories">الكل</string>
+    <string name="menu">القائمة</string>
+    <string name="close">إغلاق</string>
+    <string name="search_categories">ابحث في الأقسام…</string>
     <string name="loading">جارٍ التحميل…</string>
     <string name="empty_live">ما في قنوات بهذا القسم.</string>
     <string name="empty_movies">ما في أفلام بهذا القسم.</string>
