@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.1 — 2026-12-19
+
+The catalogue stays on the phone, so opening the app no longer waits for the provider.
+
+- Channels, movies and series are saved on the device per account, and the next start shows them at
+  once with their categories and counts. No loading screen when a saved copy exists.
+- The server is only asked again when the saved copy is more than an hour old (the rule Mdluex uses),
+  and that refresh runs in the background at least five seconds after the lists appear, one catalogue
+  at a time, so it never blocks or clears the list you are looking at.
+- If the refresh brings something new, the list updates in place and keeps your category and scroll.
+- A refresh button in the header does the same thing on demand, with a small spinner, without
+  touching the list while it runs.
+- The saved catalogue is cleared when the account changes or the provider stops accepting the login.
+- A saved copy is used when the provider cannot be reached, instead of an error screen.
+
+
 ## 0.3.0 — 2026-12-18
 
 The category drawer, from the design Kira approved.

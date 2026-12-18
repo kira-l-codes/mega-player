@@ -17,6 +17,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.kiralcodes.megaplayer.R
 import com.kiralcodes.megaplayer.data.AuthException
+import com.kiralcodes.megaplayer.data.CatalogueStore
 import com.kiralcodes.megaplayer.data.Category
 import com.kiralcodes.megaplayer.data.LiveChannel
 import com.kiralcodes.megaplayer.data.SessionStore
@@ -25,6 +26,7 @@ import com.kiralcodes.megaplayer.databinding.ActivityMainBinding
 import com.kiralcodes.megaplayer.update.UpdateChecker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -48,6 +50,7 @@ class MainActivity : AppCompatActivity() {
         var posterGroups: Map<String, List<PosterItem>> = emptyMap()
         var selected: String? = null
         var loaded = false
+        var signature: String = ""
     }
 
     private sealed class Loaded {
@@ -67,6 +70,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var store: SessionStore
     private lateinit var api: XtreamApi
     private lateinit var drawerAdapter: DrawerCategoryAdapter
+    private lateinit var catalogue: CatalogueStore
+    private var accountKey: String = ""
 
     private val channelAdapter = ChannelAdapter { channel ->
         PlayerActivity.start(this, channel.name, api.liveUrl(channel.id))
@@ -109,8 +114,12 @@ class MainActivity : AppCompatActivity() {
         binding.contentRoot.applySystemBarInsets(includeTop = true, includeBottom = false)
         binding.drawerPanel.applySystemBarInsets(includeTop = true, includeBottom = true)
 
+        catalogue = CatalogueStore(this)
+        accountKey = catalogue.accountKey(store.server!!, store.username!!)
+
         binding.accountChip.text = store.username
         binding.accountChip.setOnClickListener { openSettings() }
+        binding.refreshButton.setOnClickListener { refresh(section, silent = true) }
 
         binding.menuButton.setOnClickListener { openDrawer() }
         binding.drawerClose.setOnClickListener { closeDrawer() }
@@ -335,36 +344,152 @@ class MainActivity : AppCompatActivity() {
         return tab.categories.firstOrNull { it.id == id }?.name ?: sectionTitle(section)
     }
 
+    /**
+     * The catalogue saved on the phone is shown at once when there is one. The server is only
+     * asked when nothing is saved, or when the saved copy is older than STALE_MS — and then it
+     * runs in the background while the saved list stays on screen.
+     */
     private fun loadTab(target: Section) {
         loadJob?.cancel()
         val token = ++requestId
-        showLoading()
+
+        if (catalogue.exists(accountKey, target.name)) {
+            loadJob = lifecycleScope.launch {
+                val cached = withContext(Dispatchers.IO) {
+                    runCatching { catalogue.load(accountKey, target.name) }.getOrNull()
+                }
+                if (token != requestId) return@launch
+                if (cached == null) {
+                    if (target == section) showLoading()
+                    refresh(target, silent = false)
+                    return@launch
+                }
+                applyCached(target, cached)
+                if (System.currentTimeMillis() - cached.savedAt > STALE_MS) {
+                    refresh(target, silent = true)
+                }
+            }
+        } else {
+            if (target == section) showLoading()
+            refresh(target, silent = false)
+        }
+    }
+
+    private fun applyCached(target: Section, cached: CatalogueStore.Cached) {
+        val tab = tabs.getOrPut(target) { Tab() }
+        if (tab.loaded) return
+        tab.categories = cached.categories
+        if (target == Section.LIVE) {
+            val channels = cached.items.map { item ->
+                LiveChannel(
+                    id = item.id,
+                    name = item.name,
+                    icon = item.image,
+                    categoryId = item.categoryId.ifBlank { null },
+                    epgChannelId = item.extra
+                )
+            }
+            val groups = HashMap<String, List<LiveChannel>>()
+            groups[ALL] = channels
+            channels.groupBy { it.categoryId.orEmpty() }.forEach { (id, list) ->
+                if (id.isNotEmpty()) groups[id] = list
+            }
+            tab.channelGroups = groups
+        } else {
+            val posters = cached.items.map { item ->
+                PosterItem(
+                    id = item.id,
+                    title = item.name,
+                    image = item.image,
+                    subtitle = item.extra,
+                    isSeries = target == Section.SERIES,
+                    categoryId = item.categoryId
+                )
+            }
+            val groups = HashMap<String, List<PosterItem>>()
+            groups[ALL] = posters
+            posters.groupBy { it.categoryId }.forEach { (id, list) ->
+                if (id.isNotEmpty()) groups[id] = list
+            }
+            tab.posterGroups = groups
+        }
+        tab.loaded = true
+        tab.signature = signatureOf(tab)
+        if (target == section) render(tab)
+    }
+
+    /** Fetches one catalogue and saves it. A silent refresh never clears or blocks the list. */
+    private fun refresh(target: Section, silent: Boolean) {
+        loadJob?.cancel()
+        val token = ++requestId
+        if (silent) {
+            setRefreshing(true)
+        } else if (target == section) {
+            showLoading()
+        }
 
         loadJob = lifecycleScope.launch {
+            if (silent) delay(BACKGROUND_REFRESH_DELAY_MS)
             val result = withContext(Dispatchers.IO) { runCatching { fetch(target) } }
+            setRefreshing(false)
             if (token != requestId) return@launch
 
             result.onSuccess { data ->
                 val tab = tabs.getOrPut(target) { Tab() }
+                val previous = tab.signature
                 tab.categories = data.categories
                 when (data) {
                     is Loaded.Channels -> tab.channelGroups = data.groups
                     is Loaded.Posters -> tab.posterGroups = data.groups
                 }
                 tab.loaded = true
-                tab.selected = null
-                if (target == section) {
+                tab.signature = signatureOf(tab)
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        catalogue.save(accountKey, target.name, data.categories, itemsFor(data))
+                        catalogue.keepOnly(accountKey)
+                    }
+                }
+                if (target == section && (!silent || previous != tab.signature)) {
+                    if (silent) saveScroll()
                     render(tab)
                 }
             }.onFailure { error ->
                 if (error is AuthException) {
+                    catalogue.clear()
                     store.clear()
                     goToLogin(signedOut = true)
-                } else if (target == section) {
+                } else if (target == section && !silent) {
                     showFailed()
                 }
             }
         }
+    }
+
+    private fun setRefreshing(active: Boolean) {
+        binding.refreshProgress.visibility = if (active) View.VISIBLE else View.GONE
+        binding.refreshButton.visibility = if (active) View.INVISIBLE else View.VISIBLE
+    }
+
+    private fun itemsFor(data: Loaded): List<CatalogueStore.Item> = when (data) {
+        is Loaded.Channels -> data.groups[ALL].orEmpty().map {
+            CatalogueStore.Item(it.id, it.name, it.icon, it.epgChannelId, it.categoryId.orEmpty())
+        }
+
+        is Loaded.Posters -> data.groups[ALL].orEmpty().map {
+            CatalogueStore.Item(it.id, it.title, it.image, it.subtitle, it.categoryId)
+        }
+    }
+
+    private fun signatureOf(tab: Tab): String {
+        val list: List<*> =
+            if (section == Section.LIVE) tab.channelGroups[ALL].orEmpty() else tab.posterGroups[ALL].orEmpty()
+        val last = when (val item = list.lastOrNull()) {
+            is LiveChannel -> item.id
+            is PosterItem -> item.id
+            else -> ""
+        }
+        return list.size.toString() + ":" + last
     }
 
     /** One request per catalogue, grouped by category id. Categories come from their own endpoint. */
@@ -537,6 +662,8 @@ class MainActivity : AppCompatActivity() {
         const val PAGE_SIZE = 120
         const val PREFETCH = 12
         const val MOVIE_EXTENSION = "mp4"
+        const val STALE_MS = 60 * 60 * 1000L
+        const val BACKGROUND_REFRESH_DELAY_MS = 5_000L
         const val DRAWER_WIDTH = 0.86f
     }
 }

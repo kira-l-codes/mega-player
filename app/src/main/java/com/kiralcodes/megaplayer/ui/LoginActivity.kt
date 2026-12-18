@@ -10,6 +10,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.kiralcodes.megaplayer.R
 import com.kiralcodes.megaplayer.data.AccountInfo
+import com.kiralcodes.megaplayer.data.CatalogueStore
 import com.kiralcodes.megaplayer.data.SessionStore
 import com.kiralcodes.megaplayer.data.XtreamApi
 import com.kiralcodes.megaplayer.databinding.ActivityLoginBinding
@@ -84,6 +85,8 @@ class LoginActivity : AppCompatActivity() {
             showError(getString(R.string.login_expired))
             return
         }
+        // A new account starts from a clean catalogue: the saved lists belong to the old one.
+        CatalogueStore(this).clear()
         store.save(server, username, password)
         openMain()
     }

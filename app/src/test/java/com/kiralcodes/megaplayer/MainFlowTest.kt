@@ -8,6 +8,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ApplicationProvider
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.kiralcodes.megaplayer.data.CatalogueStore
 import com.kiralcodes.megaplayer.data.SessionStore
 import com.kiralcodes.megaplayer.ui.MainActivity
 import okhttp3.mockwebserver.Dispatcher
@@ -36,6 +37,7 @@ import org.robolectric.annotation.Config
 class MainFlowTest {
 
     private lateinit var server: MockWebServer
+    @Volatile private var requestCount = 0
     private val arabic = "النوات الرياضية العربية المباشرة والبطولات والقنوات الوثائقية"
 
     private fun categoriesJson(kind: String, total: Int): String {
@@ -88,6 +90,7 @@ class MainFlowTest {
         server = MockWebServer()
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
+                requestCount++
                 val action = request.requestUrl?.queryParameter("action").orEmpty()
                 val body = when (action) {
                     "get_live_categories" -> categoriesJson("Live", 40)
@@ -102,13 +105,16 @@ class MainFlowTest {
             }
         }
         server.start()
+        CatalogueStore(ApplicationProvider.getApplicationContext()).clear()
         SessionStore(ApplicationProvider.getApplicationContext())
             .save(server.url("/").toString(), "kira", "secret")
     }
 
+    private var serverGone = false
+
     @After
     fun tearDown() {
-        server.shutdown()
+        if (!serverGone) server.shutdown()
     }
 
     private fun idle() {
@@ -219,5 +225,37 @@ class MainFlowTest {
         val filtered = drawer.adapter?.itemCount ?: 0
         println("SEARCH hits=$filtered")
         assertTrue("search returned $filtered rows", filtered in 1..40)
+    }
+
+    @Test
+    fun warmStartShowsTheSavedCatalogueWithoutTheServer() {
+        val coldStart = System.currentTimeMillis()
+        var controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        var activity = controller.get()
+        var content = activity.findViewById<RecyclerView>(R.id.contentRecycler)
+        layout(activity.findViewById<View>(R.id.rootView))
+        waitFor("live catalogue") { (content.adapter?.itemCount ?: 0) > 0 }
+        println("COLD ms=" + (System.currentTimeMillis() - coldStart))
+
+        val store = CatalogueStore(ApplicationProvider.getApplicationContext())
+        val key = store.accountKey(server.url("/").toString(), "kira")
+        waitFor("saved catalogue") { store.exists(key, "LIVE") }
+        controller.pause().stop().destroy()
+
+        server.shutdown()
+        serverGone = true
+        val requestsBefore = requestCount
+
+        val started = System.currentTimeMillis()
+        controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        activity = controller.get()
+        content = activity.findViewById<RecyclerView>(R.id.contentRecycler)
+        layout(activity.findViewById<View>(R.id.rootView))
+        waitFor("cached live catalogue") { (content.adapter?.itemCount ?: 0) > 0 }
+        val warmMs = System.currentTimeMillis() - started
+        println("WARM ms=$warmMs rows=${content.adapter?.itemCount} requests=$requestCount")
+        assertEquals("a warm start must not call the server", requestsBefore, requestCount)
+        assertEquals(120, content.adapter?.itemCount)
+        assertTrue("warm start took $warmMs ms", warmMs < 3_000)
     }
 }
