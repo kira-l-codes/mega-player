@@ -62,11 +62,11 @@ class RowAdapter(private val onClick: (Row) -> Unit) :
             if (hasIcon) {
                 binding.logo.load(channel.icon) {
                     crossfade(true)
-                    placeholder(R.drawable.ic_tv)
-                    error(R.drawable.ic_tv)
+                    placeholder(R.drawable.ic_channel)
+                    error(R.drawable.ic_channel)
                 }
             } else {
-                binding.logo.setImageResource(R.drawable.ic_tv)
+                binding.logo.setImageResource(R.drawable.ic_channel)
             }
             binding.root.setOnClickListener { onClick(Row.Channel(channel)) }
         }

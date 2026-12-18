@@ -15,10 +15,9 @@
         android:id="@+id/logo"
         android:layout_width="52dp"
         android:layout_height="52dp"
-        android:background="@color/surface_alt"
-        android:padding="6dp"
-        android:scaleType="fitCenter"
-        app:shapeAppearanceOverlay="@style/ShapeAppearance.MegaPlayer.Rounded" />
+        android:background="@drawable/bg_logo"
+        android:padding="10dp"
+        android:scaleType="fitCenter" />
 
     <LinearLayout
         android:layout_width="0dp"

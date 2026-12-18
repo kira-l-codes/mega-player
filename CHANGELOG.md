@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 — 2026-12-18
+
+- Channel logos now sit on a rounded tile instead of a white box when the provider has no
+  logo for a channel.
+- Softer placeholder on poster cards so the grid does not look like a wall of white icons.
+
 ## 0.1.0 — 2026-12-18
 
 First build.
