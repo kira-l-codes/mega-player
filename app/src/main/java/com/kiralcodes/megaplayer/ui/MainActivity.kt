@@ -1485,13 +1485,16 @@ class MainActivity : AppCompatActivity() {
         binding.progress.visibility = View.GONE
         binding.countText.visibility = View.GONE
         binding.emptyState.visibility = View.VISIBLE
-        binding.emptyText.text = getString(R.string.load_failed)
+        binding.emptyText.text = getString(R.string.empty_failed_title)
+        binding.emptyHint.text = getString(R.string.load_failed)
+        binding.emptyHint.visibility = View.VISIBLE
         binding.retryButton.visibility = View.VISIBLE
     }
 
     private fun showEmpty(message: Int) {
         binding.emptyState.visibility = View.VISIBLE
         binding.emptyText.text = getString(message)
+        binding.emptyHint.visibility = View.GONE
         binding.retryButton.visibility = View.GONE
     }
 

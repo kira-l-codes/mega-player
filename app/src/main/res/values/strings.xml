@@ -153,4 +153,13 @@
     <string name="more_like_this">More like this</string>
     <string name="settings_hero_motion">Animated hero</string>
     <string name="settings_hero_motion_hint">The artwork at the top rotates through a few titles</string>
+    <string name="player_audio">Audio</string>
+    <string name="player_subtitles">Subtitles</string>
+    <string name="player_aspect">Aspect</string>
+    <string name="player_info">Info</string>
+    <string name="player_off">Off</string>
+    <string name="player_no_tracks">This stream carries no selectable tracks</string>
+    <string name="player_mpv_note">Tracks are chosen by MPV on this engine</string>
+    <string name="empty_failed_title">Can\'t reach your provider</string>
+    <string name="empty_offline_hint">Your saved lists stay available while the connection is down.</string>
 </resources>

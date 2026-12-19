@@ -103,7 +103,94 @@
             android:maxLines="1"
             android:textColor="@color/text"
             android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/engineChip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_chip"
+            android:paddingStart="8dp"
+            android:paddingTop="3dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="3dp"
+            android:textColor="@color/text_dim"
+            android:textSize="10sp"
+            android:visibility="gone" />
     </LinearLayout>
+    <LinearLayout
+        android:id="@+id/playerActions"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_marginStart="10dp"
+        android:layout_marginBottom="10dp"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/audioButton"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:text="@string/player_audio"
+            android:textColor="@color/text"
+            android:textSize="12sp"
+            app:backgroundTint="#66000000" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/subtitlesButton"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginStart="6dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:text="@string/player_subtitles"
+            android:textColor="@color/text"
+            android:textSize="12sp"
+            app:backgroundTint="#66000000" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/aspectButton"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginStart="6dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:text="@string/player_aspect"
+            android:textColor="@color/text"
+            android:textSize="12sp"
+            app:backgroundTint="#66000000" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/infoButton"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginStart="6dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:text="@string/player_info"
+            android:textColor="@color/text"
+            android:textSize="12sp"
+            app:backgroundTint="#66000000" />
+    </LinearLayout>
+
     <LinearLayout
         android:id="@+id/errorPanel"
         android:layout_width="match_parent"

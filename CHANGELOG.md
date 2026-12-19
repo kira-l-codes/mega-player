@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.6.1 — 2026-12-19
+
+Fixes from the first day on a real phone, plus the moving hero.
+
+- Search opens again. Tapping the icon brought the keyboard up over the home screen with no field
+  and no results: the window was panning for the keyboard while the field was still laid out below
+  the hero. The window resizes now, the hero leaves the layout first, and the field takes focus on
+  the next frame. A test opens search on the real activity and checks the field is on screen,
+  focused and has room.
+- Search covers every kind on the first keystroke: the movies and the series are read from the phone
+  (or asked for once) instead of only existing after their tabs had been opened.
+- The hero rotates through the first three Recently added titles that have artwork, in the row's
+  order, every 6 seconds: a 600ms crossfade on two layers, a slow 1.06 zoom while a title is up, the
+  title, meta and Play animating in, and three page dots. A touch stops it and it resumes 8 seconds
+  later, it stops when the screen is not visible, and it is off when the system asks for less motion
+  or when the new "Animated hero" switch in Settings is off.
+- A live hero no longer draws a broken-image glyph: no logo means an empty slate, a logo means the
+  logo sharp over a soft, enlarged copy of itself.
+- "LIVE NOW · Live" reads just "LIVE NOW" when the category repeats the label.
+- Continue watching no longer repeats the time left ("★ 4 · 87 min left · 86 min left"): the saved
+  line is cleaned on display and a resumed title no longer stores it again.
+- Continue watching cards are 2:3 tiles with a two-line title, so the poster is not cropped and the
+  title stops clipping mid-word.
+- The player carries the engine chip, and Audio, Subtitles, Aspect and Info: the audio and subtitle
+  sheet lists what the stream really has with the current one checked, Aspect cycles fit, zoom and
+  fill, Info names the engine, the title and the URL.
+- The update prompt is a card: the app mark, the new version, what changed, one amber button.
+- Empty and offline states carry an icon, a title, a line of explanation and an amber retry.
+
 ## 0.6.0 — 2026-12-19
 
 The Artwork Led redesign, screen by screen, on the direction approved in Stitch. Everything 0.5.1

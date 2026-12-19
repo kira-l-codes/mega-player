@@ -6,12 +6,14 @@ movies and series on your phone.
 Mega Player ships no content and is not affiliated with any provider. You need your own
 subscription: the app asks for the server address, username and password you were given.
 
-## What works today (0.6.0)
+## What works today (0.6.1)
 
 - Several Xtream accounts on one phone: add them with a connection test, switch from the profile
   menu, edit or remove them. Each account keeps its own catalogue, favourites and resume positions.
 - An artwork hero on every home: the channel logo for live, the poster for a movie or a series,
-  the title, one line of meta and a single Play button, with search in its top row.
+  the title, one line of meta and a single Play button, with search in its top row. It rotates
+  through the first few Recently added titles with a crossfade and a slow zoom, stops when you touch
+  it, and can be turned off in Settings.
 - Live TV: channels with their logos, filtered by category, in dense rows with the category on the
   second line.
 - Movies: poster grid, filtered by category.
@@ -31,6 +33,8 @@ subscription: the app asks for the server address, username and password you wer
 - Search across everything at once: the matching channels, movies and series, each under its own
   heading. Sort on Movies and Series (provider order, name, top rated, recently added).
 - Favourites: a heart on channel rows, and on a movie's or series' own screen.
+- The player carries the engine chip and Audio / Subtitles / Aspect / Info: the audio and subtitle
+  sheet lists the tracks the stream really has.
 - Playback with two engines: Media3 ExoPlayer (every extractor, FFmpeg audio decoders for AC3/EAC3/DTS)
   as the default, and MPV automatically when ExoPlayer cannot open a stream. The handoff keeps the
   position, the audio language and the subtitle language.

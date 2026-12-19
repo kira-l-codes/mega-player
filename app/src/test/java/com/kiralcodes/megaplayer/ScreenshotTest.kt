@@ -431,6 +431,41 @@ class ScreenshotTest {
         capture("18-movies-real", binding.root)
     }
 
+    /** The same live home with the phone in Arabic: everything mirrors, nothing clips. */
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w360dp-h800dp-xhdpi")
+    fun liveArabic() {
+        val activity = host()
+        val binding = ActivityMainBinding.inflate(activity.layoutInflater)
+        activity.setContentView(binding.root)
+        binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
+        binding.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
+        simulateBars(binding.root)
+        binding.accountChip.text = "kira20262"
+        binding.progress.visibility = View.GONE
+        binding.countText.visibility = View.GONE
+
+        binding.heroLogo.visibility = View.GONE
+        binding.heroArt.visibility = View.GONE
+        binding.headerTitle.text = "محمد صديق المنشاوي"
+        binding.heroMeta.text = "مباشر الآن"
+        binding.heroMeta.visibility = View.VISIBLE
+        binding.playButton.visibility = View.VISIBLE
+
+        val adapter = ChannelAdapter(onClick = {}, subtitle = { "قرآن كريم" })
+        binding.contentRecycler.layoutManager = LinearLayoutManager(activity)
+        binding.contentRecycler.adapter = adapter
+        adapter.setItems(
+            listOf(
+                LiveChannel("1", "محمد صديق المنشاوي", null, "1", null),
+                LiveChannel("2", "أحمد بن علي العجمي", null, "1", null),
+                LiveChannel("3", "قناة السنة النبوية", null, "1", null)
+            )
+        )
+        flush()
+        capture("19-live-ar", binding.root)
+    }
+
     @Test
     fun channelInfo() {
         val activity = host()

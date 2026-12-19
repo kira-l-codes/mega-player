@@ -25,7 +25,7 @@ object UpdateChecker {
     private const val LATEST_RELEASE =
         "https://api.github.com/repos/kira-l-codes/mega-player/releases/latest"
 
-    data class Release(val version: String, val apkUrl: String)
+    data class Release(val version: String, val apkUrl: String, val notes: String? = null)
 
     private val client = OkHttpClient()
 
@@ -49,7 +49,8 @@ object UpdateChecker {
                     break
                 }
             }
-            if (tag.isEmpty() || apk.isNullOrBlank()) null else Release(tag, apk)
+            val notes = json.optString("body").takeIf { it.isNotBlank() }
+            if (tag.isEmpty() || apk.isNullOrBlank()) null else Release(tag, apk, notes)
         }
     }
 
@@ -75,14 +76,7 @@ object UpdateChecker {
                 return@launch
             }
             if (isNewer(release.version, BuildConfig.VERSION_NAME)) {
-                MaterialAlertDialogBuilder(activity)
-                    .setTitle(R.string.update_title)
-                    .setMessage(activity.getString(R.string.update_message, release.version))
-                    .setPositiveButton(R.string.update_download) { _, _ ->
-                        open(activity, release.apkUrl)
-                    }
-                    .setNegativeButton(R.string.update_later, null)
-                    .show()
+                showCard(activity, release)
             } else if (announceWhenCurrent) {
                 Toast.makeText(
                     activity,
@@ -91,6 +85,31 @@ object UpdateChecker {
                 ).show()
             }
         }
+    }
+
+    /** The update card: what is new, one amber button, and Later. */
+    private fun showCard(activity: AppCompatActivity, release: Release) {
+        val view = activity.layoutInflater.inflate(R.layout.dialog_update, null)
+        view.findViewById<android.widget.TextView>(R.id.updateVersion).text =
+            activity.getString(R.string.update_message, release.version)
+        val notes = release.notes.orEmpty().trim()
+        val notesView = view.findViewById<android.widget.TextView>(R.id.updateNotes)
+        if (notes.isNotEmpty()) {
+            notesView.text = notes.take(400)
+            notesView.visibility = android.view.View.VISIBLE
+        }
+        val dialog = MaterialAlertDialogBuilder(activity)
+            .setView(view)
+            .create()
+        view.findViewById<android.view.View>(R.id.updateDownload).setOnClickListener {
+            dialog.dismiss()
+            open(activity, release.apkUrl)
+        }
+        view.findViewById<android.view.View>(R.id.updateLater).setOnClickListener {
+            dialog.dismiss()
+        }
+        dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
     }
 
     fun open(context: Context, url: String) {

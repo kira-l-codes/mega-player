@@ -20,6 +20,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackGroup
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import com.kiralcodes.megaplayer.R
@@ -127,6 +128,10 @@ class PlayerActivity : AppCompatActivity() {
         showTitle(opened)
 
         binding.backButton.setOnClickListener { finish() }
+        binding.audioButton.setOnClickListener { showTracks(showAudio = true) }
+        binding.subtitlesButton.setOnClickListener { showTracks(showAudio = false) }
+        binding.aspectButton.setOnClickListener { cycleAspect() }
+        binding.infoButton.setOnClickListener { showInfo() }
         binding.mpvSurface.setOnClickListener { toggleMpvControls() }
         binding.mpvBack.setOnClickListener { mpv?.seekBy(-settings.seekSeconds * 1000L) }
         binding.mpvForward.setOnClickListener { mpv?.seekBy(settings.seekSeconds * 1000L) }
@@ -190,6 +195,8 @@ class PlayerActivity : AppCompatActivity() {
             onEnded = { onEnded() }
         ).also { exo = it }
         active = engine
+        binding.engineChip.text = "ExoPlayer"
+        binding.engineChip.visibility = View.VISIBLE
         engine.start(item, startMs, null, null)
         pendingStartMs = 0L
     }
@@ -211,6 +218,8 @@ class PlayerActivity : AppCompatActivity() {
             onFailure = { reason -> onMpvFailure(reason) }
         ).also { mpv = it }
         active = engine
+        binding.engineChip.text = "MPV"
+        binding.engineChip.visibility = View.VISIBLE
         engine.start(item, startMs, audio, subs)
         pendingStartMs = 0L
     }
@@ -327,6 +336,7 @@ class PlayerActivity : AppCompatActivity() {
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         binding.topBar.visibility = if (isInPictureInPictureMode) View.GONE else View.VISIBLE
+        binding.playerActions.visibility = if (isInPictureInPictureMode) View.GONE else View.VISIBLE
         binding.mpvControls.visibility = View.GONE
         binding.engineNote.visibility = View.GONE
         if (isInPictureInPictureMode) binding.errorPanel.visibility = View.GONE
@@ -381,6 +391,144 @@ class PlayerActivity : AppCompatActivity() {
         )
     }
 
+    /** One selectable track, with the words the sheet shows for it. */
+    private data class TrackChoice(val group: TrackGroup, val index: Int, val label: String)
+
+    private fun audioTracks(player: ExoPlayer): List<TrackChoice> = tracksOf(player, C.TRACK_TYPE_AUDIO)
+
+    private fun subtitleTracks(player: ExoPlayer): List<TrackChoice> =
+        tracksOf(player, C.TRACK_TYPE_TEXT)
+
+    private fun tracksOf(player: ExoPlayer, type: Int): List<TrackChoice> {
+        val out = ArrayList<TrackChoice>()
+        val groups = player.currentTracks.groups
+        for (group in groups) {
+            if (group.type != type) continue
+            for (index in 0 until group.length) {
+                if (!group.isTrackSupported(index)) continue
+                val format = group.getTrackFormat(index)
+                val label = format.label
+                    ?: format.language
+                    ?: (if (type == C.TRACK_TYPE_AUDIO) "Audio ${out.size + 1}" else "Track ${out.size + 1}")
+                out.add(TrackChoice(group.mediaTrackGroup, index, label))
+            }
+        }
+        return out
+    }
+
+    /**
+     * The audio and subtitle sheet: what the stream really carries, with the current one checked.
+     * ExoPlayer does the switching; MPV picks its own tracks, and the sheet says so there.
+     */
+    private fun showTracks(showAudio: Boolean) {
+        val player = (active as? ExoEngine)?.player
+        if (player == null) {
+            announce(getString(R.string.player_mpv_note))
+            return
+        }
+        val audio = audioTracks(player)
+        val subs = subtitleTracks(player)
+        if (audio.isEmpty() && subs.isEmpty()) {
+            announce(getString(R.string.player_no_tracks))
+            return
+        }
+        val rows = ArrayList<String>()
+        val actions = ArrayList<() -> Unit>()
+        rows.add(getString(R.string.player_audio))
+        actions.add {}
+        audio.forEach { choice ->
+            val on = player.trackSelectionParameters.overrides[choice.group]?.trackIndices?.contains(choice.index) == true
+            rows.add((if (on) "\u2713  " else "     ") + choice.label)
+            actions.add {
+                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                    .setOverrideForType(TrackSelectionOverride(choice.group, choice.index))
+                    .build()
+            }
+        }
+        rows.add(getString(R.string.player_subtitles))
+        actions.add {}
+        val subsOff = player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
+        rows.add((if (subsOff) "\u2713  " else "     ") + getString(R.string.player_off))
+        actions.add {
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                .build()
+        }
+        subs.forEach { choice ->
+            val on = player.trackSelectionParameters.overrides[choice.group]?.trackIndices?.contains(choice.index) == true
+            rows.add((if (on) "\u2713  " else "     ") + choice.label)
+            actions.add {
+                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                    .setOverrideForType(TrackSelectionOverride(choice.group, choice.index))
+                    .build()
+            }
+        }
+        val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(this)
+        val list = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(0, 24, 0, 24)
+        }
+        rows.forEachIndexed { index, row ->
+            val view = android.widget.TextView(this).apply {
+                text = row
+                textSize = 15f
+                setTextColor(getColor(if (row == getString(R.string.player_audio) || row == getString(R.string.player_subtitles)) R.color.text_dim else R.color.text))
+                setPadding(48, 28, 48, 28)
+                isClickable = true
+                setOnClickListener {
+                    actions[index].invoke()
+                    sheet.dismiss()
+                }
+            }
+            list.addView(view)
+        }
+        val scroll = android.widget.ScrollView(this).apply { addView(list) }
+        sheet.setContentView(scroll)
+        sheet.show()
+        if (!showAudio && subs.isNotEmpty()) {
+            // Nothing to scroll to: the sheet lists both kinds in one place, in a fixed order.
+        }
+    }
+
+    /** Fit, fill, zoom: the three ways the same picture can sit in the window. */
+    private fun cycleAspect() {
+        val view = binding.playerView
+        view.resizeMode = when (view.resizeMode) {
+            androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT ->
+                androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+
+            androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM ->
+                androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
+
+            else -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+        }
+        announce(
+            when (view.resizeMode) {
+                androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> "Zoom"
+                androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL -> "Fill"
+                else -> "Fit"
+            }
+        )
+    }
+
+    private fun showInfo() {
+        val item = media ?: return
+        val engine = active?.name ?: "-"
+        announce("$engine · ${item.title} · ${item.url}")
+    }
+
+    private fun announce(text: String) {
+        binding.engineNote.text = text
+        binding.engineNote.visibility = View.VISIBLE
+        binding.engineNote.alpha = 1f
+        binding.engineNote.postDelayed({
+            binding.engineNote.animate().alpha(0f).setDuration(400).withEndAction {
+                binding.engineNote.visibility = View.GONE
+            }
+        }, 2200)
+    }
+
     private fun readMedia(): PlaybackMedia = PlaybackMedia(
         type = intent.getStringExtra(EXTRA_TYPE).orEmpty().ifBlank { "movie" },
         id = intent.getStringExtra(EXTRA_ID).orEmpty(),
@@ -401,7 +549,7 @@ class PlayerActivity : AppCompatActivity() {
 
         // Every extractor ExoPlayer has, the FFmpeg audio decoders preferred, and a software
         // decoder retry when the hardware one refuses a stream.
-        private val player: ExoPlayer = ExoPlayer.Builder(
+        val player: ExoPlayer = ExoPlayer.Builder(
             this@PlayerActivity,
             DefaultRenderersFactory(this@PlayerActivity)
                 .setEnableDecoderFallback(true)
