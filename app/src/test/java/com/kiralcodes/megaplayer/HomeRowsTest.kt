@@ -213,7 +213,7 @@ class HomeRowsTest {
     }
 
     @Test
-    fun searchStaysInsideTheCurrentCategory() {
+    fun searchFindsMatchesInEveryKind() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         val activity = controller.get()
         layout(activity.findViewById(R.id.rootView))
@@ -223,14 +223,17 @@ class HomeRowsTest {
         activity.findViewById<EditText>(R.id.searchField).setText("Movie 7")
         idle()
         val shown = items(activity)
-        assertTrue("rows must step aside while searching", shown.none { it is HomeItem.Header })
-        assertTrue(shown.isNotEmpty())
+        // One search covers the channels, the movies and the series, each under its own heading,
+        // so a name is never missed because it sat in another tab.
+        assertTrue("the matching kind gets its heading", shown.any { it is HomeItem.Header })
+        val cells = shown.filterIsInstance<HomeItem.PosterCell>()
+        assertTrue(cells.isNotEmpty())
+        assertTrue(cells.all { it.poster.title.contains("Movie 7") })
         assertTrue(
-            shown.all {
-                it is HomeItem.PosterCell && it.poster.title.contains("Movie 7")
-            }
+            "nothing that does not match is listed",
+            shown.filterIsInstance<HomeItem.ChannelLine>()
+                .all { it.channel.name.contains("Movie 7") }
         )
-        assertEquals(1, shown.size)
     }
 
     @Test

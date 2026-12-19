@@ -20,6 +20,8 @@ import com.kiralcodes.megaplayer.databinding.ActivityMainBinding
 import com.kiralcodes.megaplayer.databinding.ActivitySettingsBinding
 import com.kiralcodes.megaplayer.ui.DrawerCategoryAdapter
 import com.kiralcodes.megaplayer.ui.ChannelAdapter
+import com.kiralcodes.megaplayer.ui.HomeAdapter
+import com.kiralcodes.megaplayer.ui.HomeItem
 import com.kiralcodes.megaplayer.ui.PosterAdapter
 import com.kiralcodes.megaplayer.ui.PosterItem
 import com.kiralcodes.megaplayer.ui.applySystemBarInsets
@@ -226,6 +228,102 @@ class ScreenshotTest {
         binding.playButton.visibility = View.VISIBLE
     }
 
+
+    @Test
+    fun movieDetail() {
+        val activity = host()
+        val binding = com.kiralcodes.megaplayer.databinding.ActivityMovieDetailBinding
+            .inflate(activity.layoutInflater)
+        activity.setContentView(binding.root)
+        binding.heroTop.applySystemBarInsets(includeTop = true, includeBottom = false)
+        simulateBars(binding.root)
+
+        binding.hero.setImageBitmap(artwork())
+        binding.titleText.text = "Dune: Part Two"
+        binding.metaText.text = "2024 · 2h 46m · Sci-Fi · 8.5"
+        binding.plotText.text =
+            "Paul Atreides unites with Chani and the Fremen while on a warpath of revenge " +
+                "against the conspirators who destroyed his family, facing a choice between " +
+                "the love of his life and the fate of the universe."
+        binding.castTitle.visibility = View.VISIBLE
+        binding.castText.visibility = View.VISIBLE
+        binding.castText.text = "Timothée Chalamet, Zendaya, Rebecca Ferguson, Javier Bardem"
+        binding.progress.visibility = View.GONE
+        binding.moreTitle.visibility = View.VISIBLE
+        binding.moreRecycler.visibility = View.VISIBLE
+        val adapter = PosterAdapter(onClick = {})
+        binding.moreRecycler.layoutManager =
+            LinearLayoutManager(activity, LinearLayoutManager.HORIZONTAL, false)
+        binding.moreRecycler.adapter = adapter
+        adapter.setItems(posters(6, series = false))
+        flush()
+        capture("15-movie-detail", binding.root)
+    }
+
+    @Test
+    fun searchResults() {
+        val activity = host()
+        val binding = ActivityMainBinding.inflate(activity.layoutInflater)
+        activity.setContentView(binding.root)
+        binding.root.applySystemBarInsets(includeTop = true, includeBottom = false)
+        simulateBars(binding.root)
+        binding.accountChip.text = "kira"
+        binding.progress.visibility = View.GONE
+        binding.headerTitle.text = "Live"
+        binding.heroMeta.visibility = View.GONE
+        binding.playButton.visibility = View.GONE
+        binding.hero.visibility = View.GONE
+        binding.heroLogo.visibility = View.GONE
+        binding.searchRow.visibility = View.VISIBLE
+        binding.searchRow.setPadding(0, (28 * activity.resources.displayMetrics.density).toInt(), 0, 0)
+        binding.searchField.setText("bein")
+        binding.countText.visibility = View.VISIBLE
+        binding.countText.text = "24 results"
+
+        val adapter = HomeAdapter(
+            onChannel = {},
+            onPoster = {},
+            onResume = {},
+            onSeeAll = {},
+            onBack = {},
+            isFavourite = { false },
+            onFavourite = {},
+            channelSubtitle = { "Sports" }
+        )
+        binding.contentRecycler.layoutManager = LinearLayoutManager(activity)
+        binding.contentRecycler.adapter = adapter
+        adapter.submit(
+            listOf(
+                HomeItem.Header("Channels", null),
+                HomeItem.ChannelLine(channels(3)[0]),
+                HomeItem.ChannelLine(channels(3)[1]),
+                HomeItem.ChannelLine(channels(3)[2]),
+                HomeItem.Header("Movies", null),
+                HomeItem.PosterRow(posters(3, series = false)),
+                HomeItem.Header("Series", null),
+                HomeItem.PosterRow(posters(3, series = true))
+            )
+        )
+        flush()
+        capture("16-search", binding.root)
+    }
+
+    /** A stand-in for a poster, so a screenshot shows the shape of the artwork area. */
+    private fun artwork(): Bitmap {
+        val width = 360
+        val height = 480
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.shader = android.graphics.LinearGradient(
+            0f, 0f, width.toFloat(), height.toFloat(),
+            intArrayOf(0xFF4A3520.toInt(), 0xFF232C3C.toInt(), 0xFF0B0D12.toInt()),
+            null,
+            android.graphics.Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+        return bitmap
+    }
 
     @Test
     fun channelInfo() {

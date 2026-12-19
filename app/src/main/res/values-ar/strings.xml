@@ -154,4 +154,13 @@
     <string name="accounts_count">%1$d حسابات</string>
     <string name="channel_info_today">اليوم</string>
     <string name="channel_info_no_schedule">لا يوجد جدول لهذه القناة</string>
+    <string name="test_connection">فحص الاتصال</string>
+    <string name="connected">متصل</string>
+    <string name="connected_detail">%1$s · ينتهي %2$s</string>
+    <string name="connected_no_expiry">%1$s · بلا تاريخ انتهاء</string>
+    <string name="search_channels">القنوات</string>
+    <string name="search_movies">الأفلام</string>
+    <string name="search_series">المسلسلات</string>
+    <string name="cast_label">الممثلون</string>
+    <string name="more_like_this">أعمال مشابهة</string>
 </resources>

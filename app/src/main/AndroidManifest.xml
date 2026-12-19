@@ -17,6 +17,7 @@
         <activity
             android:name=".ui.LoginActivity"
             android:exported="true"
+            android:theme="@style/Theme.MegaPlayer.Launch"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -30,6 +31,10 @@
 
         <activity
             android:name=".ui.SeriesDetailActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.MovieDetailActivity"
             android:exported="false" />
 
         <activity

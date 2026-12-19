@@ -288,17 +288,14 @@ class MainActivity : AppCompatActivity() {
         if (poster.isSeries) {
             SeriesDetailActivity.start(this, poster.id, poster.title, poster.image)
         } else {
-            PlayerActivity.start(
+            MovieDetailActivity.start(
                 this,
-                PlaybackMedia(
-                    type = "movie",
-                    id = poster.id,
-                    ext = poster.ext,
-                    title = poster.title,
-                    subtitle = poster.subtitle,
-                    image = poster.image,
-                    url = api.movieUrl(poster.id, poster.ext)
-                )
+                poster.id,
+                poster.title,
+                poster.image,
+                poster.subtitle,
+                poster.categoryId,
+                poster.ext
             )
         }
     }
@@ -870,17 +867,30 @@ class MainActivity : AppCompatActivity() {
     private fun buildItems(tab: Tab): List<HomeItem> {
         val out = ArrayList<HomeItem>()
         if (query.isNotEmpty()) {
+            // One search, every kind: the channels, the movies and the series that match, each
+            // under its own heading, so a name is never missed because it sat in another tab.
             val q = query
-            if (section == Section.LIVE) {
-                channelsOf(tab).asSequence()
-                    .filter { it.name.contains(q, ignoreCase = true) }
-                    .take(shown)
-                    .forEach { out.add(HomeItem.ChannelLine(it)) }
-            } else {
-                sortedPosters(tab).asSequence()
-                    .filter { it.title.contains(q, ignoreCase = true) }
-                    .take(shown)
-                    .forEach { out.add(HomeItem.PosterCell(it)) }
+            val perKind = if (shown > SEARCH_PER_KIND) SEARCH_PER_KIND else shown
+            val channels = channelsOf(tabs[Section.LIVE] ?: tab)
+                .filter { it.name.contains(q, ignoreCase = true) }
+                .take(perKind)
+            if (channels.isNotEmpty()) {
+                out.add(HomeItem.Header(getString(R.string.search_channels), null))
+                channels.forEach { out.add(HomeItem.ChannelLine(it)) }
+            }
+            val movies = sortedPosters(tabs[Section.MOVIES] ?: tab)
+                .filter { !it.isSeries && it.title.contains(q, ignoreCase = true) }
+                .take(perKind)
+            if (movies.isNotEmpty()) {
+                out.add(HomeItem.Header(getString(R.string.search_movies), null))
+                movies.forEach { out.add(HomeItem.PosterCell(it)) }
+            }
+            val series = sortedPosters(tabs[Section.SERIES] ?: tab)
+                .filter { it.isSeries && it.title.contains(q, ignoreCase = true) }
+                .take(perKind)
+            if (series.isNotEmpty()) {
+                out.add(HomeItem.Header(getString(R.string.search_series), null))
+                series.forEach { out.add(HomeItem.PosterCell(it)) }
             }
             return out
         }
@@ -1024,10 +1034,27 @@ class MainActivity : AppCompatActivity() {
         if (showing) {
             binding.searchField.setText("")
             binding.searchRow.visibility = View.GONE
+            setSearchMode(false)
         } else {
             binding.searchRow.visibility = View.VISIBLE
+            setSearchMode(true)
             binding.searchField.requestFocus()
         }
+    }
+
+    /**
+     * While a search is open the artwork hero steps aside: the field belongs at the top of the
+     * screen, above the results, with nothing decorative in front of it.
+     */
+    private fun setSearchMode(on: Boolean) {
+        binding.hero.visibility = if (on) View.GONE else View.VISIBLE
+        val top = if (on) statusBarHeight() else 0
+        binding.searchRow.setPadding(0, top, 0, 0)
+    }
+
+    private fun statusBarHeight(): Int {
+        val id = resources.getIdentifier("status_bar_height", "dimen", "android")
+        return if (id > 0) resources.getDimensionPixelSize(id) else 0
     }
 
     private fun sortLabel(sort: Sort): String = getString(R.string.sort) + " · " + getString(
@@ -1181,5 +1208,8 @@ class MainActivity : AppCompatActivity() {
         const val ROW_CONTINUE = "continue"
         const val ROW_RECENT = "recent"
         const val ROW_TOP = "top"
+
+        /** How many of each kind a search shows before the user narrows it. */
+        const val SEARCH_PER_KIND = 8
     }
 }

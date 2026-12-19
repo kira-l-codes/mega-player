@@ -199,7 +199,17 @@ object XtreamParser {
         val extension = data.text("container_extension")
         val direct = data.text("direct_source")
         if (extension == null && direct == null) return null
-        return VodInfo(containerExtension = extension, directSource = direct)
+        val info = root.optJSONObject("info")
+        return VodInfo(
+            containerExtension = extension,
+            directSource = direct,
+            plot = info?.text("plot") ?: info?.text("description"),
+            cast = info?.text("cast") ?: info?.text("actors"),
+            genre = info?.text("genre"),
+            duration = info?.text("duration") ?: info?.text("episode_run_time"),
+            releaseDate = info?.text("releasedate") ?: info?.text("releaseDate"),
+            rating = info?.text("rating")
+        )
     }
 
     /** Series details come back with an episodes object keyed by season number. */

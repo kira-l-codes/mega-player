@@ -45,7 +45,16 @@ data class Series(
 )
 
 /** What the panel says about one movie when asked directly. */
-data class VodInfo(val containerExtension: String?, val directSource: String?)
+data class VodInfo(
+    val containerExtension: String?,
+    val directSource: String?,
+    val plot: String? = null,
+    val cast: String? = null,
+    val genre: String? = null,
+    val duration: String? = null,
+    val releaseDate: String? = null,
+    val rating: String? = null
+)
 
 data class Episode(
     val id: String,

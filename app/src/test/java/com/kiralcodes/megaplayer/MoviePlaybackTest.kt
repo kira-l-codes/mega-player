@@ -17,6 +17,7 @@ import com.kiralcodes.megaplayer.data.XtreamApi
 import com.kiralcodes.megaplayer.ui.HomeAdapter
 import com.kiralcodes.megaplayer.ui.HomeItem
 import com.kiralcodes.megaplayer.ui.MainActivity
+import com.kiralcodes.megaplayer.ui.MovieDetailActivity
 import com.kiralcodes.megaplayer.ui.MovieSource
 import com.kiralcodes.megaplayer.ui.PlaybackFailure
 import com.kiralcodes.megaplayer.ui.PlaybackMedia
@@ -159,7 +160,14 @@ class MoviePlaybackTest {
     fun anMkvMovieIsOpenedAsMkv() {
         val activity = openMovies()
         clickPoster(activity, "الجواهرجي")
-        val started = shadowOf(activity).nextStartedActivity
+        // The poster now opens the movie's own screen, which keeps the panel's container
+        // extension; Play there starts the stream with that extension.
+        val detail = shadowOf(activity).nextStartedActivity
+        assertEquals(MovieDetailActivity::class.java.name, detail?.component?.className)
+        assertEquals("mkv", detail?.getStringExtra("movie_ext"))
+        val screen = Robolectric.buildActivity(MovieDetailActivity::class.java, detail).setup().get()
+        screen.findViewById<View>(R.id.playButton).performClick()
+        val started = shadowOf(screen).nextStartedActivity
         assertEquals("mkv", started?.getStringExtra("ext"))
         assertEquals("$base/movie/kira/secret/101.mkv", started?.getStringExtra("url"))
     }
@@ -168,7 +176,11 @@ class MoviePlaybackTest {
     fun anMp4MovieStaysMp4() {
         val activity = openMovies()
         clickPoster(activity, "Dune: Part Two")
-        val started = shadowOf(activity).nextStartedActivity
+        val detail = shadowOf(activity).nextStartedActivity
+        assertEquals(MovieDetailActivity::class.java.name, detail?.component?.className)
+        val screen = Robolectric.buildActivity(MovieDetailActivity::class.java, detail).setup().get()
+        screen.findViewById<View>(R.id.playButton).performClick()
+        val started = shadowOf(screen).nextStartedActivity
         assertEquals("mp4", started?.getStringExtra("ext"))
         assertEquals("$base/movie/kira/secret/102.mp4", started?.getStringExtra("url"))
     }
