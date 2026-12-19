@@ -115,4 +115,18 @@
     <string name="player_error_no_link">The provider has no working link for this title.</string>
     <string name="player_error_format">This stream is in a format the built-in player cannot open.</string>
     <string name="player_error_generic">This stream didn\'t play.</string>
+    <string name="switched_engine">Switched to the second player for this stream.</string>
+    <string name="player_mpv_failed">The second player could not open this stream either.</string>
+    <string name="engine_label">Player engine</string>
+    <string name="engine_auto">Automatic</string>
+    <string name="engine_exo">ExoPlayer</string>
+    <string name="engine_mpv">MPV</string>
+    <string name="playback_section">Playback</string>
+    <string name="auto_play_next">Auto-play next episode</string>
+    <string name="picture_in_picture">Picture-in-picture</string>
+    <string name="seek_step">Seek step</string>
+    <string name="seek_value">%1$d s</string>
+    <string name="audio_passthrough">Audio passthrough</string>
+    <string name="hardware_decoding">Hardware-accelerated decoding</string>
+    <string name="ssa_subtitles">SSA/ASS subtitles</string>
 </resources>

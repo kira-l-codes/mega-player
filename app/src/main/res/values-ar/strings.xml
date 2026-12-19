@@ -127,4 +127,18 @@
     <string name="player_error_no_link">المزوّد لا يوفّر رابطًا يعمل لهذا العنوان.</string>
     <string name="player_error_format">هذا البث بصيغة لا يستطيع المشغل المدمج فتحها.</string>
     <string name="player_error_generic">لم يعمل هذا البث.</string>
+    <string name="switched_engine">انتقل المشغل إلى المشغل الثاني لهذا البث.</string>
+    <string name="player_mpv_failed">المشغل الثاني أيضًا لم يستطع فتح هذا البث.</string>
+    <string name="engine_label">محرك التشغيل</string>
+    <string name="engine_auto">تلقائي</string>
+    <string name="engine_exo">ExoPlayer</string>
+    <string name="engine_mpv">MPV</string>
+    <string name="playback_section">التشغيل</string>
+    <string name="auto_play_next">تشغيل الحلقة التالية تلقائيًا</string>
+    <string name="picture_in_picture">صورة داخل صورة</string>
+    <string name="seek_step">مقدار التقديم والتأخير</string>
+    <string name="seek_value">%1$d ثانية</string>
+    <string name="audio_passthrough">تمرير الصوت كما هو</string>
+    <string name="hardware_decoding">فك الترميز بالهاردوير</string>
+    <string name="ssa_subtitles">ترجمات SSA/ASS</string>
 </resources>

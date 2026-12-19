@@ -240,6 +240,13 @@ class ScreenshotTest {
         binding.expiresValue.text = "Expires: 13/12/2029"
         binding.versionText.text = "Version 0.2.0"
         binding.languageGroup.check(R.id.langSystem)
+        binding.engineValue.text = "Automatic"
+        binding.seekValue.text = "10 s"
+        binding.switchAutoPlayNext.isChecked = true
+        binding.switchPip.isChecked = true
+        binding.switchHardware.isChecked = true
+        binding.switchSsa.isChecked = true
+        binding.switchPassthrough.isChecked = false
         capture("05-settings", binding.root)
     }
 

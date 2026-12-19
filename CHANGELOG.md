@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0 — 2026-12-19
+
+Two engines, so a stream that one refuses plays in the other.
+
+- The built-in engine (Media3 ExoPlayer with every extractor and the FFmpeg audio decoders) stays the
+  default. When it cannot open a stream, the same URL, the same second, the audio language and the
+  subtitle language are handed to MPV, which carries its own demuxers and decoders.
+- The switch is quiet: one small line says it moved to the second player, and it fades on its own.
+- If MPV cannot open the stream either, the screen says so and keeps the position saved, so the title
+  resumes where it stopped once the provider or the file is fixed.
+- A Playback section in Settings: player engine (Automatic / ExoPlayer / MPV), auto-play next episode,
+  picture-in-picture, seek step, audio passthrough, hardware-accelerated decoding, SSA/ASS subtitles.
+- Finishing an episode rolls into the next one at 00:00, and Continue watching follows it.
+- Picture-in-picture when leaving the player.
+- arm64 only: 32.5 MB with both engines, against 54 MB with VLC as the second engine.
+
 ## 0.4.2 — 2026-12-19
 
 The first half of the player work: sound where there used to be none.

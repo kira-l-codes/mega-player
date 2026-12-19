@@ -42,7 +42,7 @@ class PlayerSettings(context: Context) {
     companion object {
         const val ENGINE_AUTO = "auto"
         const val ENGINE_EXO = "exo"
-        const val ENGINE_VLC = "vlc"
+        const val ENGINE_MPV = "mpv"
 
         private const val KEY_ENGINE = "engine"
         private const val KEY_AUTOPLAY_NEXT = "auto_play_next"

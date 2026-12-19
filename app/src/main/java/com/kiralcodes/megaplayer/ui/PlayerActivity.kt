@@ -1,23 +1,25 @@
 package com.kiralcodes.megaplayer.ui
 
+import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.Intent
-import android.app.PictureInPictureParams
 import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.view.View
 import android.util.Rational
+import android.view.View
 import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackGroup
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import com.kiralcodes.megaplayer.R
@@ -73,9 +75,7 @@ internal class MovieSource(
     fun corrected(media: PlaybackMedia, info: VodInfo?): PlaybackMedia? {
         if (info == null) return null
         val direct = info.directSource
-        if (!direct.isNullOrBlank()) {
-            return media.copy(url = direct)
-        }
+        if (!direct.isNullOrBlank()) return media.copy(url = direct)
         val ext = info.containerExtension?.trim()?.lowercase().orEmpty()
         if (ext.isEmpty() || ext == media.ext.lowercase()) return null
         return media.copy(ext = ext, url = movieUrl(media.id, ext))
@@ -88,21 +88,23 @@ internal class MovieSource(
 }
 
 /**
- * Plays a channel, a movie or an episode, and remembers where it stopped.
- *
- * The position is written to the active account's own store while it plays, so Continue watching
- * can reopen the title at the same second and another account never sees this one's progress.
+ * Plays a channel, a movie or an episode with the built-in engine first, and hands the same stream
+ * to libmpv when that engine cannot open it. The position, the audio language and the subtitle
+ * language travel with the handoff, so the switch is invisible apart from one quiet line.
  */
 class PlayerActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityPlayerBinding
-    private var player: ExoPlayer? = null
+    private lateinit var settings: PlayerSettings
+    private var exo: ExoEngine? = null
+    private var mpv: MpvEngine? = null
+    private var active: PlaybackEngine? = null
     private var userData: UserDataStore? = null
     private var media: PlaybackMedia? = null
     private var source: MovieSource? = null
     private var correctedOnce = false
+    private var switched = false
     private var pendingStartMs = 0L
-    private lateinit var settings: PlayerSettings
     private val queue = ArrayDeque<PlaybackMedia>()
 
     private val saver = Handler(Looper.getMainLooper())
@@ -122,9 +124,13 @@ class PlayerActivity : AppCompatActivity() {
         val opened = readMedia()
         media = opened
         queue.addAll(EpisodeQueue.decode(intent.getStringExtra(EXTRA_QUEUE)))
-        binding.titleText.text = listOfNotNull(opened.title, opened.subtitle)
-            .joinToString(" · ")
+        showTitle(opened)
+
         binding.backButton.setOnClickListener { finish() }
+        binding.retryButton.setOnClickListener {
+            binding.errorPanel.visibility = View.GONE
+            play(opened)
+        }
 
         val account = AccountStore(this).active()
         userData = account?.let { UserDataStore(this, it.id) }
@@ -141,54 +147,66 @@ class PlayerActivity : AppCompatActivity() {
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        // Every extractor ExoPlayer has (mkv, mp4, ts, avi) plus the FFmpeg audio decoders, so an
-        // AC3 or DTS track inside an mkv or a live mpeg-ts channel still has sound. A hardware
-        // decoder that refuses a stream falls back to software instead of failing the stream.
-        val renderers = DefaultRenderersFactory(this)
-            .setEnableDecoderFallback(true)
-            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
-        val exoPlayer = ExoPlayer.Builder(this, renderers).build()
-        player = exoPlayer
-        binding.playerView.player = exoPlayer
-        exoPlayer.addListener(object : Player.Listener {
-            override fun onPlayerError(error: PlaybackException) {
-                onFailure(error)
-            }
-
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_ENDED) onEnded()
-            }
-        })
-
-        binding.retryButton.setOnClickListener {
-            binding.errorPanel.visibility = View.GONE
-            prepare(opened)
-        }
-
         val start = if (opened.type == "live") 0L else userData?.position(keyOf(opened)) ?: 0L
         if (start > 5_000L) pendingStartMs = start
-        prepare(opened)
+        play(opened)
+
         saver.postDelayed(saveRunnable, SAVE_EVERY_MS)
         savePosition()
     }
 
-    private fun prepare(item: PlaybackMedia) {
-        val exo = player ?: return
-        exo.setMediaItem(MediaItem.fromUri(item.url))
-        if (pendingStartMs > 5_000L) {
-            exo.seekTo(pendingStartMs)
-            pendingStartMs = 0L
+    private fun showTitle(item: PlaybackMedia) {
+        binding.titleText.text = listOfNotNull(item.title, item.subtitle).joinToString(" · ")
+    }
+
+    /** The engine the account asked for, or the built-in one first when it is on automatic. */
+    private fun play(item: PlaybackMedia) {
+        when (settings.engine) {
+            PlayerSettings.ENGINE_MPV -> startMpv(item, pendingStartMs)
+            else -> startExo(item, pendingStartMs)
         }
-        exo.prepare()
-        exo.playWhenReady = true
+    }
+
+    private fun startExo(item: PlaybackMedia, startMs: Long) {
+        binding.playerView.visibility = View.VISIBLE
+        binding.mpvSurface.visibility = View.GONE
+        mpv?.stop()
+        val engine = exo ?: ExoEngine(
+            onError = { error -> onExoError(error) },
+            onEnded = { onEnded() }
+        ).also { exo = it }
+        active = engine
+        engine.start(item, startMs, null, null)
+        pendingStartMs = 0L
+    }
+
+    private fun startMpv(
+        item: PlaybackMedia,
+        startMs: Long,
+        audio: String? = null,
+        subs: String? = null
+    ) {
+        binding.playerView.visibility = View.GONE
+        binding.mpvSurface.visibility = View.VISIBLE
+        exo?.stop()
+        val engine = mpv ?: MpvEngine(
+            context = this,
+            surfaceView = binding.mpvSurface,
+            settings = settings,
+            onFailure = { reason -> onMpvFailure(reason) }
+        ).also { mpv = it }
+        active = engine
+        engine.start(item, startMs, audio, subs)
+        pendingStartMs = 0L
     }
 
     /**
-     * A movie that will not open gets one more try with the address the panel itself reports; if
-     * that changes nothing, the screen says what happened and offers another player.
+     * The built-in engine refused the stream: try the panel's own record for a movie first (the
+     * extension may be stale), then hand the stream to MPV with the position and languages it had.
      */
-    private fun onFailure(error: PlaybackException) {
+    private fun onExoError(error: PlaybackException) {
         val opened = media ?: return
+        val position = exo?.positionMs() ?: 0L
         val resolver = source
         if (opened.type == "movie" && !correctedOnce && resolver != null) {
             correctedOnce = true
@@ -197,60 +215,76 @@ class PlayerActivity : AppCompatActivity() {
                 if (fixed != null && fixed.url != opened.url) {
                     media = fixed
                     rememberExtension(fixed)
-                    prepare(fixed)
+                    startExo(fixed, position)
                 } else {
-                    showFailure(classifyPlaybackError(error), opened)
+                    handOver(opened, error)
                 }
             }
             return
         }
-        showFailure(classifyPlaybackError(error), opened)
+        handOver(opened, error)
     }
 
-    /** Finishing an episode rolls into the next one at 00:00 when the account asked for that. */
+    /**
+     * Hand the stream to the second engine. The request takes the position, the audio language and
+     * the subtitle language from the engine that failed, so playback continues where it stopped.
+     */
+    private fun handOver(item: PlaybackMedia, error: PlaybackException) {
+        val primary = exo
+        if (switched || settings.engine == PlayerSettings.ENGINE_EXO || primary == null) {
+            showFailure(classifyPlaybackError(error), item, null)
+            return
+        }
+        val fallback = mpv ?: MpvEngine(
+            context = this,
+            surfaceView = binding.mpvSurface,
+            settings = settings,
+            onFailure = { reason -> onMpvFailure(reason) }
+        ).also { mpv = it }
+        val handoff = EngineHandoff(primary, fallback)
+        handoff.current = item
+        val request = handoff.request()
+        switched = true
+        binding.playerView.visibility = View.GONE
+        binding.mpvSurface.visibility = View.VISIBLE
+        active = fallback
+        handoff.apply(request)
+        pendingStartMs = 0L
+        showEngineNote(getString(R.string.switched_engine))
+    }
+
+    private fun onMpvFailure(reason: String) {
+        val opened = media ?: return
+        showFailure(PlaybackFailure.OTHER, opened, reason)
+    }
+
+    /** One quiet line, then it goes away on its own. */
+    private fun showEngineNote(text: String) {
+        binding.engineNote.text = text
+        binding.engineNote.visibility = View.VISIBLE
+        binding.engineNote.alpha = 1f
+        binding.engineNote.postDelayed({
+            binding.engineNote.animate().alpha(0f).setDuration(400).withEndAction {
+                binding.engineNote.visibility = View.GONE
+            }.start()
+        }, 4_000L)
+    }
+
     private fun onEnded() {
         if (!settings.autoPlayNext) return
         val next = queue.removeFirstOrNull() ?: return
         savePosition()
         correctedOnce = false
+        switched = false
         pendingStartMs = 0L
         media = next
-        binding.titleText.text = listOfNotNull(next.title, next.subtitle).joinToString(" · ")
+        showTitle(next)
         binding.errorPanel.visibility = View.GONE
-        prepare(next)
+        play(next)
     }
 
-    /** Picture-in-picture when the account leaves the player, if that is switched on. */
-    override fun onUserLeaveHint() {
-        super.onUserLeaveHint()
-        if (!::settings.isInitialized || !settings.pictureInPicture) return
-        runCatching {
-            enterPictureInPictureMode(
-                PictureInPictureParams.Builder()
-                    .setAspectRatio(Rational(16, 9))
-                    .build()
-            )
-        }
-    }
-
-    override fun onPictureInPictureModeChanged(
-        isInPictureInPictureMode: Boolean,
-        newConfig: Configuration
-    ) {
-        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        binding.topBar.visibility = if (isInPictureInPictureMode) View.GONE else View.VISIBLE
-        if (isInPictureInPictureMode) binding.errorPanel.visibility = View.GONE
-    }
-
-    /** Keeps the corrected address, so Continue watching opens it right next time. */
-    private fun rememberExtension(fixed: PlaybackMedia) {
-        val store = userData ?: return
-        val existing = store.recents().firstOrNull { it.key == keyOf(fixed) } ?: return
-        store.touch(existing.copy(ext = fixed.ext))
-    }
-
-    private fun showFailure(reason: PlaybackFailure, item: PlaybackMedia) {
-        binding.errorText.text = getString(
+    private fun showFailure(reason: PlaybackFailure, item: PlaybackMedia, extra: String?) {
+        binding.errorText.text = extra ?: getString(
             when (reason) {
                 PlaybackFailure.NO_LINK -> R.string.player_error_no_link
                 PlaybackFailure.FORMAT -> R.string.player_error_format
@@ -262,6 +296,32 @@ class PlayerActivity : AppCompatActivity() {
         binding.errorPanel.visibility = View.VISIBLE
     }
 
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (!settings.pictureInPicture) return
+        runCatching {
+            enterPictureInPictureMode(
+                PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()
+            )
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        binding.topBar.visibility = if (isInPictureInPictureMode) View.GONE else View.VISIBLE
+        binding.engineNote.visibility = View.GONE
+        if (isInPictureInPictureMode) binding.errorPanel.visibility = View.GONE
+    }
+
+    private fun rememberExtension(fixed: PlaybackMedia) {
+        val store = userData ?: return
+        val existing = store.recents().firstOrNull { it.key == keyOf(fixed) } ?: return
+        store.touch(existing.copy(ext = fixed.ext))
+    }
+
     override fun onPause() {
         savePosition()
         super.onPause()
@@ -270,26 +330,25 @@ class PlayerActivity : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         savePosition()
-        player?.pause()
     }
 
     override fun onDestroy() {
         saver.removeCallbacks(saveRunnable)
         savePosition()
-        player?.release()
-        player = null
+        exo?.release()
+        mpv?.release()
+        exo = null
+        mpv = null
         super.onDestroy()
     }
 
     private fun keyOf(media: PlaybackMedia): String = media.type + ":" + media.id
 
     private fun savePosition() {
-        val exo = player ?: return
+        val engine = active ?: return
         val store = userData ?: return
         val opened = media ?: return
         val live = opened.type == "live"
-        val position = if (live) 0L else exo.currentPosition.coerceAtLeast(0L)
-        val duration = if (live) 0L else exo.duration.coerceAtLeast(0L)
         store.touch(
             Recent(
                 key = keyOf(opened),
@@ -299,8 +358,8 @@ class PlayerActivity : AppCompatActivity() {
                 subtitle = opened.subtitle,
                 image = opened.image,
                 ext = opened.ext,
-                positionMs = position,
-                durationMs = duration,
+                positionMs = if (live) 0L else engine.positionMs(),
+                durationMs = if (live) 0L else engine.durationMs(),
                 updatedAt = System.currentTimeMillis()
             )
         )
@@ -315,6 +374,75 @@ class PlayerActivity : AppCompatActivity() {
         image = intent.getStringExtra(EXTRA_IMAGE),
         url = intent.getStringExtra(EXTRA_URL).orEmpty()
     )
+
+    /** The built-in engine behind the same interface as the second one. */
+    private inner class ExoEngine(
+        private val onError: (PlaybackException) -> Unit,
+        private val onEnded: () -> Unit
+    ) : PlaybackEngine {
+
+        override val name = "ExoPlayer"
+
+        // Every extractor ExoPlayer has, the FFmpeg audio decoders preferred, and a software
+        // decoder retry when the hardware one refuses a stream.
+        private val player: ExoPlayer = ExoPlayer.Builder(
+            this@PlayerActivity,
+            DefaultRenderersFactory(this@PlayerActivity)
+                .setEnableDecoderFallback(true)
+                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+        ).build()
+
+        init {
+            binding.playerView.player = player
+            player.addListener(object : Player.Listener {
+                override fun onPlayerError(error: PlaybackException) = onError(error)
+
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState == Player.STATE_ENDED) onEnded()
+                }
+            })
+        }
+
+        override fun start(
+            media: PlaybackMedia,
+            startMs: Long,
+            audioLanguage: String?,
+            subtitleLanguage: String?
+        ) {
+            player.setMediaItem(MediaItem.fromUri(media.url))
+            if (startMs > 5_000L) player.seekTo(startMs)
+            player.prepare()
+            player.playWhenReady = true
+        }
+
+        override fun stop() {
+            player.pause()
+        }
+
+        override fun positionMs(): Long = player.currentPosition.coerceAtLeast(0L)
+
+        override fun durationMs(): Long = player.duration.coerceAtLeast(0L)
+
+        override fun audioLanguage(): String? = selectedLanguage(C.TRACK_TYPE_AUDIO)
+
+        override fun subtitleLanguage(): String? = selectedLanguage(C.TRACK_TYPE_TEXT)
+
+        private fun selectedLanguage(type: Int): String? {
+            for (group in player.currentTracks.groups) {
+                if (group.type != type || !group.isSelected) continue
+                for (i in 0 until group.length) {
+                    if (!group.isTrackSelected(i)) continue
+                    val language = group.getTrackFormat(i).language
+                    if (!language.isNullOrBlank()) return language
+                }
+            }
+            return null
+        }
+
+        override fun release() {
+            player.release()
+        }
+    }
 
     companion object {
         private const val EXTRA_TYPE = "type"

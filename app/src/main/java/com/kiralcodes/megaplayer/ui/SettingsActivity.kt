@@ -11,7 +11,9 @@ import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.lifecycleScope
 import com.kiralcodes.megaplayer.BuildConfig
 import com.kiralcodes.megaplayer.R
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.kiralcodes.megaplayer.data.AccountStore
+import com.kiralcodes.megaplayer.data.PlayerSettings
 import com.kiralcodes.megaplayer.data.XtreamApi
 import com.kiralcodes.megaplayer.databinding.ActivitySettingsBinding
 import com.kiralcodes.megaplayer.update.UpdateChecker
@@ -26,6 +28,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySettingsBinding
     private lateinit var store: AccountStore
+    private lateinit var playerSettings: PlayerSettings
     private var updatingLanguage = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -60,6 +63,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         setUpLanguage()
+        setUpPlayback()
         showStoredExpiry()
         refreshExpiry()
     }
@@ -97,6 +101,69 @@ class SettingsActivity : AppCompatActivity() {
             store.save(account.copy(expiresAt = info.expiresAt))
             showStoredExpiry()
         }
+    }
+
+    /** The Playback section: the engine, and the switches the player reads when it opens a stream. */
+    private fun setUpPlayback() {
+        playerSettings = PlayerSettings(this)
+        binding.engineValue.text = engineLabel(playerSettings.engine)
+        binding.engineRow.setOnClickListener { chooseEngine() }
+
+        binding.switchAutoPlayNext.isChecked = playerSettings.autoPlayNext
+        binding.switchAutoPlayNext.setOnCheckedChangeListener { _, checked ->
+            playerSettings.autoPlayNext = checked
+        }
+        binding.switchPip.isChecked = playerSettings.pictureInPicture
+        binding.switchPip.setOnCheckedChangeListener { _, checked ->
+            playerSettings.pictureInPicture = checked
+        }
+        binding.switchPassthrough.isChecked = playerSettings.audioPassthrough
+        binding.switchPassthrough.setOnCheckedChangeListener { _, checked ->
+            playerSettings.audioPassthrough = checked
+        }
+        binding.switchHardware.isChecked = playerSettings.hardwareDecoding
+        binding.switchHardware.setOnCheckedChangeListener { _, checked ->
+            playerSettings.hardwareDecoding = checked
+        }
+        binding.switchSsa.isChecked = playerSettings.ssaSubtitles
+        binding.switchSsa.setOnCheckedChangeListener { _, checked ->
+            playerSettings.ssaSubtitles = checked
+        }
+
+        binding.seekValue.text = getString(R.string.seek_value, playerSettings.seekSeconds)
+        binding.seekRow.setOnClickListener {
+            val steps = listOf(5, 10, 15, 30)
+            val index = steps.indexOf(playerSettings.seekSeconds).let { if (it < 0) 1 else it }
+            val next = steps[(index + 1) % steps.size]
+            playerSettings.seekSeconds = next
+            binding.seekValue.text = getString(R.string.seek_value, next)
+        }
+    }
+
+    private fun engineLabel(engine: String): String = getString(
+        when (engine) {
+            PlayerSettings.ENGINE_EXO -> R.string.engine_exo
+            PlayerSettings.ENGINE_MPV -> R.string.engine_mpv
+            else -> R.string.engine_auto
+        }
+    )
+
+    private fun chooseEngine() {
+        val values = arrayOf(
+            PlayerSettings.ENGINE_AUTO,
+            PlayerSettings.ENGINE_EXO,
+            PlayerSettings.ENGINE_MPV
+        )
+        val labels = values.map { engineLabel(it) }.toTypedArray()
+        val current = values.indexOf(playerSettings.engine).coerceAtLeast(0)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.engine_label)
+            .setSingleChoiceItems(labels, current) { dialog, which ->
+                playerSettings.engine = values[which]
+                binding.engineValue.text = labels[which]
+                dialog.dismiss()
+            }
+            .show()
     }
 
     private fun setUpLanguage() {
