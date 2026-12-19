@@ -149,7 +149,7 @@ internal class PlayerControls(
 
     companion object {
         /** Long enough to read the row, short enough to get out of the picture. */
-        const val HIDE_DELAY_MS = 3_500L
+        const val HIDE_DELAY_MS = 4_000L
 
         /** How long the unlock hint stays in the middle of the picture. */
         const val HINT_DELAY_MS = 2_500L

@@ -155,6 +155,16 @@
                 android:visibility="gone" />
 
             <com.kiralcodes.megaplayer.ui.ShadowIconButton
+                android:id="@+id/lockButton"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginEnd="2dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/player_lock"
+                android:src="@drawable/ic_lock"
+                app:tint="@color/text" />
+
+            <com.kiralcodes.megaplayer.ui.ShadowIconButton
                 android:id="@+id/fullscreenButton"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
@@ -218,11 +228,25 @@
                     android:textColor="@color/text"
                     android:textSize="9sp" />
             </LinearLayout>
+        </LinearLayout>
+
+        <!-- Volume keeps the logical end side, brightness the start side, so the two rails never
+             crowd each other and each one sits under a different thumb. -->
+        <LinearLayout
+            android:id="@+id/volumeColumn"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_gravity="end"
+            android:layout_marginTop="64dp"
+            android:layout_marginBottom="126dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="10dp"
+            android:paddingEnd="14dp">
 
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="14dp"
                 android:gravity="center_horizontal"
                 android:orientation="vertical">
 
@@ -336,8 +360,8 @@
 
             <ImageButton
                 android:id="@+id/playPause"
-                android:layout_width="54dp"
-                android:layout_height="54dp"
+                android:layout_width="64dp"
+                android:layout_height="64dp"
                 android:layout_marginStart="6dp"
                 android:layout_marginEnd="6dp"
                 android:background="@drawable/bg_play_button"
@@ -367,12 +391,6 @@
             android:orientation="horizontal"
             android:paddingStart="8dp"
             android:paddingTop="2dp">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/lockButton"
-                style="@style/PlayerActionButton"
-                android:text="@string/player_lock"
-                app:icon="@drawable/ic_lock" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/tracksButton"
