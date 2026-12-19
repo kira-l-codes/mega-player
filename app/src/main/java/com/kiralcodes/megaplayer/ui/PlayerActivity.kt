@@ -2,10 +2,13 @@ package com.kiralcodes.megaplayer.ui
 
 import android.content.Context
 import android.content.Intent
+import android.app.PictureInPictureParams
+import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import android.util.Rational
 import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
@@ -19,6 +22,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import com.kiralcodes.megaplayer.R
 import com.kiralcodes.megaplayer.data.AccountStore
+import com.kiralcodes.megaplayer.data.PlayerSettings
 import com.kiralcodes.megaplayer.data.Recent
 import com.kiralcodes.megaplayer.data.UserDataStore
 import com.kiralcodes.megaplayer.data.VodInfo
@@ -98,6 +102,8 @@ class PlayerActivity : AppCompatActivity() {
     private var source: MovieSource? = null
     private var correctedOnce = false
     private var pendingStartMs = 0L
+    private lateinit var settings: PlayerSettings
+    private val queue = ArrayDeque<PlaybackMedia>()
 
     private val saver = Handler(Looper.getMainLooper())
     private val saveRunnable = object : Runnable {
@@ -112,8 +118,10 @@ class PlayerActivity : AppCompatActivity() {
         binding = ActivityPlayerBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        settings = PlayerSettings(this)
         val opened = readMedia()
         media = opened
+        queue.addAll(EpisodeQueue.decode(intent.getStringExtra(EXTRA_QUEUE)))
         binding.titleText.text = listOfNotNull(opened.title, opened.subtitle)
             .joinToString(" · ")
         binding.backButton.setOnClickListener { finish() }
@@ -145,6 +153,10 @@ class PlayerActivity : AppCompatActivity() {
         exoPlayer.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 onFailure(error)
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED) onEnded()
             }
         })
 
@@ -193,6 +205,41 @@ class PlayerActivity : AppCompatActivity() {
             return
         }
         showFailure(classifyPlaybackError(error), opened)
+    }
+
+    /** Finishing an episode rolls into the next one at 00:00 when the account asked for that. */
+    private fun onEnded() {
+        if (!settings.autoPlayNext) return
+        val next = queue.removeFirstOrNull() ?: return
+        savePosition()
+        correctedOnce = false
+        pendingStartMs = 0L
+        media = next
+        binding.titleText.text = listOfNotNull(next.title, next.subtitle).joinToString(" · ")
+        binding.errorPanel.visibility = View.GONE
+        prepare(next)
+    }
+
+    /** Picture-in-picture when the account leaves the player, if that is switched on. */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (!::settings.isInitialized || !settings.pictureInPicture) return
+        runCatching {
+            enterPictureInPictureMode(
+                PictureInPictureParams.Builder()
+                    .setAspectRatio(Rational(16, 9))
+                    .build()
+            )
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        binding.topBar.visibility = if (isInPictureInPictureMode) View.GONE else View.VISIBLE
+        if (isInPictureInPictureMode) binding.errorPanel.visibility = View.GONE
     }
 
     /** Keeps the corrected address, so Continue watching opens it right next time. */
@@ -277,9 +324,10 @@ class PlayerActivity : AppCompatActivity() {
         private const val EXTRA_SUBTITLE = "subtitle"
         private const val EXTRA_IMAGE = "image"
         private const val EXTRA_URL = "url"
+        private const val EXTRA_QUEUE = "queue"
         private const val SAVE_EVERY_MS = 5_000L
 
-        fun start(context: Context, media: PlaybackMedia) {
+        fun start(context: Context, media: PlaybackMedia, queue: List<PlaybackMedia> = emptyList()) {
             val intent = Intent(context, PlayerActivity::class.java)
                 .putExtra(EXTRA_TYPE, media.type)
                 .putExtra(EXTRA_ID, media.id)
@@ -288,6 +336,7 @@ class PlayerActivity : AppCompatActivity() {
                 .putExtra(EXTRA_SUBTITLE, media.subtitle)
                 .putExtra(EXTRA_IMAGE, media.image)
                 .putExtra(EXTRA_URL, media.url)
+            if (queue.isNotEmpty()) intent.putExtra(EXTRA_QUEUE, EpisodeQueue.encode(queue))
             context.startActivity(intent)
         }
     }

@@ -26,6 +26,7 @@ class SeriesDetailActivity : AppCompatActivity() {
     private lateinit var seriesId: String
     private var seriesName: String = ""
     private var cover: String? = null
+    private var episodes: List<Episode> = emptyList()
     private val episodeAdapter = EpisodeAdapter { episode -> openEpisode(episode) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -87,6 +88,7 @@ class SeriesDetailActivity : AppCompatActivity() {
                     binding.cover.setImageResource(R.drawable.ic_play)
                 }
 
+                episodes = detail.episodes
                 episodeAdapter.submitList(detail.episodes)
                 if (detail.episodes.isEmpty()) {
                     binding.emptyText.text = context.getString(R.string.no_episodes)
@@ -100,20 +102,20 @@ class SeriesDetailActivity : AppCompatActivity() {
     }
 
     private fun openEpisode(episode: Episode) {
-        val label = getString(R.string.season_episode, episode.season, episode.number)
-        PlayerActivity.start(
-            this,
-            PlaybackMedia(
-                type = "episode",
-                id = episode.id,
-                ext = episode.containerExtension,
-                title = seriesName.ifBlank { episode.title },
-                subtitle = label,
-                image = cover,
-                url = api.episodeUrl(episode.id, episode.containerExtension)
-            )
-        )
+        val index = episodes.indexOfFirst { it.id == episode.id }
+        val following = if (index >= 0) episodes.drop(index + 1) else emptyList()
+        PlayerActivity.start(this, mediaFor(episode), following.map { mediaFor(it) })
     }
+
+    private fun mediaFor(episode: Episode): PlaybackMedia = PlaybackMedia(
+        type = "episode",
+        id = episode.id,
+        ext = episode.containerExtension,
+        title = seriesName.ifBlank { episode.title },
+        subtitle = getString(R.string.season_episode, episode.season, episode.number),
+        image = cover,
+        url = api.episodeUrl(episode.id, episode.containerExtension)
+    )
 
     companion object {
         private const val EXTRA_ID = "series_id"

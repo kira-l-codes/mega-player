@@ -1,0 +1,55 @@
+package com.kiralcodes.megaplayer.data
+
+import android.content.Context
+
+/**
+ * How the player behaves, remembered on the phone. The engine value is what the Playback section in
+ * Settings writes; "auto" means the built-in engine first and the second one only if it fails.
+ */
+class PlayerSettings(context: Context) {
+
+    private val prefs = context.applicationContext
+        .getSharedPreferences("mega_player_playback", Context.MODE_PRIVATE)
+
+    var engine: String
+        get() = prefs.getString(KEY_ENGINE, ENGINE_AUTO) ?: ENGINE_AUTO
+        set(value) = prefs.edit().putString(KEY_ENGINE, value).apply()
+
+    var autoPlayNext: Boolean
+        get() = prefs.getBoolean(KEY_AUTOPLAY_NEXT, true)
+        set(value) = prefs.edit().putBoolean(KEY_AUTOPLAY_NEXT, value).apply()
+
+    var pictureInPicture: Boolean
+        get() = prefs.getBoolean(KEY_PIP, true)
+        set(value) = prefs.edit().putBoolean(KEY_PIP, value).apply()
+
+    var seekSeconds: Int
+        get() = prefs.getInt(KEY_SEEK, 10)
+        set(value) = prefs.edit().putInt(KEY_SEEK, value).apply()
+
+    var audioPassthrough: Boolean
+        get() = prefs.getBoolean(KEY_PASSTHROUGH, false)
+        set(value) = prefs.edit().putBoolean(KEY_PASSTHROUGH, value).apply()
+
+    var hardwareDecoding: Boolean
+        get() = prefs.getBoolean(KEY_HARDWARE, true)
+        set(value) = prefs.edit().putBoolean(KEY_HARDWARE, value).apply()
+
+    var ssaSubtitles: Boolean
+        get() = prefs.getBoolean(KEY_SSA, true)
+        set(value) = prefs.edit().putBoolean(KEY_SSA, value).apply()
+
+    companion object {
+        const val ENGINE_AUTO = "auto"
+        const val ENGINE_EXO = "exo"
+        const val ENGINE_VLC = "vlc"
+
+        private const val KEY_ENGINE = "engine"
+        private const val KEY_AUTOPLAY_NEXT = "auto_play_next"
+        private const val KEY_PIP = "pip"
+        private const val KEY_SEEK = "seek_seconds"
+        private const val KEY_PASSTHROUGH = "passthrough"
+        private const val KEY_HARDWARE = "hardware"
+        private const val KEY_SSA = "ssa"
+    }
+}
