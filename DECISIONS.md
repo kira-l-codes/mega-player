@@ -136,3 +136,20 @@ to the tab that happened to be open.
 
 Each heading counts its own matches instead of the screen showing one total, because the three kinds
 are read at different speeds: a channel is a row, a movie is a poster.
+
+## 2026-12-19 — The player has one overlay, and it is dark slate with a hairline
+
+Kira sent a player from another app and asked for that language: the controls over the picture, a
+brightness slider on the left, and one row of labelled buttons. We rebuilt ours that way, with what
+our app actually has: the engine chip stays, TV Guide reads the EPG we already pull for channel
+info, and the audio and subtitle tracks share one sheet.
+
+The buttons are solid slate (#CC1D222D) with a 1dp hairline rather than the translucent black they
+had. The old fill vanished on the black bars of a letterboxed channel, which read as buttons without
+a background; a surface that does not depend on what is behind it is the fix, not a stronger tint.
+
+The built-in engine's controller is off. Two sets of controls on one screen is the duplicate-control
+problem Kira has ruled out before, and the overlay now carries everything the controller did.
+
+The overlay hides itself after three and a half seconds but never while the stream is paused or a
+sheet is open: a paused picture is a screen someone is reading, and a sheet is a task in progress.

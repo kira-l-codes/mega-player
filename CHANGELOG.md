@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.6.4 — 2026-12-19
+
+The player overlay, in the language of the reference Kira sent.
+
+- One overlay instead of a title bar and a row of buttons: a back arrow, the red live dot with the
+  channel name and the programme that is on, the engine chip, and fullscreen across the top;
+  brightness and volume as two thin vertical sliders on the left with their percentages; and one row
+  at the bottom with Lock, Audio & Subtitles, TV Guide and Info.
+- The four buttons share one style, one height and one surface: a solid slate pill with a hairline
+  border, so they read the same over the picture and over the black bars of a 4:3 channel. The old
+  row was filled with 40% black, which disappeared entirely on a letterboxed broadcast; that is what
+  looked like a missing background on his phone.
+- The panel takes the safe insets on every side, so nothing sits under the gesture bar or the cutout
+  in either landscape direction, and the channel name has one line with the programme under it
+  instead of a duplicated meta line.
+- Tap on the picture shows the overlay, a second tap hides it, and it hides itself after three and a
+  half seconds. It stays up while the stream is paused, while a sheet is open, and while a finger is
+  on a slider. Lock hides everything but the unlock button, and a tap cannot bring the panel back
+  while it is locked.
+- Audio & Subtitles is one sheet with both kinds in it, as a proper sheet with section headers and a
+  tick on the current track, instead of a list of text lines. TV Guide opens the provider's EPG for
+  the channel that is playing, with the current programme marked. Fullscreen lets the phone turn
+  upright and locks it back to landscape.
+- The built-in player's own controller is off, so there is one set of controls on the screen and not
+  two.
+
 ## 0.6.3 — 2026-12-19
 
 The search screen Kira picked, and the defect it fixes.

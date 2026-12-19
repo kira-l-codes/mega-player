@@ -160,6 +160,17 @@
     <string name="player_subtitles">Subtitles</string>
     <string name="player_aspect">Aspect</string>
     <string name="player_info">Info</string>
+    <string name="player_lock">Lock</string>
+    <string name="player_unlock">Unlock</string>
+    <string name="player_tracks">Audio &amp; Subtitles</string>
+    <string name="player_tv_guide">TV Guide</string>
+    <string name="player_fullscreen">Fullscreen</string>
+    <string name="player_brightness">Brightness</string>
+    <string name="player_volume">Volume</string>
+    <string name="player_locked">Controls locked</string>
+    <string name="guide_title">On this channel</string>
+    <string name="guide_empty">The provider sends no guide for this channel</string>
+    <string name="guide_now">Now</string>
     <string name="player_off">Off</string>
     <string name="player_no_tracks">This stream carries no selectable tracks</string>
     <string name="player_mpv_note">Tracks are chosen by MPV on this engine</string>

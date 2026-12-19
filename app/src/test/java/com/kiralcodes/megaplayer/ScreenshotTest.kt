@@ -26,6 +26,7 @@ import com.kiralcodes.megaplayer.ui.PosterAdapter
 import com.kiralcodes.megaplayer.ui.PosterItem
 import com.kiralcodes.megaplayer.ui.WideCard
 import com.kiralcodes.megaplayer.ui.applySystemBarInsets
+import com.kiralcodes.megaplayer.ui.applySafeInsets
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -688,6 +689,125 @@ class ScreenshotTest {
         )
         flush()
         capture("21-search-single", binding.root)
+    }
+
+    /**
+     * The player as it now stands: the overlay over a 4:3 broadcast with its black side bars, so the
+     * pills are shown on black and on the picture in one frame.
+     */
+    private fun playerScreen(
+        name: String,
+        programme: String = "Premier League · 67:10",
+        sheet: Boolean = false
+    ) {
+        val activity = host()
+        val binding = com.kiralcodes.megaplayer.databinding.ActivityPlayerBinding
+            .inflate(activity.layoutInflater)
+        activity.setContentView(binding.root)
+        binding.playerView.visibility = View.GONE
+        binding.engineNote.visibility = View.GONE
+
+        // A 4:3 broadcast inside black bars, like the SD sports channel on his phone.
+        val metrics = activity.resources.displayMetrics
+        val picture = Bitmap.createBitmap(
+            metrics.widthPixels, metrics.heightPixels, Bitmap.Config.ARGB_8888
+        )
+        val canvas = Canvas(picture)
+        canvas.drawColor(android.graphics.Color.BLACK)
+        val pitch = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF5F8F2F.toInt() }
+        canvas.drawRect(
+            metrics.widthPixels * 0.22f, 0f,
+            metrics.widthPixels * 0.78f, metrics.heightPixels.toFloat(), pitch
+        )
+        val crowd = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2A3A2A.toInt() }
+        canvas.drawRect(
+            metrics.widthPixels * 0.22f, 0f,
+            metrics.widthPixels * 0.78f, metrics.heightPixels * 0.18f, crowd
+        )
+        binding.root.background =
+            android.graphics.drawable.BitmapDrawable(activity.resources, picture)
+
+        binding.controlsOverlay.visibility = View.VISIBLE
+        binding.titleText.text = "beIN SPORTS 3 SD"
+        binding.programmeText.text = programme
+        binding.programmeText.visibility = View.VISIBLE
+        binding.liveDot.visibility = View.VISIBLE
+        binding.engineChip.text = "ExoPlayer"
+        binding.engineChip.visibility = View.VISIBLE
+        binding.brightnessSlider.progress = 73
+        binding.volumeSlider.progress = 40
+        binding.brightnessLabel.text = "73%"
+        binding.volumeLabel.text = "40%"
+        binding.controlsOverlay.applySafeInsets()
+        playerInsets(binding.root, metrics.density)
+
+        if (sheet) {
+            val sheetView = activity.layoutInflater.inflate(
+                R.layout.sheet_player, binding.root as android.view.ViewGroup, false
+            )
+            val list = sheetView.findViewById<android.widget.LinearLayout>(R.id.trackList)
+            fun section(text: String) {
+                val view = activity.layoutInflater.inflate(R.layout.item_sheet_section, list, false)
+                view.findViewById<android.widget.TextView>(R.id.sectionName).text = text
+                list.addView(view)
+            }
+            fun row(label: String, checked: Boolean) {
+                val view = activity.layoutInflater.inflate(R.layout.item_track_row, list, false)
+                view.findViewById<android.widget.TextView>(R.id.trackName).text = label
+                view.findViewById<View>(R.id.trackCheck).visibility =
+                    if (checked) View.VISIBLE else View.INVISIBLE
+                list.addView(view)
+            }
+            section("Audio")
+            row("English 5.1", true)
+            row("Arabic", false)
+            section("Subtitles")
+            row("Off", true)
+            row("English", false)
+            (binding.root as android.widget.FrameLayout).addView(
+                sheetView,
+                android.widget.FrameLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                    android.view.Gravity.BOTTOM
+                )
+            )
+        }
+        flush()
+        capture(name, binding.root, drawSystemBars = false)
+    }
+
+    /** The safe area the player really has in landscape: the cutout on one side, the gesture bar. */
+    private fun playerInsets(root: View, density: Float) {
+        val insets = WindowInsetsCompat.Builder()
+            .setInsets(
+                WindowInsetsCompat.Type.systemGestures(),
+                Insets.of(0, 0, 0, (14 * density).toInt())
+            )
+            .setInsets(
+                WindowInsetsCompat.Type.displayCutout(),
+                Insets.of(0, 0, (22 * density).toInt(), 0)
+            )
+            .build()
+        ViewCompat.dispatchApplyWindowInsets(root, insets)
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-xhdpi")
+    fun playerOverlay() {
+        playerScreen("30-player-overlay")
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-xhdpi")
+    fun playerOverlaySheet() {
+        playerScreen("31-player-sheet", sheet = true)
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w800dp-h360dp-xhdpi")
+    fun playerOverlayArabic() {
+        playerScreen("32-player-overlay-ar", programme = "الدوري الإنجليزي · 67:10")
     }
 
     @Test

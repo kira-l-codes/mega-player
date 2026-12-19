@@ -3,14 +3,19 @@ package com.kiralcodes.megaplayer.ui
 import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Rational
 import android.view.View
 import android.view.WindowManager
+import android.widget.SeekBar
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -108,6 +113,10 @@ class PlayerActivity : AppCompatActivity() {
     private var pendingStartMs = 0L
     private val queue = ArrayDeque<PlaybackMedia>()
 
+    /** The overlay: up on a tap, gone after a few seconds, never gone while paused or on a sheet. */
+    private lateinit var controls: PlayerControls
+    private var api: XtreamApi? = null
+
     private val saver = Handler(Looper.getMainLooper())
     private val saveRunnable = object : Runnable {
         override fun run() {
@@ -127,17 +136,30 @@ class PlayerActivity : AppCompatActivity() {
         queue.addAll(EpisodeQueue.decode(intent.getStringExtra(EXTRA_QUEUE)))
         showTitle(opened)
 
+        controls = PlayerControls(
+            overlay = binding.controlsOverlay,
+            unlock = binding.unlockButton,
+            mpvRow = binding.mpvControls,
+            mpvActive = { binding.mpvSurface.visibility == View.VISIBLE }
+        )
         binding.backButton.setOnClickListener { finish() }
-        binding.audioButton.setOnClickListener { showTracks(showAudio = true) }
-        binding.subtitlesButton.setOnClickListener { showTracks(showAudio = false) }
-        binding.aspectButton.setOnClickListener { cycleAspect() }
+        binding.lockButton.setOnClickListener { controls.setLocked(true) }
+        binding.unlockButton.setOnClickListener { controls.setLocked(false) }
+        binding.tracksButton.setOnClickListener { showTracks() }
+        binding.guideButton.setOnClickListener { showGuide() }
         binding.infoButton.setOnClickListener { showInfo() }
+        binding.fullscreenButton.setOnClickListener { toggleOrientation() }
+        binding.tapLayer.setOnClickListener { controls.toggle() }
+        binding.controlsOverlay.applySafeInsets()
+        setupSliders()
+        controls.show()
         binding.mpvSurface.setOnClickListener { toggleMpvControls() }
         binding.mpvBack.setOnClickListener { mpv?.seekBy(-settings.seekSeconds * 1000L) }
         binding.mpvForward.setOnClickListener { mpv?.seekBy(settings.seekSeconds * 1000L) }
         binding.mpvPlayPause.setOnClickListener {
             val engine = mpv ?: return@setOnClickListener
             engine.setPaused(!engine.isPaused())
+            controls.onPlayingChanged(!engine.isPaused())
         }
 
         binding.retryButton.setOnClickListener {
@@ -149,6 +171,7 @@ class PlayerActivity : AppCompatActivity() {
         userData = account?.let { UserDataStore(this, it.id) }
         if (account != null) {
             val api = XtreamApi(account.server, account.username, account.password)
+            this.api = api
             source = MovieSource(api) { id, ext -> api.movieUrl(id, ext) }
         }
 
@@ -175,7 +198,11 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun showTitle(item: PlaybackMedia) {
-        binding.titleText.text = listOfNotNull(item.title, item.subtitle).joinToString(" · ")
+        binding.titleText.text = item.title
+        val line = item.subtitle
+        binding.programmeText.text = line
+        binding.programmeText.visibility = if (line.isNullOrBlank()) View.GONE else View.VISIBLE
+        binding.liveDot.visibility = if (item.type == "live") View.VISIBLE else View.GONE
     }
 
     /** The engine the account asked for, or the built-in one first when it is on automatic. */
@@ -335,9 +362,7 @@ class PlayerActivity : AppCompatActivity() {
         newConfig: Configuration
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        binding.topBar.visibility = if (isInPictureInPictureMode) View.GONE else View.VISIBLE
-        binding.playerActions.visibility = if (isInPictureInPictureMode) View.GONE else View.VISIBLE
-        binding.mpvControls.visibility = View.GONE
+        controls.onPictureInPictureChanged(isInPictureInPictureMode)
         binding.engineNote.visibility = View.GONE
         if (isInPictureInPictureMode) binding.errorPanel.visibility = View.GONE
     }
@@ -420,7 +445,7 @@ class PlayerActivity : AppCompatActivity() {
      * The audio and subtitle sheet: what the stream really carries, with the current one checked.
      * ExoPlayer does the switching; MPV picks its own tracks, and the sheet says so there.
      */
-    private fun showTracks(showAudio: Boolean) {
+    private fun showTracks() {
         val player = (active as? ExoEngine)?.player
         if (player == null) {
             announce(getString(R.string.player_mpv_note))
@@ -432,85 +457,195 @@ class PlayerActivity : AppCompatActivity() {
             announce(getString(R.string.player_no_tracks))
             return
         }
-        val rows = ArrayList<String>()
-        val actions = ArrayList<() -> Unit>()
-        rows.add(getString(R.string.player_audio))
-        actions.add {}
+        val sheet = sheet()
+        val content = layoutInflater.inflate(R.layout.sheet_player, null)
+        val list = content.findViewById<android.widget.LinearLayout>(R.id.trackList)
+        val inflater = layoutInflater
+
+        fun section(text: String) {
+            val view = inflater.inflate(R.layout.item_sheet_section, list, false)
+            view.findViewById<TextView>(R.id.sectionName).text = text
+            list.addView(view)
+        }
+
+        fun row(label: String, checked: Boolean, action: () -> Unit) {
+            val view = inflater.inflate(R.layout.item_track_row, list, false)
+            view.findViewById<TextView>(R.id.trackName).text = label
+            view.findViewById<View>(R.id.trackCheck).visibility =
+                if (checked) View.VISIBLE else View.INVISIBLE
+            view.setOnClickListener {
+                action()
+                sheet.dismiss()
+            }
+            list.addView(view)
+        }
+
+        fun selected(choice: TrackChoice): Boolean =
+            player.trackSelectionParameters.overrides[choice.group]
+                ?.trackIndices?.contains(choice.index) == true
+
+        section(getString(R.string.player_audio))
         audio.forEach { choice ->
-            val on = player.trackSelectionParameters.overrides[choice.group]?.trackIndices?.contains(choice.index) == true
-            rows.add((if (on) "\u2713  " else "     ") + choice.label)
-            actions.add {
+            row(choice.label, selected(choice)) {
                 player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                     .setOverrideForType(TrackSelectionOverride(choice.group, choice.index))
                     .build()
             }
         }
-        rows.add(getString(R.string.player_subtitles))
-        actions.add {}
+
+        section(getString(R.string.player_subtitles))
         val subsOff = player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
-        rows.add((if (subsOff) "\u2713  " else "     ") + getString(R.string.player_off))
-        actions.add {
+        row(getString(R.string.player_off), subsOff) {
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                 .build()
         }
         subs.forEach { choice ->
-            val on = player.trackSelectionParameters.overrides[choice.group]?.trackIndices?.contains(choice.index) == true
-            rows.add((if (on) "\u2713  " else "     ") + choice.label)
-            actions.add {
+            row(choice.label, !subsOff && selected(choice)) {
                 player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                     .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                     .setOverrideForType(TrackSelectionOverride(choice.group, choice.index))
                     .build()
             }
         }
-        val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(this)
+
+        sheet.setContentView(content)
+        sheet.show()
+    }
+
+    /** One sheet, two kinds: the audio and the subtitles the stream really carries. */
+
+    /**
+     * A sheet keeps the controls up: the buttons that opened it stay where the finger left them
+     * until it is dismissed.
+     */
+    private fun sheet(): com.google.android.material.bottomsheet.BottomSheetDialog =
+        com.google.android.material.bottomsheet.BottomSheetDialog(this).also { sheet ->
+            sheet.setOnShowListener { controls.onSheetOpened() }
+            sheet.setOnDismissListener { controls.onSheetClosed() }
+        }
+
+    /** The guide we already read for channel info, in a sheet over the stream. */
+    private fun showGuide() {
+        val item = media ?: return
+        val client = api ?: return
+        val sheet = sheet()
         val list = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding(0, 24, 0, 24)
         }
-        rows.forEachIndexed { index, row ->
-            val view = android.widget.TextView(this).apply {
-                text = row
-                textSize = 15f
-                setTextColor(getColor(if (row == getString(R.string.player_audio) || row == getString(R.string.player_subtitles)) R.color.text_dim else R.color.text))
-                setPadding(48, 28, 48, 28)
-                isClickable = true
-                setOnClickListener {
-                    actions[index].invoke()
-                    sheet.dismiss()
-                }
-            }
-            list.addView(view)
+        val title = TextView(this).apply {
+            text = getString(R.string.guide_title)
+            textSize = 13f
+            setTextColor(getColor(R.color.text_dim))
+            setPadding(48, 12, 48, 20)
         }
-        val scroll = android.widget.ScrollView(this).apply { addView(list) }
-        sheet.setContentView(scroll)
+        list.addView(title)
+        sheet.setContentView(android.widget.ScrollView(this).apply { addView(list) })
         sheet.show()
-        if (!showAudio && subs.isNotEmpty()) {
-            // Nothing to scroll to: the sheet lists both kinds in one place, in a fixed order.
+        lifecycleScope.launch {
+            val programmes = withContext(Dispatchers.IO) {
+                val now = runCatching { client.shortEpg(item.id, 12) }.getOrDefault(emptyList())
+                if (now.isNotEmpty()) now else runCatching { client.daySchedule(item.id) }
+                    .getOrDefault(emptyList())
+            }
+            if (programmes.isEmpty()) {
+                list.addView(
+                    TextView(this@PlayerActivity).apply {
+                        text = getString(R.string.guide_empty)
+                        textSize = 15f
+                        setTextColor(getColor(R.color.text))
+                        setPadding(48, 12, 48, 28)
+                    }
+                )
+                return@launch
+            }
+            val at = System.currentTimeMillis() / 1000L
+            val inflater = android.view.LayoutInflater.from(this@PlayerActivity)
+            programmes.forEach { programme ->
+                val row = inflater.inflate(R.layout.item_epg_programme, list, false)
+                row.findViewById<TextView>(R.id.programmeTime).text = clock(programme.start)
+                row.findViewById<TextView>(R.id.programmeTitle).text = programme.title
+                if (at in programme.start until programme.end || programme.nowPlaying) {
+                    row.findViewById<View>(R.id.programmeNow).visibility = View.VISIBLE
+                    row.findViewById<TextView>(R.id.programmeTitle)
+                        .setTextColor(getColor(R.color.accent))
+                }
+                list.addView(row)
+            }
         }
     }
 
-    /** Fit, fill, zoom: the three ways the same picture can sit in the window. */
-    private fun cycleAspect() {
-        val view = binding.playerView
-        view.resizeMode = when (view.resizeMode) {
-            androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT ->
-                androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+    private fun clock(seconds: Long): String =
+        java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+            .format(java.util.Date(seconds * 1000L))
 
-            androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM ->
-                androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
+    /** Landscape is what the player asks for; this lets the phone turn if he wants it upright. */
+    private fun toggleOrientation() {
+        requestedOrientation =
+            if (requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) {
+                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            } else {
+                ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+    }
 
-            else -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-        }
-        announce(
-            when (view.resizeMode) {
-                androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> "Zoom"
-                androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL -> "Fill"
-                else -> "Fit"
+    /** Brightness and volume, on the left, where the reference puts them. */
+    private fun setupSliders() {
+        val stored = window.attributes.screenBrightness
+        val brightness = if (stored < 0f) DEFAULT_BRIGHTNESS else stored
+        binding.brightnessSlider.progress = (brightness * 100).toInt().coerceIn(1, 100)
+        binding.brightnessLabel.text = binding.brightnessSlider.progress.toString() + "%"
+        binding.brightnessSlider.setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
+                    val value = progress.coerceAtLeast(1)
+                    binding.brightnessLabel.text = value.toString() + "%"
+                    if (!fromUser) return
+                    window.attributes = window.attributes.apply {
+                        screenBrightness = value / 100f
+                    }
+                    controls.schedule()
+                }
+
+                override fun onStartTrackingTouch(bar: SeekBar) {
+                    controls.holdOpen()
+                }
+
+                override fun onStopTrackingTouch(bar: SeekBar) {
+                    controls.schedule()
+                }
+            }
+        )
+
+        val audio = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        binding.volumeSlider.max =
+            (audio?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 1).coerceAtLeast(1)
+        binding.volumeSlider.progress =
+            audio?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
+        binding.volumeLabel.text = percentOf(binding.volumeSlider.progress, binding.volumeSlider.max)
+        binding.volumeSlider.setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
+                    binding.volumeLabel.text = percentOf(progress, bar.max)
+                    if (!fromUser) return
+                    audio?.setStreamVolume(AudioManager.STREAM_MUSIC, progress, 0)
+                    controls.schedule()
+                }
+
+                override fun onStartTrackingTouch(bar: SeekBar) {
+                    controls.holdOpen()
+                }
+
+                override fun onStopTrackingTouch(bar: SeekBar) {
+                    controls.schedule()
+                }
             }
         )
     }
+
+    private fun percentOf(value: Int, max: Int): String =
+        ((value * 100f) / max.coerceAtLeast(1)).toInt().toString() + "%"
 
     private fun showInfo() {
         val item = media ?: return
@@ -567,6 +702,9 @@ class PlayerActivity : AppCompatActivity() {
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     if (playbackState == Player.STATE_ENDED) onEnded()
                 }
+
+                override fun onIsPlayingChanged(isPlaying: Boolean) =
+                    controls.onPlayingChanged(isPlaying)
             })
         }
 
@@ -620,6 +758,7 @@ class PlayerActivity : AppCompatActivity() {
         private const val EXTRA_IMAGE = "image"
         private const val EXTRA_URL = "url"
         private const val EXTRA_QUEUE = "queue"
+        const val DEFAULT_BRIGHTNESS = 0.5f
         private const val SAVE_EVERY_MS = 5_000L
 
         fun start(context: Context, media: PlaybackMedia, queue: List<PlaybackMedia> = emptyList()) {

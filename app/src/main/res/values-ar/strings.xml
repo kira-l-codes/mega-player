@@ -172,6 +172,17 @@
     <string name="player_subtitles">الترجمة</string>
     <string name="player_aspect">الأبعاد</string>
     <string name="player_info">المعلومات</string>
+    <string name="player_lock">قفل</string>
+    <string name="player_unlock">فتح القفل</string>
+    <string name="player_tracks">الصوت والترجمة</string>
+    <string name="player_tv_guide">دليل البرامج</string>
+    <string name="player_fullscreen">ملء الشاشة</string>
+    <string name="player_brightness">السطوع</string>
+    <string name="player_volume">الصوت</string>
+    <string name="player_locked">الأزرار مقفلة</string>
+    <string name="guide_title">على هذه القناة</string>
+    <string name="guide_empty">لا يرسل المزوّد دليلاً لهذه القناة</string>
+    <string name="guide_now">الآن</string>
     <string name="player_off">إيقاف</string>
     <string name="player_no_tracks">هذا البث لا يحمل مسارات قابلة للاختيار</string>
     <string name="player_mpv_note">المسارات يختارها MPV على هذا المحرك</string>
