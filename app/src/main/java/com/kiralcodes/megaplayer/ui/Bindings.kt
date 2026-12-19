@@ -20,7 +20,8 @@ internal fun bindChannelRow(
     isFavourite: (String) -> Boolean,
     onFavourite: (String) -> Unit,
     onClick: (LiveChannel) -> Unit,
-    subtitle: String? = null
+    subtitle: String? = null,
+    onLongClick: ((LiveChannel) -> Unit)? = null
 ) {
     binding.name.text = channel.name
     binding.programme.text = subtitle.orEmpty()
@@ -44,6 +45,11 @@ internal fun bindChannelRow(
         paintHeart(binding.heart, isFavourite(key), R.color.text_dim)
     }
     binding.root.setOnClickListener { onClick(channel) }
+    binding.root.setOnLongClickListener {
+        if (onLongClick == null) return@setOnLongClickListener false
+        onLongClick(channel)
+        true
+    }
 }
 
 internal fun bindPosterCell(

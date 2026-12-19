@@ -64,3 +64,12 @@ data class SeriesDetail(
     val rating: String?,
     val episodes: List<Episode>
 )
+
+/** One programme in a channel's EPG. Titles and descriptions arrive base64 encoded. */
+data class EpgProgramme(
+    val title: String,
+    val description: String?,
+    val start: Long,
+    val end: Long,
+    val nowPlaying: Boolean = false
+)

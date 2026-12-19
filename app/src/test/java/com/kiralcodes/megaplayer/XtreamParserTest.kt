@@ -118,6 +118,42 @@ class XtreamParserTest {
     }
 
     @Test
+    fun `reads the EPG with base64 titles and plain ones`() {
+        val nowTitle = java.util.Base64.getEncoder()
+            .encodeToString("Evening News".toByteArray())
+        val nowDesc = java.util.Base64.getEncoder()
+            .encodeToString("The day's headlines".toByteArray())
+        val body = """
+        {"epg_listings":[
+          {"title":"$nowTitle","description":"$nowDesc","start_timestamp":"1700003600",
+           "stop_timestamp":"1700007200","now_playing":"1"},
+          {"title":"Movie Night","description":"","start":"1700007200","end":"1700010800"}
+        ]}
+        """.trimIndent()
+        val programmes = XtreamParser.parseEpg(body)
+        assertEquals(2, programmes.size)
+        assertEquals("Evening News", programmes[0].title)
+        assertEquals("The day's headlines", programmes[0].description)
+        assertTrue(programmes[0].nowPlaying)
+        assertEquals(1700003600L, programmes[0].start)
+        assertEquals("Movie Night", programmes[1].title)
+        assertNull(programmes[1].description)
+        assertFalse(programmes[1].nowPlaying)
+    }
+
+    @Test
+    fun `a channel with no EPG reads as an empty schedule`() {
+        assertTrue(XtreamParser.parseEpg("""{"epg_listings":[]}""").isEmpty())
+        assertTrue(XtreamParser.parseEpg("""{"info":{}}""").isEmpty())
+        assertTrue(XtreamParser.parseEpg("").isEmpty())
+        assertTrue(
+            XtreamParser.parseEpg(
+                """{"epg_listings":[{"title":"Broken","start_timestamp":"10","stop_timestamp":"5"}]}"""
+            ).isEmpty()
+        )
+    }
+
+    @Test
     fun `returns nothing for an error body instead of crashing`() {
         assertTrue(XtreamParser.parseCategories("""{"error":"nope"}""").isEmpty())
         assertTrue(XtreamParser.parseLiveChannels("").isEmpty())

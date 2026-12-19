@@ -110,6 +110,17 @@ class XtreamApi(server: String, private val username: String, private val passwo
         XtreamParser.parseSeriesDetail(get(apiUrl("get_series_info", mapOf("series_id" to seriesId))))
             ?: throw IOException("Series not found")
 
+    /**
+     * The next programmes on a channel, for the hero line and the channel info screen.
+     * Servers that carry no EPG answer with an empty list rather than an error.
+     */
+    fun shortEpg(streamId: String, limit: Int = 12): List<EpgProgramme> =
+        XtreamParser.parseEpg(get(apiUrl("get_short_epg", mapOf("stream_id" to streamId, "limit" to limit.toString()))))
+
+    /** The channel's whole day of programmes. */
+    fun daySchedule(streamId: String): List<EpgProgramme> =
+        XtreamParser.parseEpg(get(apiUrl("get_simple_data_table", mapOf("stream_id" to streamId))))
+
     fun liveUrl(streamId: String): String = "$base/live/$username/$password/$streamId.m3u8"
 
     fun movieUrl(streamId: String, extension: String): String =

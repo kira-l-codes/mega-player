@@ -20,6 +20,10 @@ object XtreamParser {
 
     private fun JSONObject.number(key: String): Int? = text(key)?.toDoubleOrNull()?.toInt()
 
+    /** Epoch seconds, sent as a number or as a string by different panels. */
+    private fun JSONObject.seconds(key: String): Long? =
+        text(key)?.toDoubleOrNull()?.toLong()
+
     private fun JSONObject.ratingValue(key: String): Double? =
         text(key)?.toDoubleOrNull()?.takeIf { it > 0.0 }
 
@@ -143,6 +147,52 @@ object XtreamParser {
      * A single movie's own record. Panels disagree with their own catalogue list here, and the
      * container_extension in this answer is the one the file really has.
      */
+    /**
+     * EPG listings, newest servers first: `epg_listings` with base64 titles, and the same
+     * payload flattened into `data` by some panels. Unknown or missing times are dropped.
+     */
+    fun parseEpg(body: String): List<EpgProgramme> {
+        val root = objectOf(body) ?: return emptyList()
+        val list = root.optJSONArray("epg_listings")
+            ?: root.optJSONObject("data")?.optJSONArray("epg_listings")
+            ?: return emptyList()
+        val out = ArrayList<EpgProgramme>(list.length())
+        for (i in 0 until list.length()) {
+            val item = list.optJSONObject(i) ?: continue
+            val title = decode(item.text("title")) ?: continue
+            val start = item.seconds("start_timestamp") ?: item.seconds("start") ?: continue
+            val end = item.seconds("stop_timestamp") ?: item.seconds("end") ?: continue
+            if (end <= start) continue
+            out.add(
+                EpgProgramme(
+                    title = title,
+                    description = decode(item.text("description")),
+                    start = start,
+                    end = end,
+                    nowPlaying = item.text("now_playing") == "1"
+                )
+            )
+        }
+        out.sortBy { it.start }
+        return out
+    }
+
+    /** Panels send the EPG text base64 encoded; a few send it as plain UTF-8. */
+    private fun decode(raw: String?): String? {
+        if (raw.isNullOrBlank()) return null
+        val packed = raw.trim()
+        val decoded = runCatching {
+            val bytes = java.util.Base64.getMimeDecoder().decode(packed)
+            val text = String(bytes, Charsets.UTF_8)
+            // Only trust the decode when it round-trips: a plain title like "Movie Night" also
+            // "decodes" to bytes, and would otherwise show as garbage.
+            val again = java.util.Base64.getEncoder().encodeToString(bytes)
+            if (again == packed.replace(Regex("\\s"), "") && !text.contains('\uFFFD')) text else null
+        }.getOrNull()
+        val cleaned = (decoded ?: raw).trim()
+        return cleaned.ifEmpty { null }
+    }
+
     fun parseVodInfo(body: String): VodInfo? {
         val root = objectOf(body) ?: return null
         val data = root.optJSONObject("movie_data") ?: return null

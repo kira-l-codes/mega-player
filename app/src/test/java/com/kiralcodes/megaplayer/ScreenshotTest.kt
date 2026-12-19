@@ -226,6 +226,48 @@ class ScreenshotTest {
         binding.playButton.visibility = View.VISIBLE
     }
 
+
+    @Test
+    fun channelInfo() {
+        val activity = host()
+        val binding = com.kiralcodes.megaplayer.databinding.ActivityChannelInfoBinding
+            .inflate(activity.layoutInflater)
+        activity.setContentView(binding.root)
+        binding.channelRoot.applySystemBarInsets(includeTop = true, includeBottom = true)
+        simulateBars(binding.root)
+
+        binding.channelTitle.text = "LBC International"
+        binding.channelCategory.text = "Lebanon"
+        binding.channelLogo.setImageResource(R.drawable.ic_channel)
+        binding.nowTitle.text = "نشرة الأخبار المسائية"
+        binding.nowTime.text = "20:00 - 21:00"
+        binding.nowProgress.progress = 460
+        binding.progress.visibility = View.GONE
+
+        val programmes = listOf(
+            "19:00" to "ساعة وناس",
+            "20:00" to "نشرة الأخبار المسائية",
+            "21:00" to "بلا رقابة",
+            "22:00" to "الفيلم: الطريق الطويل",
+            "00:15" to "ملفات الليل"
+        )
+        val inflater = android.view.LayoutInflater.from(activity)
+        programmes.forEachIndexed { index, (time, title) ->
+            val row = inflater.inflate(R.layout.item_epg_programme, binding.scheduleList, false)
+            row.findViewById<android.widget.TextView>(R.id.programmeTime).text = time
+            row.findViewById<android.widget.TextView>(R.id.programmeTitle).text = title
+            if (index == 1) {
+                row.findViewById<View>(R.id.programmeNow).visibility = View.VISIBLE
+                row.findViewById<android.widget.TextView>(R.id.programmeTitle)
+                    .setTextColor(activity.getColor(R.color.accent))
+            }
+            binding.scheduleList.addView(row)
+        }
+        flush()
+        capture("14-channel-info", binding.root)
+    }
+
+
     @Test
     fun live() {
         val binding = mainScreen(R.id.tab_live, 14)

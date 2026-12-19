@@ -33,6 +33,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".ui.ChannelInfoActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".ui.SettingsActivity"
             android:exported="false" />
 

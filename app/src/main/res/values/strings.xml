@@ -139,4 +139,7 @@
     <string name="settings_clear_cache">Clear cache</string>
     <string name="settings_cache_empty">Empty</string>
     <string name="about_version_label">Version</string>
+    <string name="accounts_count">%1$d accounts</string>
+    <string name="channel_info_today">Today</string>
+    <string name="channel_info_no_schedule">No schedule for this channel</string>
 </resources>

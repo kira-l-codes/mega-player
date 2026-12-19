@@ -151,4 +151,7 @@
     <string name="settings_clear_cache">مسح الذاكرة المؤقتة</string>
     <string name="settings_cache_empty">فارغة</string>
     <string name="about_version_label">الإصدار</string>
+    <string name="accounts_count">%1$d حسابات</string>
+    <string name="channel_info_today">اليوم</string>
+    <string name="channel_info_no_schedule">لا يوجد جدول لهذه القناة</string>
 </resources>

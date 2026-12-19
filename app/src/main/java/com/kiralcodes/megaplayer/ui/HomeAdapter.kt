@@ -33,7 +33,8 @@ class HomeAdapter(
     private val onBack: () -> Unit,
     private val isFavourite: (String) -> Boolean,
     private val onFavourite: (String) -> Unit,
-    private val channelSubtitle: (LiveChannel) -> String? = { null }
+    private val channelSubtitle: (LiveChannel) -> String? = { null },
+    private val onChannelLongClick: (LiveChannel) -> Unit = {}
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private val items = ArrayList<HomeItem>()
@@ -148,7 +149,15 @@ class HomeAdapter(
     private inner class ChannelHolder(private val binding: ItemChannelBinding) :
         RecyclerView.ViewHolder(binding.root) {
         fun bind(channel: LiveChannel) =
-            bindChannelRow(binding, channel, isFavourite, onFavourite, onChannel, channelSubtitle(channel))
+            bindChannelRow(
+                binding,
+                channel,
+                isFavourite,
+                onFavourite,
+                onChannel,
+                channelSubtitle(channel),
+                onChannelLongClick
+            )
     }
 
     companion object {

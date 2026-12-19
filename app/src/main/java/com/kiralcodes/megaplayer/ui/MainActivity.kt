@@ -137,7 +137,8 @@ class MainActivity : AppCompatActivity() {
             onBack = { seeAll = null; render() },
             isFavourite = { key -> userData.isFavourite(key) },
             onFavourite = { key -> userData.toggleFavourite(key) },
-            channelSubtitle = { channel -> categoryNameOf(channel) }
+            channelSubtitle = { channel -> categoryNameOf(channel) },
+            onChannelLongClick = { channel -> openChannelInfo(channel) }
         )
 
         binding.accountChip.text = account.label
@@ -269,6 +270,17 @@ class MainActivity : AppCompatActivity() {
                 image = channel.icon,
                 url = api.liveUrl(channel.id)
             )
+        )
+    }
+
+    /** Long press on a live row: the channel's own page, with what is on now and the day ahead. */
+    private fun openChannelInfo(channel: LiveChannel) {
+        ChannelInfoActivity.start(
+            this,
+            channel.id,
+            channel.name,
+            channel.icon,
+            categoryNameOf(channel)
         )
     }
 
