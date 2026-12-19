@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.7.0 — 2026-12-19
+
+The player grew a transport, and live stopped pretending to be a recording.
+
+- Play and pause sit in the middle of the picture, larger than anything else on the screen, and
+  turn into Replay at the end of a movie. Pause while buffering still shows pause, so the button
+  never lies about the intent.
+- Fifteen seconds back and fifteen seconds on, as arcs at either side of play/pause with the
+  interval drawn inside them on a slate disc so the number reads on any picture. The interval
+  comes from the Settings value, so the buttons, the double tap and the arc all agree. The old
+  ten-second button is gone.
+- Double tap the picture: the outer third on either side jumps back or forward and says what it
+  did, in a pill that shows the signed jump and the time he landed on. Tapping the same side again
+  inside 650ms adds another step from the pending target rather than from the lagging position.
+  The middle of the picture does not seek, and a linear channel ignores the gesture entirely.
+- Swipe up or down on the outer thirds to change brightness or volume without leaving the picture;
+  the rail label follows the swipe.
+- The rails moved apart: brightness and its percentage on the start side, volume on the end side,
+  each with real space around its icon and its label. Labels are measured against their own text
+  at 0, 3, 73 and 100 percent at 200% font, in both languages, and a test fails if one would clip.
+- Lock moved out of the utility row into the header end, where a thumb does not rest on it. The
+  utility row is Audio & Subtitles, TV Guide, Episodes and Next episode, each shown only where it
+  can do something: the guide on live, the episode pair on series.
+- A series can move to the next episode from the player without going back to the series screen.
+- Speed lives in the Audio & Subtitles sheet, for on-demand only, and never appears on a channel.
+- Live channels have no timeline, no skip and no speed. The centre slots hold previous and next
+  channel instead, stepping through the channel's own category in the catalogue's order, offline,
+  and stopping at the ends rather than wrapping. Pausing a channel replaces the now-playing line
+  with "Paused · Resume live" and takes the red dot away; there is no buffer and no pretence of one.
+- Fullscreen is a real immersive toggle now: the system bars go and come back without touching the
+  picture or the position. The orientation lock is a setting of its own in Settings.
+- Auto-hide waits four seconds, and stays up while a finger is on the screen, a sheet is open, the
+  stream is paused or the screen is locked.
+- Text and icons keep a dark edge so they read over a white or bright picture without bringing the
+  panel back, and the timeline is a screen-reader adjustable that announces the position and steps
+  by the same interval as the buttons.
+
 ## 0.6.7 — 2026-12-19
 
 - The watched part of the timeline sat on the wrong side of the knob in Arabic: the fill was

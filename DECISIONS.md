@@ -191,3 +191,24 @@ The knob moved to the right in Arabic and the fill stayed on the left, because t
 from the left edge of the view while the knob's position was already mirrored. Both now come from
 one value, the end playback begins at, so they cannot disagree again. The tests sample the rendered
 pixels on the track row and assert which side of the knob carries the amber.
+
+## 2026-12-19 — The player's control set, and why live is not a recording
+
+The transport is the centre of the picture, not a row at the bottom: a thumb reaches the middle of
+a landscape phone without moving the hand that holds it, and every reference player puts play and
+pause there. The skip interval is one number, kept in Settings, used by the buttons, the gesture
+and the drawn numeral, because two intervals in one screen is a way to make a viewer distrust both.
+
+Live is separated by capability, not by looks. A channel gets no timeline, no skip and no speed
+because there is nothing behind the broadcast to seek into; pretending otherwise would be a lie the
+screen tells every time someone drags it. Pausing a channel says "Paused · Resume live" and nothing
+more, because that is exactly what happens: playback stops and comes back at the live edge.
+
+Channel stepping reads the catalogue already on the phone instead of asking the server, so it works
+on a slow link, and it stays inside the channel's own category, which is the list the channel was
+opened from.
+
+Icon legibility is a shape problem, not an opacity problem: a software shadow layer draws nothing
+on a hardware canvas, so the outline is made by repeating the icon in a dark tint around itself. A
+numeral inside an open ring needs its own ground, which is why the skip interval sits on a slate
+disc rather than straight on the picture.
