@@ -200,4 +200,7 @@
     <string name="player_prev_channel">القناة السابقة</string>
     <string name="player_next_channel">القناة التالية</string>
     <string name="lock_landscape">تثبيت المشغل على الوضع الأفقي</string>
+    <string name="player_timeline">التقديم، %1$s من %2$s</string>
+    <string name="player_brightness_percent">السطوع، %1$d بالمئة</string>
+    <string name="player_volume_percent">الصوت، %1$d بالمئة</string>
 </resources>

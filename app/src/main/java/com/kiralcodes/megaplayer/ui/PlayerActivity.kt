@@ -11,6 +11,9 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Rational
 import android.view.GestureDetector
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
+import kotlin.math.abs
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -115,6 +118,18 @@ class PlayerActivity : AppCompatActivity() {
 
     /** The channels beside this one, in the order the catalogue keeps them, for zapping. */
     private var barsHidden = true
+
+    // The picture's own gestures: which side a double tap landed on, how far the last jump
+    // reached, and whether a swipe has taken over the rail it started on.
+    private var pendingSeekTarget = 0L
+    private var lastJumpAt = 0L
+    private var lastJumpForward: Boolean? = null
+    private var railLatched = 0
+    private var railDownX = 0f
+    private var brightnessLevel = DEFAULT_BRIGHTNESS
+    private var railStartY = 0f
+    private var railLastY = 0f
+    private var railStartValue = 0f
     private var neighbours: List<PlaybackMedia> = emptyList()
     private var neighbourIndex = -1
     private var userData: UserDataStore? = null
@@ -724,6 +739,38 @@ class PlayerActivity : AppCompatActivity() {
         val item = media ?: return
         val timeline = item.type != "live"
         binding.seekRow.visibility = if (timeline) View.VISIBLE else View.GONE
+        // A screen reader must be able to read the position and step it without a drag.
+        binding.seekBar.accessibilityDelegate = object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                val position = binding.seekBar.positionMs
+                val duration = binding.seekBar.durationMs
+                val percent = if (duration > 0) position * 100f / duration else 0f
+                info.className = android.widget.SeekBar::class.java.name
+                info.contentDescription =
+                    getString(R.string.player_timeline, clockMs(position), clockMs(duration))
+                info.rangeInfo = AccessibilityNodeInfo.RangeInfo.obtain(
+                    AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_PERCENT, 0f, 100f, percent
+                )
+                info.addAction(AccessibilityAction.ACTION_SCROLL_FORWARD)
+                info.addAction(AccessibilityAction.ACTION_SCROLL_BACKWARD)
+            }
+
+            override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
+                when (action) {
+                    AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> {
+                        jump(1)
+                        return true
+                    }
+
+                    AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> {
+                        jump(-1)
+                        return true
+                    }
+                }
+                return super.performAccessibilityAction(host, action, args)
+            }
+        }
         binding.seekBar.onSeekStart = { controls.onDragStart() }
         binding.seekBar.onSeekEnd = { target ->
             when (val engine = active) {
@@ -880,23 +927,116 @@ class PlayerActivity : AppCompatActivity() {
             }
 
             override fun onDoubleTap(e: MotionEvent): Boolean {
-                val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
-                val onEndSide = e.x >= binding.tapLayer.width / 2f
-                val forward = if (rtl) !onEndSide else onEndSide
-                jump(if (forward) 1 else -1)
+                if (media?.type == "live") return true
+                val forward = forwardSide(e.x)
+                val now = android.os.SystemClock.uptimeMillis()
+                val chained = lastJumpForward == forward && now - lastJumpAt < JUMP_CHAIN_MS
+                lastJumpAt = now
+                lastJumpForward = forward
+                jump(if (forward) 1 else -1, chained)
                 return true
             }
         })
-        binding.tapLayer.setOnTouchListener { _, event -> detector.onTouchEvent(event) }
+
+        val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop
+        binding.tapLayer.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    railLatched = 0
+                    railDownX = event.x
+                    railStartY = event.y
+                    railLastY = event.y
+                    railStartValue = 0f
+                }
+
+                MotionEvent.ACTION_MOVE -> {
+                    if (railLatched == 0) {
+                        val dy = event.y - railStartY
+                        val dx = event.x - railDownX
+                        val vertical = abs(dy) >= maxOf(12 * resources.displayMetrics.density, slop.toFloat())
+                        if (vertical && abs(dy) >= 1.5f * abs(dx)) {
+                            railLatched = railFor(event.x)
+                            railStartValue = railValue(railLatched)
+                            railLastY = event.y
+                            controls.holdOpen()
+                        }
+                    } else {
+                        val span = 0.6f * binding.tapLayer.height
+                        if (span > 0f) {
+                            val delta = (railLastY - event.y) / span * RAIL_RANGE
+                            railLastY = event.y
+                            setRailValue(railLatched, railValue(railLatched) + delta)
+                        }
+                        return@setOnTouchListener true
+                    }
+                }
+
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (railLatched != 0) {
+                        railLatched = 0
+                        controls.schedule()
+                        return@setOnTouchListener true
+                    }
+                }
+            }
+            detector.onTouchEvent(event)
+        }
     }
 
-    private fun jump(direction: Int) {
+    /** Which way a double tap goes: the outer thirds seek, the middle does not. */
+    private fun forwardSide(x: Float): Boolean {
+        val width = binding.tapLayer.width.coerceAtLeast(1)
+        val fraction = (x / width).coerceIn(0f, 1f)
+        val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        return if (rtl) fraction <= 0.36f else fraction >= 0.64f
+    }
+
+    /** The rail a swipe started on: brightness on the start side, volume on the end side. */
+    private fun railFor(x: Float): Int {
+        val width = binding.tapLayer.width.coerceAtLeast(1)
+        val fraction = (x / width).coerceIn(0f, 1f)
+        val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val onStartSide = if (rtl) fraction >= 0.64f else fraction <= 0.36f
+        return if (onStartSide) RAIL_BRIGHTNESS else RAIL_VOLUME
+    }
+
+    private fun railValue(rail: Int): Float = when (rail) {
+        RAIL_BRIGHTNESS -> window.attributes.screenBrightness.takeIf { it >= 0f }
+            ?: brightnessLevel
+
+        else -> {
+            val audio = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            val max = (audio?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 1).coerceAtLeast(1)
+            (audio?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0) / max.toFloat()
+        }
+    }
+
+    private fun setRailValue(rail: Int, value: Float) {
+        val clamped = value.coerceIn(0f, 1f)
+        if (rail == RAIL_BRIGHTNESS) {
+            brightnessLevel = clamped
+            window.attributes = window.attributes.apply { screenBrightness = clamped }
+            binding.brightnessSlider.progress = (clamped * 100).toInt()
+            binding.brightnessLabel.text = "${(clamped * 100).toInt()}%"
+        } else {
+            val audio = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+            val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, (clamped * max).toInt(), 0)
+            binding.volumeSlider.progress = (clamped * max).toInt()
+            binding.volumeLabel.text = "${(clamped * 100).toInt()}%"
+        }
+        controls.show()
+    }
+
+    private fun jump(direction: Int, chained: Boolean = false) {
         val engine = active ?: return
         val step = settings.seekSeconds.coerceIn(5, 60) * 1000L * direction
         val duration = engine.durationMs()
-        var target = (engine.positionMs() + step).coerceAtLeast(0L)
+        val base = if (chained) pendingSeekTarget else engine.positionMs()
+        var target = (base + step).coerceAtLeast(0L)
         if (duration > 0L) target = target.coerceAtMost(duration)
         engine.seekTo(target)
+        pendingSeekTarget = target
         showJump(direction > 0, target)
         refreshTimeline()
         controls.holdOpen()
@@ -1095,6 +1235,15 @@ class PlayerActivity : AppCompatActivity() {
     companion object {
         /** Long enough to read where he landed, short enough not to sit over the picture. */
         const val JUMP_INDICATOR_MS = 800L
+
+        /** A second double tap on the same side inside this window adds one more step. */
+        const val JUMP_CHAIN_MS = 650L
+
+        private const val RAIL_BRIGHTNESS = 1
+        private const val RAIL_VOLUME = 2
+
+        /** A full-height swipe covers this much of the rail. */
+        private const val RAIL_RANGE = 1f
 
         private const val EXTRA_TYPE = "type"
         private const val EXTRA_ID = "id"

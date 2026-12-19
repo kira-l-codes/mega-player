@@ -188,4 +188,7 @@
     <string name="player_prev_channel">Previous channel</string>
     <string name="player_next_channel">Next channel</string>
     <string name="lock_landscape">Lock the player to landscape</string>
+    <string name="player_timeline">Seek, %1$s of %2$s</string>
+    <string name="player_brightness_percent">Brightness, %1$d percent</string>
+    <string name="player_volume_percent">Volume, %1$d percent</string>
 </resources>
