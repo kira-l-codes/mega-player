@@ -894,6 +894,82 @@ class ScreenshotTest {
         )
     }
 
+    /**
+     * The watched part must sit between the knob and the end playback began at, in both
+     * directions: to the left of the knob in English, to the right of it in Arabic. This is read
+     * off the drawn pixels, so a mirrored knob with a fill left behind fails here.
+     */
+    private fun assertFillFollowsKnob(expectFillRightOfKnob: Boolean) {
+        val binding = playerScreen("40-timeline-fill")
+        val bar = binding.seekBar
+        assertTrue("the timeline was not laid out", bar.width > 0 && bar.height > 0)
+        val bitmap = Bitmap.createBitmap(bar.width, bar.height, Bitmap.Config.ARGB_8888)
+        bar.draw(Canvas(bitmap))
+
+        fun isAmber(c: Int): Boolean {
+            val r = Color.red(c); val g = Color.green(c); val b = Color.blue(c)
+            return r > 200 && g in 130..215 && b < 90
+        }
+
+        // The track's own row: the one carrying the most amber, so the pill above it is ignored.
+        var row = -1
+        var best = 0
+        for (y in 0 until bitmap.height) {
+            var count = 0
+            for (x in 0 until bitmap.width) if (isAmber(bitmap.getPixel(x, y))) count++
+            if (count > best) { best = count; row = y }
+        }
+        assertTrue("no watched part was drawn at all", row >= 0 && best > 20)
+
+        var amberLeft = bitmap.width
+        var amberRight = -1
+        var knobSum = 0
+        var knobCount = 0
+        for (x in 0 until bitmap.width) {
+            val c = bitmap.getPixel(x, row)
+            if (isAmber(c)) {
+                if (x < amberLeft) amberLeft = x
+                if (x > amberRight) amberRight = x
+            }
+            val r = Color.red(c); val g = Color.green(c); val b = Color.blue(c)
+            if (r > 235 && g > 235 && b > 235) { knobSum += x; knobCount++ }
+        }
+        assertTrue("the knob was not found on the track row", knobCount > 0)
+        val knobX = knobSum / knobCount
+
+        if (expectFillRightOfKnob) {
+            assertTrue(
+                "in Arabic the watched part must start at the knob and run to the right edge: " +
+                    "amber $amberLeft..$amberRight, knob at $knobX",
+                amberLeft >= knobX - 12 && amberRight > knobX
+            )
+            var amberLeftOfKnob = 0
+            for (x in 0 until maxOf(0, knobX - 20)) if (isAmber(bitmap.getPixel(x, row))) amberLeftOfKnob++
+            assertEquals("Arabic must not fill the unwatched side", 0, amberLeftOfKnob)
+        } else {
+            assertTrue(
+                "in English the watched part must start at the left edge and end at the knob: " +
+                    "amber $amberLeft..$amberRight, knob at $knobX",
+                amberLeft < knobX && amberRight <= knobX + 12
+            )
+            var amberRightOfKnob = 0
+            for (x in (knobX + 20) until bitmap.width) if (isAmber(bitmap.getPixel(x, row))) amberRightOfKnob++
+            assertEquals("English must not fill the unwatched side", 0, amberRightOfKnob)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-xhdpi")
+    fun timelineFillSitsLeftOfTheKnobInEnglish() {
+        assertFillFollowsKnob(expectFillRightOfKnob = false)
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w800dp-h360dp-xhdpi")
+    fun timelineFillSitsRightOfTheKnobInArabic() {
+        assertFillFollowsKnob(expectFillRightOfKnob = true)
+    }
+
     @Test
     @Config(qualifiers = "w800dp-h360dp-xhdpi")
     fun playerOverlayDark() {

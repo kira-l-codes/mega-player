@@ -86,6 +86,13 @@ internal class PlayerSeekBar @JvmOverloads constructor(
     private val startX: Float get() = paddingLeft + knobRadius
     private val endX: Float get() = width - paddingRight - knobRadius
 
+    /**
+     * Where the programme starts on the track: the left end in English, the right end in Arabic.
+     * The watched and buffered parts are measured from here, never from the left edge, so the fill
+     * always sits between the knob and the end playback began at.
+     */
+    private val originX: Float get() = if (rtl) endX else startX
+
     private fun xFor(ms: Long): Float {
         val span = (endX - startX).coerceAtLeast(1f)
         val fraction = if (durationMs <= 0L) 0f else (ms.toFloat() / durationMs).coerceIn(0f, 1f)
@@ -108,16 +115,16 @@ internal class PlayerSeekBar @JvmOverloads constructor(
 
         if (durationMs > 0L) {
             val bufferedX = xFor(bufferedMs.coerceAtMost(durationMs))
-            if (abs(bufferedX - startX) > 0.5f) {
+            if (abs(bufferedX - originX) > 0.5f) {
                 rect.set(
-                    minOf(startX, bufferedX), midY - half,
-                    maxOf(startX, bufferedX), midY + half
+                    minOf(originX, bufferedX), midY - half,
+                    maxOf(originX, bufferedX), midY + half
                 )
                 canvas.drawRoundRect(rect, half, half, buffered)
             }
 
             val knobX = xFor(currentMs)
-            rect.set(minOf(startX, knobX), midY - half, maxOf(startX, knobX), midY + half)
+            rect.set(minOf(originX, knobX), midY - half, maxOf(originX, knobX), midY + half)
             canvas.drawRoundRect(rect, half, half, watched)
 
             canvas.drawCircle(knobX, midY, if (dragging) knobHeldRadius else knobRadius, knob)

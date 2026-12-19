@@ -184,3 +184,10 @@ hidden by the lock. Anything that has to survive the panel being hidden belongs 
 The timeline is not a SeekBar any more. A SeekBar cannot draw a buffered stretch, cannot show the
 time being scrubbed above the knob, and cannot grow its knob on touch. It is a view of our own with
 one height, so the row never changes size between states.
+
+## 2026-12-19 — Mirroring is a property of the track, not of the drawing calls
+
+The knob moved to the right in Arabic and the fill stayed on the left, because the fill was drawn
+from the left edge of the view while the knob's position was already mirrored. Both now come from
+one value, the end playback begins at, so they cannot disagree again. The tests sample the rendered
+pixels on the track row and assert which side of the knob carries the amber.

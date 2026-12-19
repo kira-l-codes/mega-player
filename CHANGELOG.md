@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.7 — 2026-12-19
+
+- The watched part of the timeline sat on the wrong side of the knob in Arabic: the fill was
+  measured from the left edge of the track instead of from the end playback begins at, so with
+  12:04 of 1:58:30 played the amber covered almost the whole bar and the slate sat in the last
+  sliver. The fill and the buffered stretch are now measured from that starting end, so in Arabic
+  the amber runs from the knob to the right edge and the slate covers everything to its left. Two
+  tests read the drawn pixels and fail if the fill does not follow the knob in either direction.
+
 ## 0.6.6 — 2026-12-19
 
 The three defects found in 0.6.5, and a timeline worth dragging.
