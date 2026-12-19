@@ -139,6 +139,19 @@ object XtreamParser {
         return out
     }
 
+    /**
+     * A single movie's own record. Panels disagree with their own catalogue list here, and the
+     * container_extension in this answer is the one the file really has.
+     */
+    fun parseVodInfo(body: String): VodInfo? {
+        val root = objectOf(body) ?: return null
+        val data = root.optJSONObject("movie_data") ?: return null
+        val extension = data.text("container_extension")
+        val direct = data.text("direct_source")
+        if (extension == null && direct == null) return null
+        return VodInfo(containerExtension = extension, directSource = direct)
+    }
+
     /** Series details come back with an episodes object keyed by season number. */
     fun parseSeriesDetail(body: String): SeriesDetail? {
         val root = objectOf(body) ?: return null

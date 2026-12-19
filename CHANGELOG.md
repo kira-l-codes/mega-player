@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.1 — 2026-12-19
+
+Movies that would not play: we were asking the provider for a .mp4 file for every movie.
+
+- The provider gives each movie its own container extension (mkv for most Arabic films, mp4 for
+  others). That value now travels from the catalogue, through the saved copy on the phone, into the
+  playback URL, so an mkv title is opened as .mkv.
+- Movies opened from Continue watching carry the right extension too, and an entry saved before this
+  fix corrects itself on the next attempt by asking the panel for that title's own VOD info.
+- The player now says what actually happened: the provider has no working link for the title, or the
+  stream is in a format the built-in player cannot open, instead of one generic line.
+- Episodes already used their own extension and are unchanged.
+
 ## 0.4.0 — 2026-12-19
 
 Several accounts, and the home rows from the design Kira approved.

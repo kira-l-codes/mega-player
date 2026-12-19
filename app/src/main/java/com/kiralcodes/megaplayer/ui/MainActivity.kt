@@ -274,11 +274,11 @@ class MainActivity : AppCompatActivity() {
                 PlaybackMedia(
                     type = "movie",
                     id = poster.id,
-                    ext = MOVIE_EXTENSION,
+                    ext = poster.ext,
                     title = poster.title,
                     subtitle = poster.subtitle,
                     image = poster.image,
-                    url = api.movieUrl(poster.id, MOVIE_EXTENSION)
+                    url = api.movieUrl(poster.id, poster.ext)
                 )
             )
         }
@@ -608,7 +608,8 @@ class MainActivity : AppCompatActivity() {
                     subtitle = item.extra,
                     isSeries = target == Section.SERIES,
                     categoryId = item.categoryId,
-                    added = item.added
+                    added = item.added,
+                    ext = item.container ?: "mp4"
                 )
             }
             val groups = HashMap<String, List<PosterItem>>()
@@ -679,7 +680,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         is Loaded.Posters -> data.groups[ALL].orEmpty().map {
-            CatalogueStore.Item(it.id, it.title, it.image, it.subtitle, it.categoryId, it.added)
+            CatalogueStore.Item(
+                it.id, it.title, it.image, it.subtitle, it.categoryId, it.added, it.ext
+            )
         }
     }
 
@@ -720,7 +723,8 @@ class MainActivity : AppCompatActivity() {
                     isSeries = false,
                     categoryId = movie.categoryId.orEmpty(),
                     added = movie.added,
-                    rating = movie.ratingValue
+                    rating = movie.ratingValue,
+                    ext = movie.containerExtension
                 )
             }
             val groups = HashMap<String, List<PosterItem>>()

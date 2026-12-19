@@ -44,6 +44,9 @@ data class Series(
     val categoryId: String?
 )
 
+/** What the panel says about one movie when asked directly. */
+data class VodInfo(val containerExtension: String?, val directSource: String?)
+
 data class Episode(
     val id: String,
     val title: String,

@@ -112,4 +112,7 @@
     <string name="sort_added">Recently added</string>
     <string name="save">Save</string>
     <string name="season_episode">S%1$d E%2$d</string>
+    <string name="player_error_no_link">The provider has no working link for this title.</string>
+    <string name="player_error_format">This stream is in a format the built-in player cannot open.</string>
+    <string name="player_error_generic">This stream didn\'t play.</string>
 </resources>

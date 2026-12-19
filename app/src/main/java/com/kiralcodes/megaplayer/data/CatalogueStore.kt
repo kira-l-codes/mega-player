@@ -18,7 +18,8 @@ class CatalogueStore(context: Context) {
         val image: String?,
         val extra: String?,
         val categoryId: String,
-        val added: Long? = null
+        val added: Long? = null,
+        val container: String? = null
     )
 
     data class Cached(
@@ -62,7 +63,7 @@ class CatalogueStore(context: Context) {
                 while (line != null) {
                     val parts = line.split('\t')
                     when (parts.firstOrNull()) {
-                        "v1", "v2" -> savedAt = parts.getOrNull(1)?.toLongOrNull() ?: 0L
+                        "v1", "v2", "v3" -> savedAt = parts.getOrNull(1)?.toLongOrNull() ?: 0L
                         "C" -> if (parts.size >= 3) {
                             categories.add(Category(parts[1], parts[2]))
                         }
@@ -75,7 +76,8 @@ class CatalogueStore(context: Context) {
                                     image = parts[3].ifBlank { null },
                                     extra = parts[4].ifBlank { null },
                                     categoryId = parts[5],
-                                    added = parts.getOrNull(6)?.toLongOrNull()?.takeIf { it > 0L }
+                                    added = parts.getOrNull(6)?.toLongOrNull()?.takeIf { it > 0L },
+                                    container = parts.getOrNull(7)?.ifBlank { null }
                                 )
                             )
                         }
@@ -94,7 +96,7 @@ class CatalogueStore(context: Context) {
         val temp = File(dir, "$section.tmp")
         runCatching {
             temp.bufferedWriter().use { writer ->
-                writer.write("v2\t" + System.currentTimeMillis() + "\n")
+                writer.write("v3\t" + System.currentTimeMillis() + "\n")
                 for (category in categories) {
                     writer.write("C\t" + clean(category.id) + "\t" + clean(category.name) + "\n")
                 }
@@ -102,7 +104,8 @@ class CatalogueStore(context: Context) {
                     writer.write(
                         "I\t" + clean(item.id) + "\t" + clean(item.name) + "\t" +
                             clean(item.image.orEmpty()) + "\t" + clean(item.extra.orEmpty()) + "\t" +
-                            clean(item.categoryId) + "\t" + (item.added ?: 0L) + "\n"
+                            clean(item.categoryId) + "\t" + (item.added ?: 0L) + "\t" +
+                            clean(item.container.orEmpty()) + "\n"
                     )
                 }
             }

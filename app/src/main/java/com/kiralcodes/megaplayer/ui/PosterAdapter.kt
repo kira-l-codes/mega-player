@@ -15,7 +15,8 @@ data class PosterItem(
     val isSeries: Boolean,
     val categoryId: String,
     val added: Long? = null,
-    val rating: Double? = null
+    val rating: Double? = null,
+    val ext: String = "mp4"
 ) {
     val key: String get() = (if (isSeries) "series:" else "movie:") + id
 }

@@ -102,6 +102,10 @@ class XtreamApi(server: String, private val username: String, private val passwo
     fun series(): List<Series> =
         XtreamParser.parseSeries(get(apiUrl("get_series"), retries = CATALOG_RETRIES))
 
+    fun vodInfo(streamId: String): VodInfo =
+        XtreamParser.parseVodInfo(get(apiUrl("get_vod_info", mapOf("vod_id" to streamId))))
+            ?: throw IOException("No movie info")
+
     fun seriesDetail(seriesId: String): SeriesDetail =
         XtreamParser.parseSeriesDetail(get(apiUrl("get_series_info", mapOf("series_id" to seriesId))))
             ?: throw IOException("Series not found")

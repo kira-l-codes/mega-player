@@ -5,12 +5,13 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.View
 import android.view.WindowManager
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -19,7 +20,12 @@ import com.kiralcodes.megaplayer.R
 import com.kiralcodes.megaplayer.data.AccountStore
 import com.kiralcodes.megaplayer.data.Recent
 import com.kiralcodes.megaplayer.data.UserDataStore
+import com.kiralcodes.megaplayer.data.VodInfo
+import com.kiralcodes.megaplayer.data.XtreamApi
 import com.kiralcodes.megaplayer.databinding.ActivityPlayerBinding
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** What the player was asked to open. The resume position is read from the account store. */
 data class PlaybackMedia(
@@ -31,6 +37,50 @@ data class PlaybackMedia(
     val image: String?,
     val url: String
 )
+
+/** Why a stream did not play, so the screen can say something true instead of one generic line. */
+internal enum class PlaybackFailure { NO_LINK, FORMAT, OTHER }
+
+internal fun classifyPlaybackError(error: PlaybackException): PlaybackFailure = when (error.errorCode) {
+    PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,
+    PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND,
+    PlaybackException.ERROR_CODE_IO_NO_PERMISSION -> PlaybackFailure.NO_LINK
+
+    PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+    PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED,
+    PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+    PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,
+    PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED -> PlaybackFailure.FORMAT
+
+    else -> PlaybackFailure.OTHER
+}
+
+/**
+ * The catalogue's container extension is what the provider listed, and on Arabic film catalogues
+ * that is often mkv. If a movie still refuses to open, this asks the panel for that title's own
+ * record and hands back the address it really has, so an entry saved with the wrong extension
+ * corrects itself instead of staying broken.
+ */
+internal class MovieSource(
+    private val api: XtreamApi,
+    private val movieUrl: (String, String) -> String
+) {
+    fun corrected(media: PlaybackMedia, info: VodInfo?): PlaybackMedia? {
+        if (info == null) return null
+        val direct = info.directSource
+        if (!direct.isNullOrBlank()) {
+            return media.copy(url = direct)
+        }
+        val ext = info.containerExtension?.trim()?.lowercase().orEmpty()
+        if (ext.isEmpty() || ext == media.ext.lowercase()) return null
+        return media.copy(ext = ext, url = movieUrl(media.id, ext))
+    }
+
+    suspend fun resolve(media: PlaybackMedia): PlaybackMedia? = withContext(Dispatchers.IO) {
+        val info = runCatching { api.vodInfo(media.id) }.getOrNull()
+        corrected(media, info)
+    }
+}
 
 /**
  * Plays a channel, a movie or an episode, and remembers where it stopped.
@@ -44,6 +94,9 @@ class PlayerActivity : AppCompatActivity() {
     private var player: ExoPlayer? = null
     private var userData: UserDataStore? = null
     private var media: PlaybackMedia? = null
+    private var source: MovieSource? = null
+    private var correctedOnce = false
+    private var pendingStartMs = 0L
 
     private val saver = Handler(Looper.getMainLooper())
     private val saveRunnable = object : Runnable {
@@ -66,6 +119,10 @@ class PlayerActivity : AppCompatActivity() {
 
         val account = AccountStore(this).active()
         userData = account?.let { UserDataStore(this, it.id) }
+        if (account != null) {
+            val api = XtreamApi(account.server, account.username, account.password)
+            source = MovieSource(api) { id, ext -> api.movieUrl(id, ext) }
+        }
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, binding.root).apply {
@@ -80,22 +137,75 @@ class PlayerActivity : AppCompatActivity() {
         binding.playerView.player = exoPlayer
         exoPlayer.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                Toast.makeText(
-                    this@PlayerActivity,
-                    R.string.player_error,
-                    Toast.LENGTH_LONG
-                ).show()
+                onFailure(error)
             }
         })
 
-        val start = if (opened.type == "live") 0L else userData?.position(keyOf(opened)) ?: 0L
-        exoPlayer.setMediaItem(MediaItem.fromUri(opened.url))
-        if (start > 5_000L) exoPlayer.seekTo(start)
-        exoPlayer.prepare()
-        exoPlayer.playWhenReady = true
+        binding.retryButton.setOnClickListener {
+            binding.errorPanel.visibility = View.GONE
+            prepare(opened)
+        }
 
+        val start = if (opened.type == "live") 0L else userData?.position(keyOf(opened)) ?: 0L
+        if (start > 5_000L) pendingStartMs = start
+        prepare(opened)
         saver.postDelayed(saveRunnable, SAVE_EVERY_MS)
         savePosition()
+    }
+
+    private fun prepare(item: PlaybackMedia) {
+        val exo = player ?: return
+        exo.setMediaItem(MediaItem.fromUri(item.url))
+        if (pendingStartMs > 5_000L) {
+            exo.seekTo(pendingStartMs)
+            pendingStartMs = 0L
+        }
+        exo.prepare()
+        exo.playWhenReady = true
+    }
+
+    /**
+     * A movie that will not open gets one more try with the address the panel itself reports; if
+     * that changes nothing, the screen says what happened and offers another player.
+     */
+    private fun onFailure(error: PlaybackException) {
+        val opened = media ?: return
+        val resolver = source
+        if (opened.type == "movie" && !correctedOnce && resolver != null) {
+            correctedOnce = true
+            lifecycleScope.launch {
+                val fixed = resolver.resolve(opened)
+                if (fixed != null && fixed.url != opened.url) {
+                    media = fixed
+                    rememberExtension(fixed)
+                    prepare(fixed)
+                } else {
+                    showFailure(classifyPlaybackError(error), opened)
+                }
+            }
+            return
+        }
+        showFailure(classifyPlaybackError(error), opened)
+    }
+
+    /** Keeps the corrected address, so Continue watching opens it right next time. */
+    private fun rememberExtension(fixed: PlaybackMedia) {
+        val store = userData ?: return
+        val existing = store.recents().firstOrNull { it.key == keyOf(fixed) } ?: return
+        store.touch(existing.copy(ext = fixed.ext))
+    }
+
+    private fun showFailure(reason: PlaybackFailure, item: PlaybackMedia) {
+        binding.errorText.text = getString(
+            when (reason) {
+                PlaybackFailure.NO_LINK -> R.string.player_error_no_link
+                PlaybackFailure.FORMAT -> R.string.player_error_format
+                PlaybackFailure.OTHER -> R.string.player_error_generic
+            }
+        )
+        binding.errorDetail.text = item.url
+        binding.errorDetail.visibility = View.VISIBLE
+        binding.errorPanel.visibility = View.VISIBLE
     }
 
     override fun onPause() {
