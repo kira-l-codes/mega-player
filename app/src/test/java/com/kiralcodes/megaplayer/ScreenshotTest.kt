@@ -1077,6 +1077,91 @@ class ScreenshotTest {
         assertTrue("the next-channel chevron does not mirror", next != null && next.isAutoMirrored)
     }
 
+    /** Which physical side each skip sits on, printed so the Arabic order can be read. */
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w800dp-h360dp-xhdpi")
+    fun skipPositionsInArabic() {
+        val binding = playerScreen("53-skip-order-ar")
+        val back = IntArray(2).also { binding.back15Group.getLocationOnScreen(it) }
+        val forward = IntArray(2).also { binding.forward15Group.getLocationOnScreen(it) }
+        println("SKIPORDER back=${back[0]} forward=${forward[0]} width=${binding.transport.width}")
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-xhdpi")
+    fun skipPositionsInEnglish() {
+        val binding = playerScreen("54-skip-order-en")
+        val back = IntArray(2).also { binding.back15Group.getLocationOnScreen(it) }
+        val forward = IntArray(2).also { binding.forward15Group.getLocationOnScreen(it) }
+        println("SKIPORDER back=${back[0]} forward=${forward[0]} width=${binding.transport.width}")
+    }
+
+    /** The Episodes sheet, drawn with the same rows the player builds at runtime. */
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-xhdpi")
+    fun playerEpisodesSheet() {
+        val binding = playerScreen("55-player-episodes", series = true)
+        val activity = host()
+        val sheetView = activity.layoutInflater.inflate(
+            R.layout.sheet_player, binding.root as android.view.ViewGroup, false
+        )
+        sheetView.findViewById<android.widget.TextView>(R.id.sheetTitle).text = "Episodes"
+        val list = sheetView.findViewById<android.widget.LinearLayout>(R.id.trackList)
+        fun section(text: String) {
+            val view = activity.layoutInflater.inflate(R.layout.item_sheet_section, list, false)
+            view.findViewById<android.widget.TextView>(R.id.sectionName).text = text
+            list.addView(view)
+        }
+        fun row(label: String, current: Boolean) {
+            val view = activity.layoutInflater.inflate(R.layout.item_track_row, list, false)
+            view.findViewById<android.widget.TextView>(R.id.trackName).text = label
+            view.findViewById<View>(R.id.trackCheck).visibility =
+                if (current) View.VISIBLE else View.INVISIBLE
+            list.addView(view)
+        }
+        section("Season 1")
+        row("1. The Long Way Round", false)
+        row("2. Two Kinds of Silence", true)
+        row("3. What the River Keeps", false)
+        section("Season 2")
+        row("1. A Door Left Open", false)
+        row("2. The Quiet Part", false)
+        (binding.root as android.widget.FrameLayout).addView(
+            sheetView,
+            android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.BOTTOM
+            )
+        )
+        flush()
+        capture("55-player-episodes", binding.root, drawSystemBars = false)
+    }
+
+    /**
+     * Which arc is which, proved rather than described: back is tinted red and forward green, so
+     * the Arabic capture shows at a glance which side each one physically took.
+     */
+    private fun skipOrderProof(name: String) {
+        val binding = playerScreen(name)
+        binding.back15.setImageTintList(android.content.res.ColorStateList.valueOf(Color.RED))
+        binding.forward15.setImageTintList(android.content.res.ColorStateList.valueOf(Color.GREEN))
+        flush()
+        capture(name, binding.root, drawSystemBars = false)
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w800dp-h360dp-xhdpi")
+    fun skipOrderProofArabic() {
+        skipOrderProof("56-skip-order-ar")
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-xhdpi")
+    fun skipOrderProofEnglish() {
+        skipOrderProof("57-skip-order-en")
+    }
+
     @Test
     @Config(qualifiers = "w800dp-h360dp-xhdpi")
     fun playerLiveOverWhite() {

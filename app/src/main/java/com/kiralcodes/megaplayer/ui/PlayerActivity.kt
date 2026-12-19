@@ -604,6 +604,8 @@ class PlayerActivity : AppCompatActivity() {
             }
             val sheet = sheet()
             val content = layoutInflater.inflate(R.layout.sheet_player, null)
+            content.findViewById<TextView>(R.id.sheetTitle).text =
+                getString(R.string.player_episodes)
             val list = content.findViewById<android.widget.LinearLayout>(R.id.trackList)
             val inflater = layoutInflater
 

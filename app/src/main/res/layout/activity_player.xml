@@ -558,6 +558,7 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center_vertical|start"
             android:layout_marginStart="72dp"
+            android:layout_marginEnd="72dp"
             android:background="@drawable/bg_jump_indicator"
             android:gravity="center_horizontal"
             android:orientation="vertical"

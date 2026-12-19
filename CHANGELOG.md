@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.1 — 2026-12-19
+
+- The skip pill after a double tap stays inside the safe edge on both sides, with a real inset
+  instead of running under the screen edge, and no longer sits on the volume rail.
+- The Episodes sheet says Episodes in its header instead of borrowing the tracks sheet's title.
+
+## 0.7.0 — 2026-12-19
 ## 0.7.0 — 2026-12-19
 
 The player grew a transport, and live stopped pretending to be a recording.
