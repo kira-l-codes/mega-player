@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.2 — 2026-12-19
+
+- Search is a state of the home screen, not a row under the hero. Its own header sits at the top
+  under the status bar, the hero, the count line and the bottom bar all step out of the way while it
+  is open, and the results begin underneath it. In 0.6.1 the status bar inset was pushed into the
+  44dp field row, which collapsed the field and left the home content showing through.
+- A test opens search on the real activity and asserts the header is at the top of the window, the
+  hero and the bottom bar are gone, the field is focused with real height, and typing shows matching
+  results only.
+
 ## 0.6.1 — 2026-12-19
 
 Fixes from the first day on a real phone, plus the moving hero.
