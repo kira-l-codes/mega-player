@@ -59,6 +59,9 @@ android {
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.maxHeapSize = "700m"
+        }
     }
 }
 
