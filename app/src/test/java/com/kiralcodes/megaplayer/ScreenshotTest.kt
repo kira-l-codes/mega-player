@@ -292,12 +292,22 @@ class ScreenshotTest {
         )
         binding.contentRecycler.layoutManager = LinearLayoutManager(activity)
         binding.contentRecycler.adapter = adapter
+        // The rows shown are the ones a "bein" search really returns.
+        val hits = listOf("beIN Sports 1 HD", "beIN Sports 2 HD", "beIN Max 4").mapIndexed { i, name ->
+            LiveChannel(
+                id = "b$i",
+                name = name,
+                icon = null,
+                categoryId = "2",
+                epgChannelId = null
+            )
+        }
         adapter.submit(
             listOf(
                 HomeItem.Header("Channels", null),
-                HomeItem.ChannelLine(channels(3)[0]),
-                HomeItem.ChannelLine(channels(3)[1]),
-                HomeItem.ChannelLine(channels(3)[2]),
+                HomeItem.ChannelLine(hits[0]),
+                HomeItem.ChannelLine(hits[1]),
+                HomeItem.ChannelLine(hits[2]),
                 HomeItem.Header("Movies", null),
                 HomeItem.PosterRow(posters(3, series = false)),
                 HomeItem.Header("Series", null),

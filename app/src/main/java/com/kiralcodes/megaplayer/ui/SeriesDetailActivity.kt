@@ -47,7 +47,8 @@ class SeriesDetailActivity : AppCompatActivity() {
 
         binding = ActivitySeriesDetailBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        binding.root.applySystemBarInsets(includeTop = true, includeBottom = true)
+        binding.heroTop.applySystemBarInsets(includeTop = true, includeBottom = false)
+        binding.episodesRecycler.applySystemBarInsets(includeTop = false, includeBottom = true)
 
         binding.titleText.text = seriesName
         binding.backButton.setOnClickListener { finish() }

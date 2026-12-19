@@ -234,6 +234,11 @@ class HomeRowsTest {
             shown.filterIsInstance<HomeItem.ChannelLine>()
                 .all { it.channel.name.contains("Movie 7") }
         )
+        // A kind with no match gets no heading either: the section only exists when it has rows.
+        assertTrue(
+            "no Channels heading when no channel matches",
+            shown.filterIsInstance<HomeItem.Header>().none { it.title == "Channels" }
+        )
     }
 
     @Test
