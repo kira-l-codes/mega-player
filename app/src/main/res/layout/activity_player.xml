@@ -287,6 +287,44 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/transport"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.kiralcodes.megaplayer.ui.ShadowIconButton
+                android:id="@+id/back15"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:layout_marginEnd="28dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/player_skip_back"
+                android:src="@drawable/ic_replay"
+                app:tint="@color/text" />
+
+            <ImageButton
+                android:id="@+id/playPause"
+                android:layout_width="72dp"
+                android:layout_height="72dp"
+                android:background="@drawable/bg_play_button"
+                android:contentDescription="@string/player_pause"
+                android:src="@drawable/ic_pause"
+                app:tint="#FF0B0D12" />
+
+            <com.kiralcodes.megaplayer.ui.ShadowIconButton
+                android:id="@+id/forward15"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:layout_marginStart="28dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/player_forward"
+                android:src="@drawable/ic_forward"
+                app:tint="@color/text" />
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/bottomBlock"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -336,48 +374,11 @@
             android:id="@+id/bottomRow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
+            android:gravity="end|center_vertical"
             android:orientation="horizontal"
             android:paddingStart="12dp"
             android:paddingTop="6dp"
             android:paddingEnd="12dp">
-
-        <LinearLayout
-            android:id="@+id/transport"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <com.kiralcodes.megaplayer.ui.ShadowIconButton
-                android:id="@+id/back15"
-                android:layout_width="46dp"
-                android:layout_height="46dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/player_skip_back"
-                android:src="@drawable/ic_replay"
-                app:tint="@color/text" />
-
-            <ImageButton
-                android:id="@+id/playPause"
-                android:layout_width="64dp"
-                android:layout_height="64dp"
-                android:layout_marginStart="6dp"
-                android:layout_marginEnd="6dp"
-                android:background="@drawable/bg_play_button"
-                android:contentDescription="@string/player_pause"
-                android:src="@drawable/ic_pause"
-                app:tint="#FF0B0D12" />
-
-            <com.kiralcodes.megaplayer.ui.ShadowIconButton
-                android:id="@+id/forward15"
-                android:layout_width="46dp"
-                android:layout_height="46dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/player_forward"
-                android:src="@drawable/ic_forward"
-                app:tint="@color/text" />
-        </LinearLayout>
 
         <Space
             android:layout_width="0dp"
