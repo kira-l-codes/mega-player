@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Artwork Led: the hero owns the top of every home screen. -->
+    <dimen name="hero_height">260dp</dimen>
+    <dimen name="hero_logo">112dp</dimen>
+    <dimen name="hero_title">26sp</dimen>
+    <dimen name="hero_meta">12sp</dimen>
+    <dimen name="hero_side">16dp</dimen>
+    <!-- Dense rows: 64dp, tabular number, 40dp logo, two lines. -->
+    <dimen name="row_height">64dp</dimen>
+    <dimen name="row_logo">40dp</dimen>
+    <dimen name="row_side">16dp</dimen>
+    <dimen name="row_divider">1dp</dimen>
+</resources>

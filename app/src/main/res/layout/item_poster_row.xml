@@ -31,18 +31,6 @@
                 android:layout_height="match_parent"
                 android:contentDescription="@null"
                 android:scaleType="centerCrop" />
-
-            <ImageButton
-                android:id="@+id/heart"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:layout_gravity="top|end"
-                android:layout_margin="1dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/favourite"
-                android:padding="7dp"
-                android:src="@drawable/ic_heart"
-                app:tint="@color/text" />
         </FrameLayout>
     </com.google.android.material.card.MaterialCardView>
 

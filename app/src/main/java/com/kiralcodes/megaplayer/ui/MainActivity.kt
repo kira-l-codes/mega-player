@@ -28,6 +28,7 @@ import com.kiralcodes.megaplayer.data.Category
 import com.kiralcodes.megaplayer.data.LiveChannel
 import com.kiralcodes.megaplayer.data.Recent
 import com.kiralcodes.megaplayer.data.UserDataStore
+import coil.load
 import com.kiralcodes.megaplayer.data.XtreamApi
 import com.kiralcodes.megaplayer.databinding.ActivityMainBinding
 import com.kiralcodes.megaplayer.update.UpdateChecker
@@ -86,6 +87,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var userData: UserDataStore
     private lateinit var catalogue: CatalogueStore
     private lateinit var homeAdapter: HomeAdapter
+    private var featuredChannel: LiveChannel? = null
+    private var featuredPoster: PosterItem? = null
     private lateinit var drawerAdapter: DrawerCategoryAdapter
     private var accountKey: String = ""
 
@@ -122,7 +125,8 @@ class MainActivity : AppCompatActivity() {
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        binding.contentRoot.applySystemBarInsets(includeTop = true, includeBottom = false)
+        binding.contentRoot.applySystemBarInsets(includeTop = false, includeBottom = false)
+        binding.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
         binding.drawerPanel.applySystemBarInsets(includeTop = true, includeBottom = true)
 
         homeAdapter = HomeAdapter(
@@ -132,12 +136,15 @@ class MainActivity : AppCompatActivity() {
             onSeeAll = { key -> seeAll = key; render() },
             onBack = { seeAll = null; render() },
             isFavourite = { key -> userData.isFavourite(key) },
-            onFavourite = { key -> userData.toggleFavourite(key) }
+            onFavourite = { key -> userData.toggleFavourite(key) },
+            channelSubtitle = { channel -> categoryNameOf(channel) }
         )
 
         binding.accountChip.text = account.label
         binding.accountChip.setOnClickListener { showProfile() }
         binding.refreshButton.setOnClickListener { refresh(section, silent = true) }
+        binding.searchButton.setOnClickListener { toggleSearch() }
+        binding.playButton.setOnClickListener { playFeatured() }
 
         binding.menuButton.setOnClickListener { openDrawer() }
         binding.drawerClose.setOnClickListener { closeDrawer() }
@@ -923,7 +930,7 @@ class MainActivity : AppCompatActivity() {
         val tab = tabs[section] ?: return
         if (!tab.loaded) return
         binding.progress.visibility = View.GONE
-        binding.headerTitle.text = headerText(tab)
+        bindHero(tab)
         binding.sortButton.visibility =
             if (section == Section.LIVE || query.isNotEmpty() || seeAll != null) View.GONE else View.VISIBLE
         binding.sortButton.text = sortLabel(tab.sort)
@@ -932,6 +939,83 @@ class MainActivity : AppCompatActivity() {
         homeAdapter.submit(items)
         updateCount(tab, items)
         updateEmpty(tab)
+    }
+
+    /**
+     * Artwork Led: the hero shows the first item of the current list, with one action.
+     * Live gets the channel logo on the slate, movies and series get the poster as artwork.
+     */
+    private fun bindHero(tab: Tab) {
+        val live = section == Section.LIVE && seeAll == null
+        val channel = if (live) channelsOf(tab).firstOrNull() else null
+        val poster = if (!live && seeAll == null) sortedPosters(tab).firstOrNull() else null
+        featuredChannel = channel
+        featuredPoster = poster
+
+        val title = channel?.name ?: poster?.title ?: headerText(tab)
+        binding.headerTitle.text = title
+
+        val meta = when {
+            channel != null -> getString(R.string.hero_live_now) + " · " + currentTitle(tab)
+            poster != null -> poster.subtitle.orEmpty()
+            else -> ""
+        }
+        binding.heroMeta.text = meta
+        binding.heroMeta.visibility = if (meta.isEmpty()) View.GONE else View.VISIBLE
+
+        binding.playButton.visibility =
+            if (channel == null && poster == null) View.GONE else View.VISIBLE
+
+        if (channel != null) {
+            binding.heroArt.visibility = View.GONE
+            binding.heroLogo.visibility = View.VISIBLE
+            if (channel.icon.isNullOrBlank()) {
+                binding.heroLogo.setImageResource(R.drawable.ic_channel)
+            } else {
+                binding.heroLogo.load(channel.icon) {
+                    crossfade(true)
+                    placeholder(R.drawable.ic_channel)
+                    error(R.drawable.ic_channel)
+                }
+            }
+        } else if (poster != null) {
+            binding.heroLogo.visibility = View.GONE
+            binding.heroArt.visibility = View.VISIBLE
+            if (poster.image.isNullOrBlank()) {
+                binding.heroArt.setImageDrawable(null)
+            } else {
+                binding.heroArt.load(poster.image) {
+                    crossfade(true)
+                }
+            }
+        } else {
+            binding.heroLogo.visibility = View.GONE
+            binding.heroArt.visibility = View.GONE
+        }
+    }
+
+    /** The second line of a dense row: the channel's category, which is what the user browsed. */
+    private fun categoryNameOf(channel: LiveChannel): String? {
+        val tab = tabs[section] ?: return null
+        val id = channel.categoryId ?: return null
+        return tab.categories.firstOrNull { it.id == id }?.name
+    }
+
+    private fun playFeatured() {
+        featuredChannel?.let { openChannel(it); return }
+        featuredPoster?.let { openPoster(it) }
+    }
+
+    /** The hero carries one search control; the field opens under it instead of a second bar. */
+    private fun toggleSearch() {
+        val showing = binding.searchRow.visibility == View.VISIBLE
+        if (showing) {
+            binding.searchField.setText("")
+            binding.searchRow.visibility = View.GONE
+        } else {
+            binding.searchRow.visibility = View.VISIBLE
+            binding.searchField.requestFocus()
+        }
     }
 
     private fun sortLabel(sort: Sort): String = getString(R.string.sort) + " · " + getString(
@@ -974,6 +1058,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateCount(tab: Tab, items: List<HomeItem>) {
+        if (seeAll == null) {
+            binding.countText.visibility = View.GONE
+            return
+        }
         val count: Int
         val text: String
         if (query.isNotEmpty()) {

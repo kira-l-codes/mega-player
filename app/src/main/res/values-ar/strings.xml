@@ -143,4 +143,12 @@
     <string name="ssa_subtitles">ترجمات SSA/ASS</string>
     <string name="play_pause">تشغيل أو إيقاف</string>
     <string name="forward">تقديم</string>
+    <string name="hero_live_now">مباشر الآن</string>
+    <string name="play">شاهد الآن</string>
+    <string name="settings_switch_account">تبديل الحساب</string>
+    <string name="settings_appearance">المظهر واللغة</string>
+    <string name="settings_storage">التخزين</string>
+    <string name="settings_clear_cache">مسح الذاكرة المؤقتة</string>
+    <string name="settings_cache_empty">فارغة</string>
+    <string name="about_version_label">الإصدار</string>
 </resources>

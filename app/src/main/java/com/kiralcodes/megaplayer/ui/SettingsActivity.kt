@@ -43,15 +43,12 @@ class SettingsActivity : AppCompatActivity() {
         binding.root.applySystemBarInsets(includeTop = true, includeBottom = true)
 
         binding.backButton.setOnClickListener { finish() }
-        binding.versionText.text = getString(R.string.settings_version, BuildConfig.VERSION_NAME)
+        binding.versionText.text = BuildConfig.VERSION_NAME
 
         val account = store.active()
-        binding.serverValue.text =
-            getString(R.string.settings_server) + ": " + (account?.server ?: "-")
-        binding.usernameValue.text =
-            getString(R.string.settings_username) + ": " + (account?.username ?: "-")
+        binding.usernameValue.text = account?.username ?: "-"
+        binding.serverValue.text = account?.server ?: "-"
 
-        binding.changeAccountButton.text = getString(R.string.manage_accounts)
         binding.changeAccountButton.setOnClickListener {
             startActivity(Intent(this, AccountsActivity::class.java))
         }
@@ -64,6 +61,7 @@ class SettingsActivity : AppCompatActivity() {
 
         setUpLanguage()
         setUpPlayback()
+        setUpCache()
         showStoredExpiry()
         refreshExpiry()
     }
@@ -72,14 +70,14 @@ class SettingsActivity : AppCompatActivity() {
         super.onResume()
         if (!::store.isInitialized) return
         val account = store.active() ?: return
-        binding.serverValue.text = getString(R.string.settings_server) + ": " + account.server
-        binding.usernameValue.text = getString(R.string.settings_username) + ": " + account.username
+        binding.serverValue.text = account.server
+        binding.usernameValue.text = account.username
         showStoredExpiry()
     }
 
     private fun showStoredExpiry() {
         val expires = store.active()?.expiresAt
-        binding.expiresValue.text = getString(R.string.settings_expires) + ": " + expiryText(expires)
+        binding.expiresValue.text = getString(R.string.settings_expires) + " · " + expiryText(expires)
         binding.expiresValue.visibility = View.VISIBLE
     }
 
@@ -137,6 +135,25 @@ class SettingsActivity : AppCompatActivity() {
             val next = steps[(index + 1) % steps.size]
             playerSettings.seekSeconds = next
             binding.seekValue.text = getString(R.string.seek_value, next)
+        }
+    }
+
+    /** The image and catalogue caches: how much they hold, and a way to drop them. */
+    private fun setUpCache() {
+        showCacheSize()
+        binding.clearCacheRow.setOnClickListener {
+            runCatching { cacheDir.listFiles()?.forEach { file -> file.deleteRecursively() } }
+            runCatching { coil.Coil.imageLoader(this).diskCache?.clear() }
+            showCacheSize()
+        }
+    }
+
+    private fun showCacheSize() {
+        val bytes = cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        binding.cacheValue.text = when {
+            bytes <= 0L -> getString(R.string.settings_cache_empty)
+            bytes < 1024L * 1024L -> String.format(Locale.US, "%d KB", bytes / 1024L)
+            else -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
         }
     }
 

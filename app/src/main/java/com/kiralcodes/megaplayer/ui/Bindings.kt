@@ -19,9 +19,12 @@ internal fun bindChannelRow(
     channel: LiveChannel,
     isFavourite: (String) -> Boolean,
     onFavourite: (String) -> Unit,
-    onClick: (LiveChannel) -> Unit
+    onClick: (LiveChannel) -> Unit,
+    subtitle: String? = null
 ) {
     binding.name.text = channel.name
+    binding.programme.text = subtitle.orEmpty()
+    binding.programme.visibility = if (subtitle.isNullOrBlank()) View.GONE else View.VISIBLE
     if (channel.icon.isNullOrBlank()) {
         binding.logo.setImageResource(R.drawable.ic_channel)
     } else {
@@ -53,7 +56,7 @@ internal fun bindPosterCell(
     val image: ImageView = view.findViewById(R.id.poster)
     val title: TextView = view.findViewById(R.id.title)
     val subtitle: TextView = view.findViewById(R.id.subtitle)
-    val heart: ImageButton = view.findViewById(R.id.heart)
+    val heart: ImageButton? = view.findViewById(R.id.heart)
 
     title.text = poster.title
     if (poster.subtitle.isNullOrBlank()) {
@@ -63,18 +66,18 @@ internal fun bindPosterCell(
         subtitle.visibility = View.VISIBLE
     }
     if (poster.image.isNullOrBlank()) {
-        image.setImageResource(R.drawable.ic_play)
+        image.setImageDrawable(null)
     } else {
         image.load(poster.image) {
             crossfade(true)
-            placeholder(R.drawable.ic_play)
-            error(R.drawable.ic_play)
         }
     }
-    paintHeart(heart, isFavourite(poster.key), R.color.text)
-    heart.setOnClickListener {
-        onFavourite(poster.key)
-        paintHeart(heart, isFavourite(poster.key), R.color.text)
+    heart?.let {
+        paintHeart(it, isFavourite(poster.key), R.color.text)
+        it.setOnClickListener { _ ->
+            onFavourite(poster.key)
+            paintHeart(it, isFavourite(poster.key), R.color.text)
+        }
     }
     view.setOnClickListener { onClick(poster) }
 }

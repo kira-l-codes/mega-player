@@ -10,7 +10,8 @@ import com.kiralcodes.megaplayer.databinding.ItemChannelBinding
 class ChannelAdapter(
     private val onClick: (LiveChannel) -> Unit,
     private val isFavourite: (String) -> Boolean = { false },
-    private val onFavourite: (String) -> Unit = {}
+    private val onFavourite: (String) -> Unit = {},
+    private val subtitle: (LiveChannel) -> String? = { null }
 ) : RecyclerView.Adapter<ChannelAdapter.Holder>() {
 
     private val items = ArrayList<LiveChannel>()
@@ -38,6 +39,6 @@ class ChannelAdapter(
     inner class Holder(private val binding: ItemChannelBinding) :
         RecyclerView.ViewHolder(binding.root) {
         fun bind(channel: LiveChannel) =
-            bindChannelRow(binding, channel, isFavourite, onFavourite, onClick)
+            bindChannelRow(binding, channel, isFavourite, onFavourite, onClick, subtitle(channel))
     }
 }

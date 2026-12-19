@@ -131,4 +131,12 @@
     <string name="ssa_subtitles">SSA/ASS subtitles</string>
     <string name="play_pause">Play or pause</string>
     <string name="forward">Forward</string>
+    <string name="hero_live_now">LIVE NOW</string>
+    <string name="play">Play</string>
+    <string name="settings_switch_account">Switch account</string>
+    <string name="settings_appearance">Appearance and language</string>
+    <string name="settings_storage">Storage</string>
+    <string name="settings_clear_cache">Clear cache</string>
+    <string name="settings_cache_empty">Empty</string>
+    <string name="about_version_label">Version</string>
 </resources>

@@ -162,15 +162,20 @@ class ScreenshotTest {
         simulateBars(binding.root)
         binding.accountChip.text = "kira"
         binding.progress.visibility = View.GONE
-        binding.countText.visibility = View.VISIBLE
+        binding.countText.visibility = View.GONE
 
         binding.headerTitle.text = "Live"
+        binding.heroMeta.text = "LIVE NOW · Sports"
+        binding.heroMeta.visibility = View.VISIBLE
+        binding.heroLogo.visibility = View.VISIBLE
+        binding.heroLogo.setImageResource(R.drawable.ic_channel)
+        binding.playButton.visibility = View.VISIBLE
 
         when (section) {
             R.id.tab_live -> {
                 binding.bottomNav.selectedItemId = R.id.tab_live
                 binding.countText.text = "12,480 channels"
-                val adapter = ChannelAdapter(onClick = {})
+                val adapter = ChannelAdapter(onClick = {}, subtitle = { "Sports" })
                 binding.contentRecycler.layoutManager = LinearLayoutManager(activity)
                 binding.contentRecycler.adapter = adapter
                 adapter.setItems(channels(items))
@@ -178,7 +183,7 @@ class ScreenshotTest {
 
             R.id.tab_movies -> {
                 binding.bottomNav.selectedItemId = R.id.tab_movies
-                binding.countText.text = "3,214 movies"
+                artworkHero(binding, "Dune: Part Two", "2024 · 2h 46m · Sci-Fi · 8.5")
                 val adapter = PosterAdapter(onClick = {})
                 binding.contentRecycler.layoutManager = GridLayoutManager(activity, 3)
                 binding.contentRecycler.adapter = adapter
@@ -187,7 +192,7 @@ class ScreenshotTest {
 
             else -> {
                 binding.bottomNav.selectedItemId = R.id.tab_series
-                binding.countText.text = "812 series"
+                artworkHero(binding, "Severance", "2022 · 2 seasons · Drama · 8.7")
                 val adapter = PosterAdapter(onClick = {})
                 binding.contentRecycler.layoutManager = GridLayoutManager(activity, 3)
                 binding.contentRecycler.adapter = adapter
@@ -196,6 +201,29 @@ class ScreenshotTest {
         }
         flush()
         return binding
+    }
+
+    /** Stands in for the poster the real app loads into the hero. */
+    private fun artworkHero(binding: ActivityMainBinding, title: String, meta: String) {
+        val width = 360
+        val height = 320
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.shader = android.graphics.LinearGradient(
+            0f, 0f, width.toFloat(), height.toFloat(),
+            intArrayOf(0xFF3A2B18.toInt(), 0xFF1D2A3A.toInt(), 0xFF0B0D12.toInt()),
+            null,
+            android.graphics.Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+        binding.heroLogo.visibility = View.GONE
+        binding.heroArt.visibility = View.VISIBLE
+        binding.heroArt.setImageBitmap(bitmap)
+        binding.headerTitle.text = title
+        binding.heroMeta.text = meta
+        binding.heroMeta.visibility = View.VISIBLE
+        binding.playButton.visibility = View.VISIBLE
     }
 
     @Test
@@ -235,10 +263,11 @@ class ScreenshotTest {
         activity.setContentView(binding.root)
         binding.root.applySystemBarInsets(includeTop = true, includeBottom = true)
         simulateBars(binding.root)
-        binding.serverValue.text = "Server: http://provider.example:8080"
-        binding.usernameValue.text = "Username: kira"
-        binding.expiresValue.text = "Expires: 13/12/2029"
-        binding.versionText.text = "Version " + BuildConfig.VERSION_NAME
+        binding.serverValue.text = "http://provider.example:8080"
+        binding.usernameValue.text = "kira"
+        binding.expiresValue.text = "Expires · 13/12/2029"
+        binding.versionText.text = BuildConfig.VERSION_NAME
+        binding.cacheValue.text = "18.4 MB"
         binding.languageGroup.check(R.id.langSystem)
         binding.engineValue.text = "Automatic"
         binding.seekValue.text = "10 s"
