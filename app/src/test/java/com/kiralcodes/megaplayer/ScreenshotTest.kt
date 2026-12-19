@@ -347,6 +347,7 @@ class ScreenshotTest {
         binding.channelTitle.text = "LBC International"
         binding.channelCategory.text = "Lebanon"
         binding.channelLogo.setImageResource(R.drawable.ic_channel)
+        binding.channelBackdrop.setImageBitmap(artwork())
         binding.nowTitle.text = "نشرة الأخبار المسائية"
         binding.nowTime.text = "20:00 - 21:00"
         binding.nowProgress.progress = 460

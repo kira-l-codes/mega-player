@@ -68,11 +68,18 @@ class ChannelInfoActivity : AppCompatActivity() {
             if (channelCategory.isNullOrBlank()) View.GONE else View.VISIBLE
         if (channelIcon.isNullOrBlank()) {
             binding.channelLogo.setImageResource(R.drawable.ic_channel)
+            binding.channelBackdrop.setImageResource(R.drawable.bg_hero_slate)
         } else {
             binding.channelLogo.load(channelIcon) {
                 crossfade(true)
                 placeholder(R.drawable.ic_channel)
                 error(R.drawable.ic_channel)
+            }
+            // The provider gives us a small square logo and no programme artwork, so the backdrop
+            // is that same logo asked for at a tiny size and scaled up: soft, and never invented.
+            binding.channelBackdrop.load(channelIcon) {
+                size(48)
+                crossfade(true)
             }
         }
         binding.playButton.setOnClickListener {
