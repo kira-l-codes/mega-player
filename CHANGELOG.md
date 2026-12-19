@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.6.0 — 2026-12-19
+
+The Artwork Led redesign, screen by screen, on the direction approved in Stitch. Everything 0.5.1
+does is still here: both engines with the MPV fallback, the Playback settings, the 10-second seek and
+the update check on every open.
+
+- Every home opens with an artwork hero: the channel logo on the slate for live, the poster for a
+  movie or a series, the title, one line of meta and a single amber Play button. The search moved
+  into the hero's top row, so there is no second bar under it.
+- The lists under the hero are dense again: 64dp channel rows with a 40dp logo, the name and its
+  category on two lines, the red dot and LIVE, and a 1dp divider. Poster cards are 2:3 tiles with
+  the title and the year under them, without the heart that used to sit on every card.
+- The bottom bar is flat: no active pill, 22dp icons, a 10sp label, amber on the current tab.
+- The drawer rows carry their count and a divider, and the row you are in is tinted.
+- Settings is grouped into cards: the account, Playback, Appearance and language, Storage and About,
+  with 52dp rows, values, chevrons and switches. Storage shows the real cache size and clears it.
+- Accounts is a list again: name, server, expiry, a check on the active account, an overflow that
+  edits it, and Add account at the bottom.
+- Adding an account has a Test connection button that says Connected, with the account and its
+  expiry, before anything is saved.
+- Search covers every kind at once: the channels, the movies and the series that match, each under
+  its own heading, so a name is never missed because it sat in another tab.
+- New: a movie's own screen, with the poster as the hero, the panel's plot and cast, one Play
+  button and the other movies from the same category.
+- New: channel info, with what is on now and how far through it is, then the rest of the day's
+  schedule. It reads the provider's EPG (get_short_epg and get_simple_data_table) and marks the
+  current programme. Long press a channel row to open it; a tap still goes straight to the player.
+- The launch screen shows the app mark on the dark background while the app starts, on every
+  Android version, with no extra wait.
+
 ## 0.5.1 — 2026-12-19
 
 - MPV has its own small control row now (back, play/pause, forward), shown when the stream is

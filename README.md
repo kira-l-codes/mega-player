@@ -6,13 +6,20 @@ movies and series on your phone.
 Mega Player ships no content and is not affiliated with any provider. You need your own
 subscription: the app asks for the server address, username and password you were given.
 
-## What works today (0.5.0)
+## What works today (0.6.0)
 
 - Several Xtream accounts on one phone: add them with a connection test, switch from the profile
   menu, edit or remove them. Each account keeps its own catalogue, favourites and resume positions.
-- Live TV: channels with their logos, filtered by category.
+- An artwork hero on every home: the channel logo for live, the poster for a movie or a series,
+  the title, one line of meta and a single Play button, with search in its top row.
+- Live TV: channels with their logos, filtered by category, in dense rows with the category on the
+  second line.
 - Movies: poster grid, filtered by category.
 - Series: poster grid, then seasons and episodes; tap an episode to play it.
+- A movie's own screen: poster hero, the panel's plot and cast, one Play button, and the other
+  movies from the same category.
+- Channel info: what is on now with how far through it is, then the rest of the day's schedule, read
+  from the provider's EPG. Long press a channel row to open it; a tap plays.
 - The catalogue is kept on the phone: opening the app shows your channels, movies and series at once,
   and the lists only refresh in the background once the saved copy is an hour old, or when you tap
   the refresh button in the header.
@@ -21,18 +28,19 @@ subscription: the app asks for the server address, username and password you wer
   keeps its own scroll position. Arabic rows mirror to the right edge.
 - Home rows on every tab: Continue watching with a progress bar per title that reopens at the saved
   second, Recently added and Top rated, each with See All.
-- Search inside the current category, and sort on Movies and Series (provider order, name, top rated,
-  recently added).
-- Favourites: a heart on channel rows and posters.
+- Search across everything at once: the matching channels, movies and series, each under its own
+  heading. Sort on Movies and Series (provider order, name, top rated, recently added).
+- Favourites: a heart on channel rows, and on a movie's or series' own screen.
 - Playback with two engines: Media3 ExoPlayer (every extractor, FFmpeg audio decoders for AC3/EAC3/DTS)
   as the default, and MPV automatically when ExoPlayer cannot open a stream. The handoff keeps the
   position, the audio language and the subtitle language.
-- A Playback section in Settings: engine choice, auto-play next episode, picture-in-picture, seek step,
-  audio passthrough, hardware decoding, SSA/ASS subtitles.
+- Settings grouped into cards: the account, Playback (engine choice, auto-play next episode,
+  picture-in-picture, seek step, audio passthrough, hardware decoding, SSA/ASS subtitles),
+  Appearance and language, Storage (real cache size, clear it) and About.
 - English by default, full Arabic translation, and a language switch in Settings.
 - Update check against GitHub Releases on every app open.
 
-Nothing else yet: no EPG guide, no downloads, no casting.
+Nothing else yet: no full EPG grid, no downloads, no casting.
 
 ## Install
 

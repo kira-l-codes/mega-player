@@ -83,3 +83,41 @@ and both require minSdk 26.
 The handoff is one class, EngineHandoff, with a test: the failing engine is stopped, and the second
 one receives the same media, the same position, the audio language and the subtitle language. A
 stream is handed over at most once, so two failing engines end in a clear message rather than a loop.
+
+## 2026-12-19 — Artwork Led, and why the hero is one control
+
+The redesign follows the direction Kira picked in Stitch: an artwork hero on every home, dense rows
+under it. Two rules came out of building it.
+
+The hero carries exactly one action (Play) and one way to search, in its own top row. A second
+control bar under the hero would have been a duplicate of the bottom bar and of the search, which is
+what the earlier version did and what Kira asked to stop.
+
+The rows stay dense on purpose: 64dp with a 40dp logo and two lines of text, 1dp dividers, no card
+chrome. With providers that carry tens of thousands of channels, the list is the screen, and the hero
+is the top of it rather than a separate page.
+
+## 2026-12-19 — Search covers every kind, not just the open tab
+
+Search used to filter the current tab. It now searches the channels, the movies and the series at
+once and puts each kind under its own heading. The catalogue for all three is already on the phone,
+so this costs nothing, and a name is no longer missed because it happened to live in another tab.
+While a search is open the hero steps aside: the field belongs at the top of the screen.
+
+## 2026-12-19 — Channel info reads the provider's EPG, and a long press opens it
+
+Channel info shows what is on now, how far through it is, and the rest of the day, from
+`get_short_epg` and `get_simple_data_table`. Titles arrive base64 encoded; the decoder only trusts a
+decode that round-trips, because a plain title like "Movie Night" also decodes to bytes and would
+otherwise show as garbage. A channel with no EPG says so instead of showing an empty list.
+
+A tap on a channel row still goes straight to the player, because zapping is the common action. The
+channel's page is one long press away, so the information exists without adding a step to watching.
+
+## 2026-12-19 — A movie gets its own screen
+
+Tapping a movie poster used to start playback. It now opens the movie's screen, with the poster as
+the hero, the panel's plot and cast, one Play button, and the other movies from the same category.
+The container extension comes from the catalogue first (it is what the provider listed) and from
+`get_vod_info` only when the catalogue has none, so a film that played as mkv keeps playing as mkv.
+
