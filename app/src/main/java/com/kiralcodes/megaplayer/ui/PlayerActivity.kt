@@ -393,6 +393,9 @@ class PlayerActivity : AppCompatActivity() {
         ).build()
 
         init {
+            val step = settings.seekSeconds.coerceIn(5, 60) * 1000L
+            player.setSeekBackIncrementMs(step)
+            player.setSeekForwardIncrementMs(step)
             binding.playerView.player = player
             player.addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) = onError(error)
