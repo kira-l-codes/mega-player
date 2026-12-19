@@ -1,12 +1,19 @@
 package com.kiralcodes.megaplayer.ui
 
+import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import android.view.animation.LinearInterpolator
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -29,6 +36,7 @@ import com.kiralcodes.megaplayer.data.LiveChannel
 import com.kiralcodes.megaplayer.data.Recent
 import com.kiralcodes.megaplayer.data.UserDataStore
 import coil.load
+import com.kiralcodes.megaplayer.data.PlayerSettings
 import com.kiralcodes.megaplayer.data.XtreamApi
 import com.kiralcodes.megaplayer.databinding.ActivityMainBinding
 import com.kiralcodes.megaplayer.update.UpdateChecker
@@ -86,6 +94,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var api: XtreamApi
     private lateinit var userData: UserDataStore
     private lateinit var catalogue: CatalogueStore
+    private lateinit var playerSettings: PlayerSettings
     private lateinit var homeAdapter: HomeAdapter
     private var featuredChannel: LiveChannel? = null
     private var featuredPoster: PosterItem? = null
@@ -112,6 +121,7 @@ class MainActivity : AppCompatActivity() {
         )
         super.onCreate(savedInstanceState)
         accounts = AccountStore(this)
+        playerSettings = PlayerSettings(this)
         val active = accounts.active()
         if (active == null) {
             goToLogin(signedOut = false)
@@ -147,6 +157,11 @@ class MainActivity : AppCompatActivity() {
         binding.searchButton.setOnClickListener { toggleSearch() }
         binding.playButton.setOnClickListener { playFeatured() }
 
+        binding.hero.setOnTouchListener { _, event ->
+            if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) pauseHeroRotation()
+            false
+        }
+
         binding.menuButton.setOnClickListener { openDrawer() }
         binding.drawerClose.setOnClickListener { closeDrawer() }
         binding.drawerScrim.setOnClickListener { closeDrawer() }
@@ -168,6 +183,7 @@ class MainActivity : AppCompatActivity() {
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
             override fun afterTextChanged(s: Editable?) {
                 query = s?.toString()?.trim().orEmpty()
+                if (query.isNotEmpty()) ensureSearchCatalogues()
                 binding.searchClear.visibility = if (query.isEmpty()) View.GONE else View.VISIBLE
                 shown = PAGE_SIZE
                 render()
@@ -238,8 +254,15 @@ class MainActivity : AppCompatActivity() {
         UpdateChecker.check(this, announceWhenCurrent = false)
     }
 
+    override fun onPause() {
+        super.onPause()
+        // Nothing animates while the screen is not the one being looked at.
+        if (::binding.isInitialized) stopHeroRotation()
+    }
+
     override fun onResume() {
         super.onResume()
+        if (::binding.isInitialized) startHeroRotation()
         if (!::accounts.isInitialized) return
         val active = accounts.active()
         if (active == null) {
@@ -313,7 +336,9 @@ class MainActivity : AppCompatActivity() {
                 id = card.id,
                 ext = card.ext,
                 title = card.title,
-                subtitle = card.subtitle,
+                // The card's line already carries a time left; storing it again would double it
+                // on the next visit to the row.
+                subtitle = withoutTimeLeft(card.subtitle),
                 image = card.image,
                 url = url
             )
@@ -832,7 +857,24 @@ class MainActivity : AppCompatActivity() {
         } else {
             null
         }
-        return listOfNotNull(recent.subtitle, left).joinToString(" · ").ifBlank { null }
+        return listOfNotNull(withoutTimeLeft(recent.subtitle), left)
+            .distinct()
+            .joinToString(" · ")
+            .ifBlank { null }
+    }
+
+    /**
+     * A resumed title stores the line it was opened with, and that line already carried a time
+     * left; appending another one made cards read "★ 4 · 87 min left · 86 min left".
+     */
+    private fun withoutTimeLeft(text: String?): String? {
+        if (text.isNullOrBlank()) return null
+        val template = getString(R.string.minutes_left, 0)
+        val pattern = Regex(
+            "^" + Regex.escape(template).replace("0", "\\E\\d+\\Q") + "$"
+        )
+        val kept = text.split(" · ").filterNot { pattern.matches(it.trim()) }
+        return kept.joinToString(" · ").ifBlank { null }
     }
 
     private fun recentlyAdded(tab: Tab, cap: Int = ROW_CAP): List<PosterItem> {
@@ -878,14 +920,14 @@ class MainActivity : AppCompatActivity() {
                 out.add(HomeItem.Header(getString(R.string.search_channels), null))
                 channels.forEach { out.add(HomeItem.ChannelLine(it)) }
             }
-            val movies = sortedPosters(tabs[Section.MOVIES] ?: tab)
+            val movies = (searchMovies ?: sortedPosters(tabs[Section.MOVIES] ?: tab))
                 .filter { !it.isSeries && it.title.contains(q, ignoreCase = true) }
                 .take(perKind)
             if (movies.isNotEmpty()) {
                 out.add(HomeItem.Header(getString(R.string.search_movies), null))
                 movies.forEach { out.add(HomeItem.PosterCell(it)) }
             }
-            val series = sortedPosters(tabs[Section.SERIES] ?: tab)
+            val series = (searchSeries ?: sortedPosters(tabs[Section.SERIES] ?: tab))
                 .filter { it.isSeries && it.title.contains(q, ignoreCase = true) }
                 .take(perKind)
             if (series.isNotEmpty()) {
@@ -963,57 +1005,302 @@ class MainActivity : AppCompatActivity() {
         updateEmpty(tab)
     }
 
+    /** One title the hero can show. */
+    private data class Featured(
+        val title: String,
+        val meta: String,
+        val image: String?,
+        val isLive: Boolean,
+        val channel: LiveChannel?,
+        val poster: PosterItem?
+    )
+
+    private var searchMovies: List<PosterItem>? = null
+    private var searchSeries: List<PosterItem>? = null
+    private var heroItems: List<Featured> = emptyList()
+    private var heroIndex = 0
+    private var heroFrontIsNext = false
+    private val heroHandler = Handler(Looper.getMainLooper())
+    private var heroTick: Runnable? = null
+    private var heroResume: Runnable? = null
+
     /**
-     * Artwork Led: the hero shows the first item of the current list, with one action.
-     * Live gets the channel logo on the slate, movies and series get the poster as artwork.
+     * Artwork Led: the hero shows a featured title from the current list, with one action. It moves
+     * through a few of them on its own, and stops the moment a finger touches it.
      */
     private fun bindHero(tab: Tab) {
-        val live = section == Section.LIVE && seeAll == null
-        val channel = if (live) channelsOf(tab).firstOrNull() else null
-        val poster = if (!live && seeAll == null) sortedPosters(tab).firstOrNull() else null
-        featuredChannel = channel
-        featuredPoster = poster
+        heroItems = featuredItems(tab)
+        heroIndex = 0
+        showHero(animate = false)
+        startHeroRotation()
+    }
 
-        val title = channel?.name ?: poster?.title ?: headerText(tab)
-        binding.headerTitle.text = title
-
-        val meta = when {
-            channel != null -> getString(R.string.hero_live_now) + " · " + currentTitle(tab)
-            poster != null -> poster.subtitle.orEmpty()
-            else -> ""
-        }
-        binding.heroMeta.text = meta
-        binding.heroMeta.visibility = if (meta.isEmpty()) View.GONE else View.VISIBLE
-
-        binding.playButton.visibility =
-            if (channel == null && poster == null) View.GONE else View.VISIBLE
-
-        if (channel != null) {
-            binding.heroArt.visibility = View.GONE
-            binding.heroLogo.visibility = View.VISIBLE
-            if (channel.icon.isNullOrBlank()) {
-                binding.heroLogo.setImageResource(R.drawable.ic_channel)
-            } else {
-                binding.heroLogo.load(channel.icon) {
-                    crossfade(true)
-                    placeholder(R.drawable.ic_channel)
-                    error(R.drawable.ic_channel)
+    /**
+     * The hero rotates through the first few Recently added titles that actually have artwork, in
+     * the order the row shows them, so it never lands on an empty frame.
+     */
+    /**
+     * A search covers every kind, so the movies and the series have to be readable even when their
+     * tabs were never opened. They are already saved on the phone, so they are read once, kept in
+     * memory for the next search, and the list is rebuilt when they arrive.
+     */
+    private fun ensureSearchCatalogues() {
+        if (searchMovies != null && searchSeries != null) return
+        lifecycleScope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                val savedMovies = runCatching { catalogue.load(accountKey, Section.MOVIES.name) }
+                    .getOrNull()?.items.orEmpty()
+                val movies = if (savedMovies.isNotEmpty()) {
+                    savedMovies.map { it.toSearchPoster(series = false) }
+                } else {
+                    runCatching { api.movies() }.getOrDefault(emptyList()).map { movie ->
+                        PosterItem(
+                            id = movie.id,
+                            title = movie.name,
+                            image = movie.poster,
+                            subtitle = null,
+                            isSeries = false,
+                            categoryId = movie.categoryId.orEmpty(),
+                            added = movie.added,
+                            rating = movie.ratingValue,
+                            ext = movie.containerExtension
+                        )
+                    }
                 }
-            }
-        } else if (poster != null) {
-            binding.heroLogo.visibility = View.GONE
-            binding.heroArt.visibility = View.VISIBLE
-            if (poster.image.isNullOrBlank()) {
-                binding.heroArt.setImageDrawable(null)
-            } else {
-                binding.heroArt.load(poster.image) {
-                    crossfade(true)
+                val savedSeries = runCatching { catalogue.load(accountKey, Section.SERIES.name) }
+                    .getOrNull()?.items.orEmpty()
+                val series = if (savedSeries.isNotEmpty()) {
+                    savedSeries.map { it.toSearchPoster(series = true) }
+                } else {
+                    runCatching { api.series() }.getOrDefault(emptyList()).map { show ->
+                        PosterItem(
+                            id = show.id,
+                            title = show.name,
+                            image = show.cover,
+                            subtitle = null,
+                            isSeries = true,
+                            categoryId = show.categoryId.orEmpty(),
+                            added = show.added,
+                            rating = show.ratingValue
+                        )
+                    }
                 }
+                movies to series
             }
-        } else {
-            binding.heroLogo.visibility = View.GONE
-            binding.heroArt.visibility = View.GONE
+            if (searchMovies == null) searchMovies = loaded.first
+            if (searchSeries == null) searchSeries = loaded.second
+            if (query.isNotEmpty()) render()
         }
+    }
+
+    private fun CatalogueStore.Item.toSearchPoster(series: Boolean) = PosterItem(
+        id = id,
+        title = name,
+        image = image,
+        subtitle = null,
+        isSeries = series,
+        categoryId = categoryId,
+        added = added,
+        ext = container ?: "mp4"
+    )
+
+    private fun featuredItems(tab: Tab): List<Featured> {
+        if (seeAll != null) return emptyList()
+        if (section == Section.LIVE) {
+            val channels = liveRecentlyAdded(tab, Int.MAX_VALUE)
+                .filter { !it.image.isNullOrBlank() }
+                .take(HERO_ITEMS)
+            return channels.map { card ->
+                val channel = channelsOf(tab).firstOrNull { it.id == card.id }
+                val category = channel?.let { categoryNameOf(it) }
+                val sectionLabel = currentTitle(tab)
+                val meta = if (category.isNullOrBlank() || category.equals(sectionLabel, true)) {
+                    getString(R.string.hero_live_now)
+                } else {
+                    getString(R.string.hero_live_now) + " · " + category
+                }
+                Featured(card.title, meta, card.image, true, channel, null)
+            }
+        }
+        return recentlyAdded(tab, Int.MAX_VALUE)
+            .filter { !it.image.isNullOrBlank() }
+            .take(HERO_ITEMS)
+            .map { poster ->
+                Featured(poster.title, poster.subtitle.orEmpty(), poster.image, false, null, poster)
+            }
+    }
+
+    private fun showHero(animate: Boolean) {
+        val item = heroItems.getOrNull(heroIndex)
+        if (item == null) {
+            featuredChannel = null
+            featuredPoster = null
+            tabs[section]?.let { binding.headerTitle.text = headerText(it) }
+            binding.heroMeta.visibility = View.GONE
+            binding.playButton.visibility = View.GONE
+            binding.heroArt.visibility = View.GONE
+            binding.heroArtNext.visibility = View.GONE
+            binding.heroLogo.visibility = View.GONE
+            binding.heroDots.visibility = View.GONE
+            return
+        }
+        featuredChannel = item.channel
+        featuredPoster = item.poster
+        binding.headerTitle.text = item.title
+        binding.heroMeta.text = item.meta
+        binding.heroMeta.visibility = if (item.meta.isBlank()) View.GONE else View.VISIBLE
+        binding.playButton.visibility = View.VISIBLE
+
+        // A channel has a small square logo and no artwork, so the hero shows that logo sharp over
+        // a soft, enlarged copy of itself. With no logo at all the slate stays empty: no glyph.
+        binding.heroLogo.visibility =
+            if (item.isLive && !item.image.isNullOrBlank()) View.VISIBLE else View.GONE
+        if (binding.heroLogo.visibility == View.VISIBLE) {
+            binding.heroLogo.load(item.image) {
+                crossfade(true)
+                error(android.graphics.drawable.ColorDrawable(0x00000000))
+            }
+        }
+        setHeroArtwork(item.image, animate, soft = item.isLive)
+        animateHeroText(animate)
+        bindHeroDots()
+    }
+
+    /** Crossfades the artwork on the second layer, then makes it the front one. */
+    private fun setHeroArtwork(image: String?, animate: Boolean, soft: Boolean) {
+        val front = if (heroFrontIsNext) binding.heroArtNext else binding.heroArt
+        val back = if (heroFrontIsNext) binding.heroArt else binding.heroArtNext
+        if (image.isNullOrBlank()) {
+            front.visibility = View.GONE
+            back.visibility = View.GONE
+            return
+        }
+        back.visibility = View.VISIBLE
+        back.scaleX = 1f
+        back.scaleY = 1f
+        back.load(image) {
+            if (soft) size(48) else crossfade(false)
+            listener(onSuccess = { _, _ -> crossfadeHero(front, back, animate) })
+        }
+        if (!animate) {
+            back.alpha = 1f
+            front.alpha = 0f
+            front.visibility = View.GONE
+            heroFrontIsNext = !heroFrontIsNext
+            kenBurns(back)
+        }
+    }
+
+    private fun crossfadeHero(front: ImageView, back: ImageView, animate: Boolean) {
+        if (!animate || !motionAllowed()) {
+            back.alpha = 1f
+            front.alpha = 0f
+            front.visibility = View.GONE
+            heroFrontIsNext = !heroFrontIsNext
+            kenBurns(back)
+            return
+        }
+        back.alpha = 0f
+        back.animate().alpha(1f).setDuration(HERO_FADE_MS).start()
+        front.animate().alpha(0f).setDuration(HERO_FADE_MS).withEndAction {
+            front.visibility = View.GONE
+        }.start()
+        heroFrontIsNext = !heroFrontIsNext
+        kenBurns(back)
+    }
+
+    /** The slow drift that keeps a still artwork alive. Cheap: one scale on one layer. */
+    private fun kenBurns(view: ImageView) {
+        view.animate().cancel()
+        view.scaleX = 1f
+        view.scaleY = 1f
+        if (!motionAllowed()) return
+        view.animate()
+            .scaleX(HERO_ZOOM)
+            .scaleY(HERO_ZOOM)
+            .setDuration(HERO_INTERVAL_MS + HERO_FADE_MS.toLong())
+            .setInterpolator(LinearInterpolator())
+            .start()
+    }
+
+    private fun animateHeroText(animate: Boolean) {
+        val views = listOf(binding.headerTitle, binding.heroMeta, binding.playButton)
+        if (!animate || !motionAllowed()) {
+            views.forEach { it.alpha = 1f; it.translationY = 0f }
+            return
+        }
+        views.forEachIndexed { index, view ->
+            view.alpha = 0f
+            view.translationY = 14f * resources.displayMetrics.density
+            view.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setStartDelay(index * 60L)
+                .setDuration(HERO_TEXT_MS.toLong())
+                .start()
+        }
+    }
+
+    private fun bindHeroDots() {
+        binding.heroDots.removeAllViews()
+        if (heroItems.size < 2) {
+            binding.heroDots.visibility = View.GONE
+            return
+        }
+        binding.heroDots.visibility = View.VISIBLE
+        val size = (5 * resources.displayMetrics.density).toInt()
+        val gap = (5 * resources.displayMetrics.density).toInt()
+        heroItems.indices.forEach { index ->
+            val dot = View(this)
+            val params = LinearLayout.LayoutParams(size, size)
+            params.marginStart = gap
+            dot.layoutParams = params
+            dot.setBackgroundResource(R.drawable.bg_live_dot)
+            dot.alpha = if (index == heroIndex) 1f else 0.3f
+            dot.setBackgroundColor(getColor(if (index == heroIndex) R.color.accent else R.color.text_dim))
+            binding.heroDots.addView(dot)
+        }
+    }
+
+    private fun startHeroRotation() {
+        stopHeroRotation()
+        if (heroItems.size < 2 || !motionAllowed()) return
+        val tick = object : Runnable {
+            override fun run() {
+                if (heroItems.size < 2) return
+                heroIndex = (heroIndex + 1) % heroItems.size
+                showHero(animate = true)
+                heroHandler.postDelayed(this, HERO_INTERVAL_MS)
+            }
+        }
+        heroTick = tick
+        heroHandler.postDelayed(tick, HERO_INTERVAL_MS)
+    }
+
+    private fun stopHeroRotation() {
+        heroTick?.let { heroHandler.removeCallbacks(it) }
+        heroResume?.let { heroHandler.removeCallbacks(it) }
+        heroTick = null
+        heroResume = null
+    }
+
+    /** A finger on the hero stops it, and it picks up again a few seconds after the finger leaves. */
+    private fun pauseHeroRotation() {
+        stopHeroRotation()
+        val resume = Runnable { startHeroRotation() }
+        heroResume = resume
+        heroHandler.postDelayed(resume, HERO_PAUSE_MS)
+    }
+
+    /** Motion is off when the setting is off, or when the system asks for less of it. */
+    private fun motionAllowed(): Boolean {
+        if (!playerSettings.heroMotion) return false
+        val scale = android.provider.Settings.Global.getFloat(
+            contentResolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        )
+        return scale != 0f
     }
 
     /** The second line of a dense row: the channel's category, which is what the user browsed. */
@@ -1033,13 +1320,27 @@ class MainActivity : AppCompatActivity() {
         val showing = binding.searchRow.visibility == View.VISIBLE
         if (showing) {
             binding.searchField.setText("")
+            hideKeyboard()
+            binding.searchField.clearFocus()
             binding.searchRow.visibility = View.GONE
             setSearchMode(false)
         } else {
             binding.searchRow.visibility = View.VISIBLE
             setSearchMode(true)
-            binding.searchField.requestFocus()
+            // The hero leaves the layout first, so the field is laid out at the top of the screen
+            // before it takes focus; asking for focus in the same frame let the window pan the
+            // whole screen up and the field ended up behind the keyboard.
+            binding.searchRow.post {
+                binding.searchField.requestFocus()
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                imm.showSoftInput(binding.searchField, InputMethodManager.SHOW_IMPLICIT)
+            }
         }
+    }
+
+    private fun hideKeyboard() {
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.hideSoftInputFromWindow(binding.searchField.windowToken, 0)
     }
 
     /**
@@ -1211,5 +1512,13 @@ class MainActivity : AppCompatActivity() {
 
         /** How many of each kind a search shows before the user narrows it. */
         const val SEARCH_PER_KIND = 8
+
+        /** The hero: how many titles it rotates through, and how it moves. */
+        const val HERO_ITEMS = 3
+        const val HERO_INTERVAL_MS = 6_000L
+        const val HERO_PAUSE_MS = 8_000L
+        const val HERO_FADE_MS = 600L
+        const val HERO_TEXT_MS = 260
+        const val HERO_ZOOM = 1.06f
     }
 }

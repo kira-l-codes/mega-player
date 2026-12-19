@@ -163,4 +163,6 @@
     <string name="search_series">المسلسلات</string>
     <string name="cast_label">الممثلون</string>
     <string name="more_like_this">أعمال مشابهة</string>
+    <string name="settings_hero_motion">الهيرو المتحرك</string>
+    <string name="settings_hero_motion_hint">تتبدّل الصور في الأعلى بين عدة عناوين</string>
 </resources>

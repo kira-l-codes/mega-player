@@ -30,10 +30,20 @@
                 android:visibility="gone" />
 
             <ImageView
+                android:id="@+id/heroArtNext"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:alpha="0"
+                android:contentDescription="@null"
+                android:scaleType="centerCrop"
+                android:visibility="gone" />
+
+            <ImageView
                 android:id="@+id/heroLogo"
                 android:layout_width="@dimen/hero_logo"
                 android:layout_height="@dimen/hero_logo"
-                android:layout_gravity="center"
+                android:layout_gravity="top|center_horizontal"
+                android:layout_marginTop="54dp"
                 android:contentDescription="@null"
                 android:scaleType="fitCenter"
                 android:visibility="gone" />
@@ -164,6 +174,16 @@
                     app:iconPadding="6dp"
                     app:iconTint="@color/on_accent" />
             </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/heroDots"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|end"
+                android:layout_marginEnd="18dp"
+                android:layout_marginBottom="18dp"
+                android:orientation="horizontal"
+                android:visibility="gone" />
         </FrameLayout>
 
         <LinearLayout

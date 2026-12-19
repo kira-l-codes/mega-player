@@ -39,7 +39,13 @@ class PlayerSettings(context: Context) {
         get() = prefs.getBoolean(KEY_SSA, true)
         set(value) = prefs.edit().putBoolean(KEY_SSA, value).apply()
 
+    /** The hero on the home screens rotates through a few titles; this turns that motion off. */
+    var heroMotion: Boolean
+        get() = prefs.getBoolean(KEY_HERO_MOTION, true)
+        set(value) = prefs.edit().putBoolean(KEY_HERO_MOTION, value).apply()
+
     companion object {
+        const val KEY_HERO_MOTION = "hero_motion"
         const val ENGINE_AUTO = "auto"
         const val ENGINE_EXO = "exo"
         const val ENGINE_MPV = "mpv"

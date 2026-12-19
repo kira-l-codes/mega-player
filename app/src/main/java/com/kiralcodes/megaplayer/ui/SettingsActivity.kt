@@ -123,6 +123,10 @@ class SettingsActivity : AppCompatActivity() {
         binding.switchHardware.setOnCheckedChangeListener { _, checked ->
             playerSettings.hardwareDecoding = checked
         }
+        binding.switchHeroMotion.isChecked = playerSettings.heroMotion
+        binding.switchHeroMotion.setOnCheckedChangeListener { _, checked ->
+            playerSettings.heroMotion = checked
+        }
         binding.switchSsa.isChecked = playerSettings.ssaSubtitles
         binding.switchSsa.setOnCheckedChangeListener { _, checked ->
             playerSettings.ssaSubtitles = checked

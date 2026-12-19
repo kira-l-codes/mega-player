@@ -201,7 +201,7 @@ class MainFlowTest {
         layout(root)
 
         waitFor("live catalogue") { channelCount(content) > 0 }
-        assertTrue("the hero shows the featured channel", header.text.contains("Channel"))
+        assertTrue("the hero names a title or the section", header.text.isNotEmpty())
 
         menu.performClick()
         idle()
@@ -257,6 +257,45 @@ class MainFlowTest {
         val filtered = drawer.adapter?.itemCount ?: 0
         println("SEARCH hits=$filtered")
         assertTrue("search returned $filtered rows", filtered in 1..40)
+    }
+
+    /**
+     * The search icon has to put a field on the screen. On a phone the keyboard was opening over
+     * the home screen with no field and no results, so this opens search on the real activity and
+     * checks the field is visible, focused and laid out inside the window.
+     */
+    @Test
+    fun theSearchIconPutsAFieldOnTheScreen() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val activity = controller.get()
+        val root = activity.findViewById<View>(R.id.rootView)
+        layout(root)
+        waitFor("live catalogue") { channelCount(activity.findViewById(R.id.contentRecycler)) > 0 }
+
+        val searchRow = activity.findViewById<View>(R.id.searchRow)
+        val field = activity.findViewById<EditText>(R.id.searchField)
+        val hero = activity.findViewById<View>(R.id.hero)
+        assertEquals(View.GONE, searchRow.visibility)
+
+        activity.findViewById<View>(R.id.searchButton).performClick()
+        idle()
+        layout(root)
+        idle()
+
+        assertEquals("the field must be on the screen", View.VISIBLE, searchRow.visibility)
+        assertEquals("the hero steps aside so the field sits at the top", View.GONE, hero.visibility)
+        assertTrue("the field must be focused", field.hasFocus())
+        println("SEARCH row=" + searchRow.height + " field=" + field.height + " shown=" + field.isShown)
+        assertTrue("the field must have room", field.isShown && searchRow.height > 0)
+        assertTrue("the field sits at the top of the content", searchRow.top < 60)
+
+        val recycler = activity.findViewById<RecyclerView>(R.id.contentRecycler)
+        field.setText("Movie 7")
+        idle()
+        layout(root)
+        // The other kinds are read from the phone, or from the provider, the first time a search opens.
+        waitFor("search results") { posterCount(recycler) > 0 }
+        assertEquals("a channel that does not match is not listed", 0, channelCount(recycler))
     }
 
     @Test

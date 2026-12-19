@@ -24,6 +24,7 @@ import com.kiralcodes.megaplayer.ui.HomeAdapter
 import com.kiralcodes.megaplayer.ui.HomeItem
 import com.kiralcodes.megaplayer.ui.PosterAdapter
 import com.kiralcodes.megaplayer.ui.PosterItem
+import com.kiralcodes.megaplayer.ui.WideCard
 import com.kiralcodes.megaplayer.ui.applySystemBarInsets
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -333,6 +334,101 @@ class ScreenshotTest {
         )
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
         return bitmap
+    }
+
+    /** What a real playlist looks like: an Arabic channel with no logo, and long titles. */
+    @Test
+    fun liveWithRealData() {
+        val activity = host()
+        val binding = ActivityMainBinding.inflate(activity.layoutInflater)
+        activity.setContentView(binding.root)
+        binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
+        binding.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
+        simulateBars(binding.root)
+        binding.accountChip.text = "kira20262"
+        binding.progress.visibility = View.GONE
+        binding.countText.visibility = View.GONE
+
+        // No logo at all: the hero keeps its slate and shows no broken-image glyph.
+        binding.heroLogo.visibility = View.GONE
+        binding.heroArt.visibility = View.GONE
+        binding.headerTitle.text = "محمد صديق المنشاوي"
+        binding.heroMeta.text = "LIVE NOW"
+        binding.heroMeta.visibility = View.VISIBLE
+        binding.playButton.visibility = View.VISIBLE
+
+        val adapter = ChannelAdapter(onClick = {}, subtitle = { "Quran Kareem" })
+        binding.contentRecycler.layoutManager = LinearLayoutManager(activity)
+        binding.contentRecycler.adapter = adapter
+        adapter.setItems(
+            listOf(
+                LiveChannel("1", "محمد صديق المنشاوي", null, "1", null),
+                LiveChannel("2", "أحمد بن علي العجمي", null, "1", null),
+                LiveChannel("3", "beIN SPORTS 1 HD", null, "2", null)
+            )
+        )
+        flush()
+        capture("17-live-real", binding.root)
+    }
+
+    /** The Continue watching row with the line a resumed title really carries. */
+    @Test
+    fun moviesWithRealData() {
+        val activity = host()
+        val binding = ActivityMainBinding.inflate(activity.layoutInflater)
+        activity.setContentView(binding.root)
+        binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
+        binding.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
+        simulateBars(binding.root)
+        binding.accountChip.text = "kira20262"
+        binding.progress.visibility = View.GONE
+        binding.countText.visibility = View.GONE
+        artworkHero(binding, "الكلاب السبعة مترجم", "2024 · 1h 55m · أكشن")
+
+        val adapter = HomeAdapter(
+            onChannel = {},
+            onPoster = {},
+            onResume = {},
+            onSeeAll = {},
+            onBack = {},
+            isFavourite = { false },
+            onFavourite = {}
+        )
+        binding.contentRecycler.layoutManager = LinearLayoutManager(activity)
+        binding.contentRecycler.adapter = adapter
+        adapter.submit(
+            listOf(
+                HomeItem.Header("Continue watching", "continue"),
+                HomeItem.Resumes(
+                    listOf(
+                        WideCard(
+                            type = "movie",
+                            id = "1",
+                            ext = "mkv",
+                            title = "الجواهرجي",
+                            subtitle = "★ 4 · 86 min left",
+                            image = null,
+                            progress = 0.35f,
+                            showProgress = true
+                        ),
+                        WideCard(
+                            type = "movie",
+                            id = "2",
+                            ext = "mkv",
+                            title = "الكلاب السبعة مترجم",
+                            subtitle = "115 min left",
+                            image = null,
+                            progress = 0.1f,
+                            showProgress = true
+                        )
+                    )
+                ),
+                HomeItem.Header("Recently added", "recent"),
+                HomeItem.PosterRow(posters(6, series = false))
+            )
+        )
+        flush()
+        capture("18-movies-real", binding.root)
     }
 
     @Test

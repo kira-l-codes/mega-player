@@ -151,4 +151,6 @@
     <string name="search_series">Series</string>
     <string name="cast_label">Cast</string>
     <string name="more_like_this">More like this</string>
+    <string name="settings_hero_motion">Animated hero</string>
+    <string name="settings_hero_motion_hint">The artwork at the top rotates through a few titles</string>
 </resources>
