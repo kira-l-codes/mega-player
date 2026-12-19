@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.6.6 — 2026-12-19
+
+The three defects found in 0.6.5, and a timeline worth dragging.
+
+- The side scrim no longer runs backwards in Arabic. A gradient drawable does not mirror itself, so
+  in Arabic its dark end sat on the inside of the picture. It is drawn by a small view now that puts
+  the dark end on the screen edge and fades to nothing inward, whichever side it sits on.
+- Locking cannot leave a screen with no way out. The unlock pill and the "tap to unlock" hint were
+  children of the panel, so hiding the panel hid them too; they live above the panel now. The pill
+  stays in the corner while locked, a tap brings the hint to the middle of the picture, and the
+  first lock shows it by itself.
+- The sliders have one fixed height and one fixed place, in every state, with a fixed gap to the row
+  below, so the percentages never land on the timeline. A test measures the slider column, its
+  labels and the row beneath in the bright, dark and pillarboxed cases and fails if they move.
+- The timeline is its own control: a thick track with rounded ends, the watched part in amber and
+  the rest in slate, the buffered stretch ahead of the knob in a faint tone, and a larger knob that
+  grows while it is held. While dragging, the time he is scrubbing to shows in a small slate pill
+  just above the knob, with the elapsed time and the duration still at the ends, and the ten-second
+  jump back stays beside the elapsed time. It mirrors in Arabic, drag direction included.
+
 ## 0.6.5 — 2026-12-19
 
 Three defects Kira found on his phone in 0.6.4.

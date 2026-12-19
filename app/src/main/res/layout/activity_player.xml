@@ -66,12 +66,11 @@
             android:layout_gravity="bottom"
             android:background="@drawable/bg_bottom_gradient" />
 
-        <View
+        <com.kiralcodes.megaplayer.ui.EdgeScrim
             android:id="@+id/leftScrim"
             android:layout_width="130dp"
             android:layout_height="match_parent"
-            android:layout_gravity="start"
-            android:background="@drawable/bg_left_gradient" />
+            android:layout_gravity="start" />
 
         <com.kiralcodes.megaplayer.ui.ControlsFrameLayout
             android:id="@+id/controlsContent"
@@ -292,15 +291,13 @@
                 android:textColor="@color/text_dim"
                 android:textSize="11sp" />
 
-            <SeekBar
+            <com.kiralcodes.megaplayer.ui.PlayerSeekBar
                 android:id="@+id/seekBar"
                 android:layout_width="0dp"
-                android:layout_height="28dp"
-                android:layout_marginStart="8dp"
-                android:layout_marginEnd="8dp"
-                android:layout_weight="1"
-                android:progressTint="@color/accent"
-                android:thumbTint="@color/text" />
+                android:layout_height="44dp"
+                android:layout_marginStart="6dp"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1" />
 
             <TextView
                 android:id="@+id/durationText"
@@ -349,8 +346,16 @@
         </LinearLayout>
         </LinearLayout>
 
-        <!-- A tap while locked brings this up in the middle of the picture, so the way out is
-             always one obvious press away. -->
+        </com.kiralcodes.megaplayer.ui.ControlsFrameLayout>
+    </FrameLayout>
+
+    <!-- Outside the panel on purpose: locking hides the panel, so the way out has to live above it
+         or a locked screen would have nothing left on it. -->
+    <FrameLayout
+        android:id="@+id/lockLayer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/unlockHint"
             style="@style/PlayerActionButton"
@@ -359,7 +364,6 @@
             android:visibility="gone"
             app:icon="@drawable/ic_lock_open" />
 
-        <!-- While the buttons are locked the panel is gone and only this stays on the screen. -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/unlockButton"
             style="@style/PlayerActionButton"
@@ -369,7 +373,6 @@
             android:text="@string/player_unlock"
             android:visibility="gone"
             app:icon="@drawable/ic_lock_open" />
-        </com.kiralcodes.megaplayer.ui.ControlsFrameLayout>
     </FrameLayout>
 
     <LinearLayout

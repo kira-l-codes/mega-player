@@ -27,6 +27,8 @@ import com.kiralcodes.megaplayer.ui.PosterItem
 import com.kiralcodes.megaplayer.ui.WideCard
 import com.kiralcodes.megaplayer.ui.applySystemBarInsets
 import com.kiralcodes.megaplayer.ui.applySafeInsets
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -700,8 +702,9 @@ class ScreenshotTest {
         programme: String = "Premier League · 67:10",
         sheet: Boolean = false,
         scene: String = "bright",
-        locked: Boolean = false
-    ) {
+        locked: Boolean = false,
+        dragging: Boolean = false
+    ): com.kiralcodes.megaplayer.databinding.ActivityPlayerBinding {
         val activity = host()
         val binding = com.kiralcodes.megaplayer.databinding.ActivityPlayerBinding
             .inflate(activity.layoutInflater)
@@ -766,17 +769,22 @@ class ScreenshotTest {
         binding.seekRow.visibility = View.VISIBLE
         binding.positionText.text = "12:04"
         binding.durationText.text = "1:58:30"
-        binding.seekBar.max = 100
-        binding.seekBar.progress = 38
+        binding.seekBar.durationMs = 7_110_000L
+        binding.seekBar.positionMs = 724_000L
+        binding.seekBar.bufferedMs = 2_900_000L
+        if (dragging) binding.seekBar.previewDrag(4_320_000L)
         binding.controlsContent.applySafeInsets()
         playerInsets(binding.root, metrics.density)
 
         if (locked) {
+            // The panel is gone; the way out lives above it and must still be on the screen.
             binding.controlsOverlay.visibility = View.GONE
             binding.unlockButton.visibility = View.VISIBLE
             binding.unlockHint.visibility = View.VISIBLE
         } else {
             binding.controlsOverlay.visibility = View.VISIBLE
+            binding.unlockButton.visibility = View.GONE
+            binding.unlockHint.visibility = View.GONE
         }
 
         if (sheet) {
@@ -813,6 +821,7 @@ class ScreenshotTest {
         }
         flush()
         capture(name, binding.root, drawSystemBars = false)
+        return binding
     }
 
     /** The safe area the player really has in landscape: the cutout on one side, the gesture bar. */
@@ -848,6 +857,43 @@ class ScreenshotTest {
         playerScreen("32-player-overlay-ar", programme = "الدوري الإنجليزي · 67:10")
     }
 
+    /**
+     * The panel's geometry must not move with the picture: the sliders, their labels and the row
+     * below sit at the same place on a bright frame, a dark frame and a pillarboxed channel.
+     */
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-xhdpi")
+    fun playerGeometryIsTheSameInEveryState() {
+        fun bounds(scene: String): List<Int> {
+            val binding = playerScreen("39-geometry-$scene", scene = scene)
+            val slider = binding.sliderColumn
+            val label = binding.brightnessLabel
+            val row = binding.seekRow
+            val buttons = binding.playerActions
+            // Absolute positions, so a child's own top is not confused with the screen's.
+            val labelAt = IntArray(2).also { label.getLocationOnScreen(it) }
+            val rowAt = IntArray(2).also { row.getLocationOnScreen(it) }
+            return listOf(
+                slider.top, slider.height,
+                labelAt[1], labelAt[1] + label.height,
+                rowAt[1], row.height,
+                buttons.height
+            )
+        }
+        val bright = bounds("bright")
+        val dark = bounds("dark")
+        val pillar = bounds("pillar")
+        println("GEOMETRY bright=$bright dark=$dark pillar=$pillar")
+        assertEquals("a dark picture must not move the panel", bright, dark)
+        assertEquals("a pillarboxed channel must not move the panel", bright, pillar)
+        // The labels clear the row below them by a real gap, never drawn on top of it.
+        assertTrue(
+            "the percentage labels sit above the timeline: label ends at ${bright[3]}, " +
+                "the row starts at ${bright[4]}",
+            bright[3] + 8 < bright[4]
+        )
+    }
+
     @Test
     @Config(qualifiers = "w800dp-h360dp-xhdpi")
     fun playerOverlayDark() {
@@ -864,6 +910,12 @@ class ScreenshotTest {
     @Config(qualifiers = "w800dp-h360dp-xhdpi")
     fun playerOverlayLocked() {
         playerScreen("35-player-locked", locked = true)
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-xhdpi")
+    fun playerOverlayDragging() {
+        playerScreen("36-player-drag", dragging = true)
     }
 
     @Test

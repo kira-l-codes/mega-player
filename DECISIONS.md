@@ -168,3 +168,19 @@ overlay now, shown for anything with a duration and hidden for a live channel.
 The auto-hide rule got one more condition: a finger on a control holds the panel open. The panel
 reports the start and end of every touch, so dragging the bar, holding a button or scrubbing can
 never be interrupted by the timer.
+
+## 2026-12-19 — The timeline is a control of ours, and the way out of a lock lives above the panel
+
+Three failures on a real phone, each with a cause worth remembering.
+
+A gradient drawable does not mirror itself. The side scrim was a drawable on a view that moves to
+the other side in Arabic, so its dark end stayed on the left of the view, which in Arabic is the
+inside of the picture. It is a small view that draws its own gradient from the edge it sits on now,
+and the pixel scan is the same on both sides.
+
+The unlock pill was inside the panel, and locking hides the panel, so the way out of a lock was
+hidden by the lock. Anything that has to survive the panel being hidden belongs above the panel.
+
+The timeline is not a SeekBar any more. A SeekBar cannot draw a buffered stretch, cannot show the
+time being scrubbed above the knob, and cannot grow its knob on touch. It is a view of our own with
+one height, so the row never changes size between states.

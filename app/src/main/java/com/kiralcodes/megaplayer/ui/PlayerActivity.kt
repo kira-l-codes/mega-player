@@ -170,13 +170,8 @@ class PlayerActivity : AppCompatActivity() {
         binding.tapLayer.setOnClickListener { controls.toggle() }
         // The side scrim has to fade from the edge it sits on, and a gradient does not mirror
         // itself: in Arabic the sliders are on the right, so the dark end belongs on the right.
-        binding.leftScrim.post {
-            val rtl = binding.leftScrim.layoutDirection == View.LAYOUT_DIRECTION_RTL
-            binding.leftScrim.setBackgroundResource(
-                if (rtl) R.drawable.bg_right_gradient else R.drawable.bg_left_gradient
-            )
-        }
         binding.controlsContent.applySafeInsets()
+        binding.lockLayer.applySafeInsets()
         binding.controlsContent.onTouchStart = { controls.holdOpen() }
         binding.controlsContent.onTouchEnd = { controls.schedule() }
         setupSliders()
@@ -685,20 +680,15 @@ class PlayerActivity : AppCompatActivity() {
         binding.skipBack.contentDescription =
             getString(R.string.player_skip_back, settings.seekSeconds)
         binding.skipBack.setOnClickListener { skipBy(-settings.seekSeconds * 1000L) }
-        binding.seekBar.setOnSeekBarChangeListener(
-            object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
-                    if (fromUser) binding.positionText.text = clockMs(progress.toLong())
-                }
-
-                override fun onStartTrackingTouch(bar: SeekBar) = controls.onDragStart()
-
-                override fun onStopTrackingTouch(bar: SeekBar) {
-                    (active as? ExoEngine)?.player?.seekTo(bar.progress.toLong())
-                    controls.onDragEnd()
-                }
+        binding.seekBar.onSeekStart = { controls.onDragStart() }
+        binding.seekBar.onSeekEnd = { target ->
+            when (val engine = active) {
+                is ExoEngine -> engine.player.seekTo(target)
+                else -> engine?.let { mpv?.seekBy(target - it.positionMs()) }
             }
-        )
+            binding.positionText.text = clockMs(target)
+            controls.onDragEnd()
+        }
         if (!timeline) return
         controlsHandler.post(ticker)
     }
@@ -722,10 +712,12 @@ class PlayerActivity : AppCompatActivity() {
         if (media?.type == "live") return
         val position = engine.positionMs()
         val duration = engine.durationMs()
-        binding.positionText.text = clockMs(position)
         binding.durationText.text = clockMs(duration)
-        binding.seekBar.max = duration.toInt().coerceAtLeast(1)
-        if (!controls.dragging) binding.seekBar.progress = position.toInt()
+        binding.seekBar.durationMs = duration
+        binding.seekBar.positionMs = position
+        binding.seekBar.bufferedMs = (engine as? ExoEngine)?.player?.bufferedPosition ?: position
+        binding.positionText.text =
+            clockMs(if (controls.dragging) binding.seekBar.currentMs else position)
     }
 
     private fun clockMs(ms: Long): String {
