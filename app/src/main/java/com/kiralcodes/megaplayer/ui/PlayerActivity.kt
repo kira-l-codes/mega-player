@@ -33,7 +33,9 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import com.kiralcodes.megaplayer.R
+import com.kiralcodes.megaplayer.data.Account
 import com.kiralcodes.megaplayer.data.AccountStore
+import com.kiralcodes.megaplayer.data.CatalogueStore
 import com.kiralcodes.megaplayer.data.PlayerSettings
 import com.kiralcodes.megaplayer.data.Recent
 import com.kiralcodes.megaplayer.data.UserDataStore
@@ -110,6 +112,10 @@ class PlayerActivity : AppCompatActivity() {
     private var mpv: MpvEngine? = null
     private var active: PlaybackEngine? = null
     private var playbackSpeed: Float = 1f
+
+    /** The channels beside this one, in the order the catalogue keeps them, for zapping. */
+    private var neighbours: List<PlaybackMedia> = emptyList()
+    private var neighbourIndex = -1
     private var userData: UserDataStore? = null
     private var media: PlaybackMedia? = null
     private var source: MovieSource? = null
@@ -214,6 +220,12 @@ class PlayerActivity : AppCompatActivity() {
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        if (opened.type == "live" && account != null) {
+            neighbours = liveNeighbours(account, opened)
+            neighbourIndex = neighbours.indexOfFirst { it.id == opened.id }
+            setupChannelStepping()
+        }
 
         val start = if (opened.type == "live") 0L else userData?.position(keyOf(opened)) ?: 0L
         if (start > 5_000L) pendingStartMs = start
@@ -729,6 +741,20 @@ class PlayerActivity : AppCompatActivity() {
         binding.back15.visibility = if (live) View.GONE else View.VISIBLE
         binding.forward15.visibility = if (live) View.GONE else View.VISIBLE
         binding.guideButton.visibility = if (live) View.VISIBLE else View.GONE
+        // A series can move on without leaving the player; a movie cannot.
+        binding.nextEpisodeButton.visibility =
+            if (!live && queue.isNotEmpty()) View.VISIBLE else View.GONE
+        binding.nextEpisodeButton.setOnClickListener {
+            val next = queue.firstOrNull() ?: return@setOnClickListener
+            savePosition()
+            queue.removeAt(0)
+            media = next
+            showTitle(next)
+            play(next)
+            setupTransport()
+            controls.show()
+        }
+        binding.liveStateText.setOnClickListener { resumeLive() }
         binding.back15.contentDescription =
             getString(R.string.player_skip_back, settings.seekSeconds)
         binding.forward15.contentDescription =
@@ -741,6 +767,56 @@ class PlayerActivity : AppCompatActivity() {
         binding.forward15.setOnClickListener { jump(1) }
         binding.playPause.setOnClickListener { togglePlayPause() }
         updatePlayButton(controls.playing)
+    }
+
+    /**
+     * The channels on either side of this one, read from the catalogue already on the phone: the
+     * same order the list showed, inside the channel's own category. No network call, so zapping
+     * works on a slow link.
+     */
+    private fun liveNeighbours(account: Account, opened: PlaybackMedia): List<PlaybackMedia> {
+        val store = CatalogueStore(this)
+        val key = store.accountKey(account.server, account.username)
+        val cached = store.load(key, "live") ?: return emptyList()
+        val api = api ?: return emptyList()
+        val mine = cached.items.firstOrNull { it.id == opened.id }
+        val category = mine?.categoryId.orEmpty()
+        return cached.items
+            .filter { category.isBlank() || it.categoryId == category }
+            .map {
+                PlaybackMedia(
+                    type = "live",
+                    id = it.id,
+                    ext = "m3u8",
+                    title = it.name,
+                    subtitle = null,
+                    image = it.image,
+                    url = api.liveUrl(it.id)
+                )
+            }
+    }
+
+    private fun setupChannelStepping() {
+        val hasPrev = neighbourIndex > 0
+        val hasNext = neighbourIndex >= 0 && neighbourIndex < neighbours.size - 1
+        binding.prevChannel.visibility = if (hasPrev) View.VISIBLE else View.INVISIBLE
+        binding.nextChannel.visibility = if (hasNext) View.VISIBLE else View.INVISIBLE
+        binding.prevChannel.isEnabled = hasPrev
+        binding.nextChannel.isEnabled = hasNext
+        binding.prevChannel.setOnClickListener { tuneChannel(-1) }
+        binding.nextChannel.setOnClickListener { tuneChannel(1) }
+    }
+
+    /** Step to the channel beside this one. A linear feed has nothing else to step through. */
+    private fun tuneChannel(delta: Int) {
+        val target = neighbourIndex + delta
+        val next = neighbours.getOrNull(target) ?: return
+        neighbourIndex = target
+        media = next
+        showTitle(next)
+        play(next)
+        setupChannelStepping()
+        controls.show()
     }
 
     private fun togglePlayPause() {
@@ -756,6 +832,23 @@ class PlayerActivity : AppCompatActivity() {
         binding.playPause.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
         binding.playPause.contentDescription =
             getString(if (playing) R.string.player_pause else R.string.player_play)
+        // A paused linear channel is not a paused recording: say so, and offer the way back.
+        val live = media?.type == "live"
+        binding.liveStateText.visibility = if (live && !playing) View.VISIBLE else View.GONE
+        if (live) {
+            binding.liveDot.visibility = if (playing) View.VISIBLE else View.GONE
+            binding.programmeText.visibility =
+                if (!playing || media?.subtitle.isNullOrBlank()) View.GONE else View.VISIBLE
+        }
+    }
+
+    /** Back to the live edge: reopening the channel is the only honest way to get there. */
+    private fun resumeLive() {
+        val engine = active ?: return
+        engine.setPaused(false)
+        updatePlayButton(true)
+        controls.onPlayingChanged(true)
+        controls.schedule()
     }
 
     /**

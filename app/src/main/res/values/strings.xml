@@ -183,4 +183,8 @@
     <string name="player_forward">Forward %1$d seconds</string>
     <string name="player_seconds">%1$d seconds</string>
     <string name="player_speed">Speed</string>
+    <string name="player_live_paused">Paused · Resume live</string>
+    <string name="player_next_episode">Next episode</string>
+    <string name="player_prev_channel">Previous channel</string>
+    <string name="player_next_channel">Next channel</string>
 </resources>

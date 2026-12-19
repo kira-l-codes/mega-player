@@ -129,6 +129,22 @@
                     android:textStyle="bold" />
 
                 <TextView
+                    android:id="@+id/liveStateText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:background="@drawable/bg_chip"
+                    android:paddingStart="8dp"
+                    android:paddingTop="2dp"
+                    android:paddingEnd="8dp"
+                    android:paddingBottom="2dp"
+                    android:text="@string/player_live_paused"
+                    android:textColor="@color/text"
+                    android:textDirection="locale"
+                    android:textSize="11sp"
+                    android:visibility="gone" />
+
+                <TextView
                     android:id="@+id/programmeText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -294,6 +310,17 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
+            <com.kiralcodes.megaplayer.ui.ShadowIconButton
+                android:id="@+id/prevChannel"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:layout_marginEnd="28dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/player_prev_channel"
+                android:src="@drawable/ic_chevron_back"
+                android:visibility="gone"
+                app:tint="@color/text" />
+
             <FrameLayout
                 android:layout_width="56dp"
                 android:layout_height="56dp"
@@ -333,6 +360,17 @@
                 android:contentDescription="@string/player_pause"
                 android:src="@drawable/ic_pause"
                 app:tint="#FF0B0D12" />
+
+            <com.kiralcodes.megaplayer.ui.ShadowIconButton
+                android:id="@+id/nextChannel"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:layout_marginStart="28dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/player_next_channel"
+                android:src="@drawable/ic_chevron"
+                android:visibility="gone"
+                app:tint="@color/text" />
 
             <FrameLayout
                 android:layout_width="56dp"
@@ -448,6 +486,14 @@
                 android:layout_marginStart="8dp"
                 android:text="@string/player_tv_guide"
                 app:icon="@drawable/ic_tv" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/nextEpisodeButton"
+                style="@style/PlayerActionButton"
+                android:layout_marginEnd="8dp"
+                android:text="@string/player_next_episode"
+                android:visibility="gone"
+                app:icon="@drawable/ic_chevron" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/infoButton"

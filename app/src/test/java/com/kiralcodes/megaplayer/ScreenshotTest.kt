@@ -707,6 +707,9 @@ class ScreenshotTest {
         locked: Boolean = false,
         dragging: Boolean = false,
         jumped: Boolean = false,
+        live: Boolean = false,
+        livePaused: Boolean = false,
+        series: Boolean = false,
         brightness: Int = 73,
         volume: Int = 40
     ): com.kiralcodes.megaplayer.databinding.ActivityPlayerBinding {
@@ -806,6 +809,23 @@ class ScreenshotTest {
         binding.seekBar.durationMs = 7_110_000L
         binding.seekBar.positionMs = 724_000L
         binding.seekBar.bufferedMs = 2_900_000L
+        if (live) {
+            binding.seekRow.visibility = View.GONE
+            binding.back15.visibility = View.GONE
+            binding.forward15.visibility = View.GONE
+            binding.prevChannel.visibility = View.VISIBLE
+            binding.nextChannel.visibility = View.VISIBLE
+            binding.guideButton.visibility = View.VISIBLE
+            binding.programmeText.visibility = if (livePaused) View.GONE else View.VISIBLE
+            binding.liveStateText.visibility = if (livePaused) View.VISIBLE else View.GONE
+            binding.playPause.setImageResource(
+                if (livePaused) R.drawable.ic_play else R.drawable.ic_pause
+            )
+            if (livePaused) binding.liveDot.visibility = View.GONE
+        } else {
+            binding.guideButton.visibility = View.GONE
+        }
+        if (series) binding.nextEpisodeButton.visibility = View.VISIBLE
         binding.back15Text.text = "15"
         binding.forward15Text.text = "15"
         if (dragging) binding.seekBar.previewDrag(4_320_000L)
@@ -1026,6 +1046,30 @@ class ScreenshotTest {
     @Config(qualifiers = "w800dp-h360dp-xhdpi")
     fun playerOverRealFrame() {
         playerScreen("43-player-photo", scene = "photo", brightness = 50, volume = 73)
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-xhdpi")
+    fun playerLiveChannel() {
+        playerScreen("47-player-live", live = true)
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-xhdpi")
+    fun playerLivePaused() {
+        playerScreen("48-player-live-paused", live = true, livePaused = true)
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w800dp-h360dp-xhdpi")
+    fun playerLiveChannelArabic() {
+        playerScreen("49-player-live-ar", live = true, programme = "الدوري الإنجليزي · 67:10")
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-xhdpi")
+    fun playerSeriesWithNext() {
+        playerScreen("50-player-series", series = true)
     }
 
     @Test

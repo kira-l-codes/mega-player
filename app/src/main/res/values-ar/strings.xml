@@ -195,4 +195,8 @@
     <string name="player_forward">تقديم %1$d ثانية</string>
     <string name="player_seconds">%1$d ثانية</string>
     <string name="player_speed">السرعة</string>
+    <string name="player_live_paused">متوقف مؤقتاً · العودة إلى البث</string>
+    <string name="player_next_episode">الحلقة التالية</string>
+    <string name="player_prev_channel">القناة السابقة</string>
+    <string name="player_next_channel">القناة التالية</string>
 </resources>
