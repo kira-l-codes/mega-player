@@ -1,42 +1,59 @@
 package com.kiralcodes.megaplayer.ui
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Canvas
-import android.graphics.Paint
 import android.util.AttributeSet
 import androidx.appcompat.widget.AppCompatImageButton
-import androidx.appcompat.widget.AppCompatImageView
 
 /**
- * An icon that keeps a soft dark edge under itself.
+ * An icon with a thin dark outline around its own shape.
  *
- * The scrims fade all the way out now, so on a bright picture the thin icons sit straight on grass
- * and skin and wash out. A panel is not the answer; a shadow is. The radius is small enough to be
- * invisible on a dark frame and enough to hold a white one.
+ * The scrims fade all the way out now, so a thin white icon sits straight on grass and skin and
+ * washes out. A panel is not the answer. The outline is drawn by repeating the icon in a dark tint
+ * one pixel around itself and then drawing the icon on top, which every canvas honours: a shadow
+ * layer is not drawn on a hardware canvas, and a software layer for a 16dp icon is a worse trade.
  */
-private fun shadowPaint(density: Float): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-    color = 0
-    setShadowLayer(3f * density, 0f, 1f * density, 0xC6000000.toInt())
+private const val OUTLINE = 0xC6000000.toInt()
+
+private fun Canvas.drawOutlined(
+    icon: android.graphics.drawable.Drawable?,
+    tint: ColorStateList?,
+    density: Float,
+    draw: () -> Unit
+) {
+    if (icon == null) {
+        draw()
+        return
+    }
+    val step = density * 1.2f
+    icon.setTint(OUTLINE)
+    var dx = -1
+    while (dx <= 1) {
+        var dy = -1
+        while (dy <= 1) {
+            if (dx != 0 || dy != 0) {
+                save()
+                translate(dx * step, dy * step)
+                draw()
+                restore()
+            }
+            dy++
+        }
+        dx++
+    }
+    if (tint != null) icon.setTintList(tint) else icon.setTintList(null)
+    draw()
 }
 
 internal class ShadowIconView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
     defStyle: Int = 0
-) : AppCompatImageView(context, attrs, defStyle) {
-
-    private val paint by lazy { shadowPaint(resources.displayMetrics.density) }
-
-    init {
-        // setShadowLayer is only honoured for text on a hardware canvas, so this view draws into
-        // its own software layer. It is a 16dp icon; the cost is nothing.
-        setLayerType(LAYER_TYPE_SOFTWARE, null)
-    }
+) : androidx.appcompat.widget.AppCompatImageView(context, attrs, defStyle) {
 
     override fun onDraw(canvas: Canvas) {
-        canvas.saveLayer(null, paint)
-        super.onDraw(canvas)
-        canvas.restore()
+        canvas.drawOutlined(drawable, imageTintList, resources.displayMetrics.density) { super.onDraw(canvas) }
     }
 }
 
@@ -46,15 +63,7 @@ internal class ShadowIconButton @JvmOverloads constructor(
     defStyle: Int = 0
 ) : AppCompatImageButton(context, attrs, defStyle) {
 
-    private val paint by lazy { shadowPaint(resources.displayMetrics.density) }
-
-    init {
-        setLayerType(LAYER_TYPE_SOFTWARE, null)
-    }
-
     override fun onDraw(canvas: Canvas) {
-        canvas.saveLayer(null, paint)
-        super.onDraw(canvas)
-        canvas.restore()
+        canvas.drawOutlined(drawable, imageTintList, resources.displayMetrics.density) { super.onDraw(canvas) }
     }
 }
