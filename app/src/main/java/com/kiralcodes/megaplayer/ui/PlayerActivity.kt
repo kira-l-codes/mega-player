@@ -114,6 +114,7 @@ class PlayerActivity : AppCompatActivity() {
     private var playbackSpeed: Float = 1f
 
     /** The channels beside this one, in the order the catalogue keeps them, for zapping. */
+    private var barsHidden = true
     private var neighbours: List<PlaybackMedia> = emptyList()
     private var neighbourIndex = -1
     private var userData: UserDataStore? = null
@@ -178,7 +179,7 @@ class PlayerActivity : AppCompatActivity() {
         binding.tracksButton.setOnClickListener { showTracks() }
         binding.guideButton.setOnClickListener { showGuide() }
         binding.infoButton.setOnClickListener { showInfo() }
-        binding.fullscreenButton.setOnClickListener { toggleOrientation() }
+        binding.fullscreenButton.setOnClickListener { toggleFullscreen() }
         binding.tapLayer.setOnClickListener(null)
         // The side scrim has to fade from the edge it sits on, and a gradient does not mirror
         // itself: in Arabic the sliders are on the right, so the dark end belongs on the right.
@@ -213,6 +214,7 @@ class PlayerActivity : AppCompatActivity() {
             source = MovieSource(api) { id, ext -> api.movieUrl(id, ext) }
         }
 
+        applyOrientationLock()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, binding.root).apply {
             hide(WindowInsetsCompat.Type.systemBars())
@@ -636,13 +638,28 @@ class PlayerActivity : AppCompatActivity() {
             .format(java.util.Date(seconds * 1000L))
 
     /** Landscape is what the player asks for; this lets the phone turn if he wants it upright. */
-    private fun toggleOrientation() {
+    /**
+     * Fullscreen is the system bars, nothing else: the picture does not reload, the position does
+     * not move and the crop does not change. The orientation lock is a setting of its own now.
+     */
+    private fun toggleFullscreen() {
+        val controller = WindowInsetsControllerCompat(window, binding.root)
+        if (barsHidden) {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+            barsHidden = false
+        } else {
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            barsHidden = true
+        }
+        controls.schedule()
+    }
+
+    private fun applyOrientationLock() {
         requestedOrientation =
-            if (requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) {
-                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            } else {
-                ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            }
+            if (settings.orientationLock) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     }
 
     /** Brightness and volume, on the left, where the reference puts them. */

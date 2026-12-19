@@ -23,6 +23,11 @@ class PlayerSettings(context: Context) {
         get() = prefs.getBoolean(KEY_PIP, true)
         set(value) = prefs.edit().putBoolean(KEY_PIP, value).apply()
 
+    /** Keep the player in landscape. It used to be a second fullscreen button; it is a choice. */
+    var orientationLock: Boolean
+        get() = prefs.getBoolean(KEY_ORIENTATION_LOCK, true)
+        set(value) = prefs.edit().putBoolean(KEY_ORIENTATION_LOCK, value).apply()
+
     var seekSeconds: Int
         get() = prefs.getInt(KEY_SEEK, 15)
         set(value) = prefs.edit().putInt(KEY_SEEK, value).apply()
@@ -63,5 +68,6 @@ class PlayerSettings(context: Context) {
         private const val KEY_PASSTHROUGH = "passthrough"
         private const val KEY_HARDWARE = "hardware"
         private const val KEY_SSA = "ssa"
+        private const val KEY_ORIENTATION_LOCK = "orientation_lock"
     }
 }

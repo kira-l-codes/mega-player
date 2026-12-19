@@ -199,4 +199,5 @@
     <string name="player_next_episode">الحلقة التالية</string>
     <string name="player_prev_channel">القناة السابقة</string>
     <string name="player_next_channel">القناة التالية</string>
+    <string name="lock_landscape">تثبيت المشغل على الوضع الأفقي</string>
 </resources>

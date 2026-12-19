@@ -127,6 +127,10 @@ class SettingsActivity : AppCompatActivity() {
         binding.switchHeroMotion.setOnCheckedChangeListener { _, checked ->
             playerSettings.heroMotion = checked
         }
+        binding.switchOrientationLock.isChecked = playerSettings.orientationLock
+        binding.switchOrientationLock.setOnCheckedChangeListener { _, checked ->
+            playerSettings.orientationLock = checked
+        }
         binding.switchSsa.isChecked = playerSettings.ssaSubtitles
         binding.switchSsa.setOnCheckedChangeListener { _, checked ->
             playerSettings.ssaSubtitles = checked
