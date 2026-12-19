@@ -275,19 +275,27 @@ class MainFlowTest {
         val searchRow = activity.findViewById<View>(R.id.searchRow)
         val field = activity.findViewById<EditText>(R.id.searchField)
         val hero = activity.findViewById<View>(R.id.hero)
-        assertEquals(View.GONE, searchRow.visibility)
+        val header = activity.findViewById<View>(R.id.searchHeader)
+        assertEquals(View.GONE, header.visibility)
 
         activity.findViewById<View>(R.id.searchButton).performClick()
         idle()
         layout(root)
         idle()
 
-        assertEquals("the field must be on the screen", View.VISIBLE, searchRow.visibility)
+        val nav = activity.findViewById<View>(R.id.bottomNav)
+        assertEquals("the header must be on the screen", View.VISIBLE, header.visibility)
         assertEquals("the hero steps aside so the field sits at the top", View.GONE, hero.visibility)
+        assertEquals("the bottom bar gets out of the keyboard's way", View.GONE, nav.visibility)
+        assertEquals("the field must be on the screen", View.VISIBLE, searchRow.visibility)
         assertTrue("the field must be focused", field.hasFocus())
         println("SEARCH row=" + searchRow.height + " field=" + field.height + " shown=" + field.isShown)
         assertTrue("the field must have room", field.isShown && searchRow.height > 0)
-        assertTrue("the field sits at the top of the content", searchRow.top < 60)
+        assertEquals("the header starts at the top of the window", 0, header.top)
+        assertTrue(
+            "the field sits under the status bar, not under the hero",
+            searchRow.top < header.paddingTop + 60
+        )
 
         val recycler = activity.findViewById<RecyclerView>(R.id.contentRecycler)
         field.setText("Movie 7")

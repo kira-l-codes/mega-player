@@ -1317,20 +1317,15 @@ class MainActivity : AppCompatActivity() {
 
     /** The hero carries one search control; the field opens under it instead of a second bar. */
     private fun toggleSearch() {
-        val showing = binding.searchRow.visibility == View.VISIBLE
+        val showing = binding.searchHeader.visibility == View.VISIBLE
         if (showing) {
             binding.searchField.setText("")
             hideKeyboard()
             binding.searchField.clearFocus()
-            binding.searchRow.visibility = View.GONE
             setSearchMode(false)
         } else {
-            binding.searchRow.visibility = View.VISIBLE
             setSearchMode(true)
-            // The hero leaves the layout first, so the field is laid out at the top of the screen
-            // before it takes focus; asking for focus in the same frame let the window pan the
-            // whole screen up and the field ended up behind the keyboard.
-            binding.searchRow.post {
+            binding.searchHeader.post {
                 binding.searchField.requestFocus()
                 val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
                 imm.showSoftInput(binding.searchField, InputMethodManager.SHOW_IMPLICIT)
@@ -1348,9 +1343,12 @@ class MainActivity : AppCompatActivity() {
      * screen, above the results, with nothing decorative in front of it.
      */
     private fun setSearchMode(on: Boolean) {
+        // The header takes the status bar inset itself, so the field sits below it and the content
+        // begins underneath: the hero, the count line and the bottom bar all step out of the way.
+        binding.searchHeader.visibility = if (on) View.VISIBLE else View.GONE
         binding.hero.visibility = if (on) View.GONE else View.VISIBLE
-        val top = if (on) statusBarHeight() else 0
-        binding.searchRow.setPadding(0, top, 0, 0)
+        binding.bottomNav.visibility = if (on) View.GONE else View.VISIBLE
+        binding.searchHeader.setPadding(0, if (on) statusBarHeight() else 0, 0, 0)
     }
 
     private fun statusBarHeight(): Int {

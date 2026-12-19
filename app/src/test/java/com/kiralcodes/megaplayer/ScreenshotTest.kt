@@ -466,6 +466,59 @@ class ScreenshotTest {
         capture("19-live-ar", binding.root)
     }
 
+    /** The search state as it is now: header at the top, no hero, no bottom bar, results below. */
+    @Test
+    fun searchState() {
+        val activity = host()
+        val binding = ActivityMainBinding.inflate(activity.layoutInflater)
+        activity.setContentView(binding.root)
+        binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
+        simulateBars(binding.root)
+        binding.progress.visibility = View.GONE
+        binding.countText.visibility = View.VISIBLE
+        binding.countText.text = "24 results"
+
+        binding.searchHeader.visibility = View.VISIBLE
+        binding.searchHeader.setPadding(
+            0,
+            (28 * activity.resources.displayMetrics.density).toInt(),
+            0,
+            0
+        )
+        binding.hero.visibility = View.GONE
+        binding.bottomNav.visibility = View.GONE
+        binding.searchField.setText("bein")
+        binding.searchClear.visibility = View.VISIBLE
+
+        val adapter = HomeAdapter(
+            onChannel = {},
+            onPoster = {},
+            onResume = {},
+            onSeeAll = {},
+            onBack = {},
+            isFavourite = { false },
+            onFavourite = {},
+            channelSubtitle = { "Sports" }
+        )
+        binding.contentRecycler.layoutManager = LinearLayoutManager(activity)
+        binding.contentRecycler.adapter = adapter
+        adapter.submit(
+            listOf(
+                HomeItem.Header("Channels", null),
+                HomeItem.ChannelLine(
+                    LiveChannel("1", "beIN SPORTS 1 HD", null, "2", null)
+                ),
+                HomeItem.ChannelLine(
+                    LiveChannel("2", "beIN SPORTS 2 HD", null, "2", null)
+                ),
+                HomeItem.Header("Movies", null),
+                HomeItem.PosterRow(posters(3, series = false))
+            )
+        )
+        flush()
+        capture("20-search-state", binding.root)
+    }
+
     @Test
     fun channelInfo() {
         val activity = host()
