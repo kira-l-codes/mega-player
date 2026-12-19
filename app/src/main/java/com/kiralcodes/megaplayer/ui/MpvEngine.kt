@@ -84,6 +84,20 @@ internal class MpvEngine(
         }
     }
 
+    /** The same seek step the settings offer, applied inside MPV. */
+    fun seekBy(millis: Long) {
+        if (!created) return
+        runCatching { MPVLib.command(arrayOf("seek", (millis / 1000.0).toString(), "relative")) }
+    }
+
+    fun isPaused(): Boolean =
+        runCatching { MPVLib.getPropertyBoolean("pause") }.getOrNull() ?: false
+
+    fun setPaused(paused: Boolean) {
+        if (!created) return
+        runCatching { MPVLib.setPropertyBoolean("pause", paused) }
+    }
+
     override fun stop() {
         if (!created) return
         runCatching { MPVLib.command(arrayOf("stop")) }

@@ -129,4 +129,6 @@
     <string name="audio_passthrough">Audio passthrough</string>
     <string name="hardware_decoding">Hardware-accelerated decoding</string>
     <string name="ssa_subtitles">SSA/ASS subtitles</string>
+    <string name="play_pause">Play or pause</string>
+    <string name="forward">Forward</string>
 </resources>

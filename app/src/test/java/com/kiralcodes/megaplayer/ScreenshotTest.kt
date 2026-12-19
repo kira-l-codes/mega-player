@@ -238,7 +238,7 @@ class ScreenshotTest {
         binding.serverValue.text = "Server: http://provider.example:8080"
         binding.usernameValue.text = "Username: kira"
         binding.expiresValue.text = "Expires: 13/12/2029"
-        binding.versionText.text = "Version 0.2.0"
+        binding.versionText.text = "Version " + BuildConfig.VERSION_NAME
         binding.languageGroup.check(R.id.langSystem)
         binding.engineValue.text = "Automatic"
         binding.seekValue.text = "10 s"

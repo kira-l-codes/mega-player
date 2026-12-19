@@ -127,6 +127,14 @@ class PlayerActivity : AppCompatActivity() {
         showTitle(opened)
 
         binding.backButton.setOnClickListener { finish() }
+        binding.mpvSurface.setOnClickListener { toggleMpvControls() }
+        binding.mpvBack.setOnClickListener { mpv?.seekBy(-settings.seekSeconds * 1000L) }
+        binding.mpvForward.setOnClickListener { mpv?.seekBy(settings.seekSeconds * 1000L) }
+        binding.mpvPlayPause.setOnClickListener {
+            val engine = mpv ?: return@setOnClickListener
+            engine.setPaused(!engine.isPaused())
+        }
+
         binding.retryButton.setOnClickListener {
             binding.errorPanel.visibility = View.GONE
             play(opened)
@@ -153,6 +161,12 @@ class PlayerActivity : AppCompatActivity() {
 
         saver.postDelayed(saveRunnable, SAVE_EVERY_MS)
         savePosition()
+    }
+
+    private fun toggleMpvControls() {
+        if (binding.mpvSurface.visibility != View.VISIBLE) return
+        binding.mpvControls.visibility =
+            if (binding.mpvControls.visibility == View.VISIBLE) View.GONE else View.VISIBLE
     }
 
     private fun showTitle(item: PlaybackMedia) {
@@ -188,6 +202,7 @@ class PlayerActivity : AppCompatActivity() {
     ) {
         binding.playerView.visibility = View.GONE
         binding.mpvSurface.visibility = View.VISIBLE
+        binding.mpvControls.visibility = View.VISIBLE
         exo?.stop()
         val engine = mpv ?: MpvEngine(
             context = this,
@@ -312,6 +327,7 @@ class PlayerActivity : AppCompatActivity() {
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         binding.topBar.visibility = if (isInPictureInPictureMode) View.GONE else View.VISIBLE
+        binding.mpvControls.visibility = View.GONE
         binding.engineNote.visibility = View.GONE
         if (isInPictureInPictureMode) binding.errorPanel.visibility = View.GONE
     }

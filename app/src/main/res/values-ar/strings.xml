@@ -141,4 +141,6 @@
     <string name="audio_passthrough">تمرير الصوت كما هو</string>
     <string name="hardware_decoding">فك الترميز بالهاردوير</string>
     <string name="ssa_subtitles">ترجمات SSA/ASS</string>
+    <string name="play_pause">تشغيل أو إيقاف</string>
+    <string name="forward">تقديم</string>
 </resources>

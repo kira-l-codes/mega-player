@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.1 — 2026-12-19
+
+- MPV has its own small control row now (back, play/pause, forward), shown when the stream is
+  playing in the second engine, so the seek step applies there too.
+- The Settings screenshot that ships with the app now prints the build's own version; the app itself
+  already read it from the build, so About never showed a stale number on a device.
+
 ## 0.5.0 — 2026-12-19
 
 Two engines, so a stream that one refuses plays in the other.
