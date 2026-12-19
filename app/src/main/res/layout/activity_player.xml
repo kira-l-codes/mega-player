@@ -369,7 +369,7 @@
                 android:layout_marginStart="28dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/player_next_channel"
-                android:src="@drawable/ic_chevron"
+                android:src="@drawable/ic_channel_next"
                 android:visibility="gone"
                 app:tint="@color/text" />
 

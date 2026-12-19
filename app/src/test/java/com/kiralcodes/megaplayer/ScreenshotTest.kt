@@ -1060,6 +1060,26 @@ class ScreenshotTest {
         playerScreen("48-player-live-paused", live = true, livePaused = true)
     }
 
+    /**
+     * In Arabic the start is the right side, so previous and next must point opposite ways. A
+     * chevron that keeps its left-to-right direction makes the two buttons look identical.
+     */
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w800dp-h360dp-xhdpi")
+    fun channelChevronsMirrorInArabic() {
+        val activity = host()
+        val prev = activity.getDrawable(R.drawable.ic_chevron_back)
+        val next = activity.getDrawable(R.drawable.ic_channel_next)
+        assertTrue("the previous-channel chevron does not mirror", prev != null && prev.isAutoMirrored)
+        assertTrue("the next-channel chevron does not mirror", next != null && next.isAutoMirrored)
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-xhdpi")
+    fun playerLiveOverWhite() {
+        playerScreen("51-player-live-white", live = true, scene = "white")
+    }
+
     @Test
     @Config(qualifiers = "ar-rSA-ldrtl-w800dp-h360dp-xhdpi")
     fun playerLiveChannelArabic() {
