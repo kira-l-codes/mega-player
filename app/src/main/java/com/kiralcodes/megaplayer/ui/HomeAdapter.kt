@@ -16,7 +16,11 @@ import com.kiralcodes.megaplayer.databinding.ItemChannelBinding
  * list instead of being pinned above it.
  */
 sealed class HomeItem {
-    data class Header(val title: String, val seeAllKey: String?) : HomeItem()
+    data class Header(
+        val title: String,
+        val seeAllKey: String?,
+        val count: Int? = null
+    ) : HomeItem()
     data class Back(val title: String) : HomeItem()
     data class Resumes(val items: List<WideCard>) : HomeItem()
     data class ResumeCell(val card: WideCard) : HomeItem()
@@ -95,13 +99,29 @@ class HomeAdapter(
         fun bind(item: HomeItem.Header) {
             title.text = item.title
             val key = item.seeAllKey
-            if (key == null) {
-                seeAll.visibility = View.GONE
-                seeAll.setOnClickListener(null)
-            } else {
-                seeAll.visibility = View.VISIBLE
-                seeAll.text = itemView.context.getString(R.string.see_all)
-                seeAll.setOnClickListener { onSeeAll(key) }
+            val count = item.count
+            when {
+                // A search heading carries how many matches it has, quiet and on the right.
+                count != null -> {
+                    seeAll.visibility = View.VISIBLE
+                    seeAll.text = count.toString()
+                    seeAll.setTextColor(itemView.context.getColor(R.color.text_dim))
+                    seeAll.isClickable = false
+                    seeAll.setOnClickListener(null)
+                }
+
+                key == null -> {
+                    seeAll.visibility = View.GONE
+                    seeAll.setOnClickListener(null)
+                }
+
+                else -> {
+                    seeAll.visibility = View.VISIBLE
+                    seeAll.text = itemView.context.getString(R.string.see_all)
+                    seeAll.setTextColor(itemView.context.getColor(R.color.accent))
+                    seeAll.isClickable = true
+                    seeAll.setOnClickListener { onSeeAll(key) }
+                }
             }
         }
     }

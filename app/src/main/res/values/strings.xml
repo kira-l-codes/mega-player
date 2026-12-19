@@ -78,6 +78,9 @@
         <item quantity="other">%1$s series</item>
     </plurals>
     <string name="search_in_category">Search in category</string>
+    <string name="search">Search</string>
+    <string name="search_all">Search channels, movies, series</string>
+    <string name="search_start">Type a name to search</string>
     <string name="sort">Sort</string>
     <string name="see_all">See All</string>
     <string name="continue_watching">Continue watching</string>

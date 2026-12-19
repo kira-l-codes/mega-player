@@ -206,6 +206,15 @@ class ScreenshotTest {
         return binding
     }
 
+    /** The grid the app builds: poster cells take one column, every row runs the full width. */
+    private fun grid(activity: AppCompatActivity, adapter: HomeAdapter): GridLayoutManager {
+        val manager = GridLayoutManager(activity, HomeAdapter.SPAN)
+        manager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+            override fun getSpanSize(position: Int): Int = adapter.spanSize(position)
+        }
+        return manager
+    }
+
     /** Stands in for the poster the real app loads into the hero. */
     private fun artworkHero(binding: ActivityMainBinding, title: String, meta: String) {
         val width = 360
@@ -275,8 +284,15 @@ class ScreenshotTest {
         binding.playButton.visibility = View.GONE
         binding.hero.visibility = View.GONE
         binding.heroLogo.visibility = View.GONE
+        binding.bottomNav.visibility = View.GONE
+        binding.searchHeader.visibility = View.VISIBLE
         binding.searchRow.visibility = View.VISIBLE
-        binding.searchRow.setPadding(0, (28 * activity.resources.displayMetrics.density).toInt(), 0, 0)
+        binding.searchHeader.setPadding(
+            0,
+            (28 * activity.resources.displayMetrics.density).toInt(),
+            0,
+            0
+        )
         binding.searchField.setText("bein")
         binding.countText.visibility = View.VISIBLE
         binding.countText.text = "24 results"
@@ -475,8 +491,7 @@ class ScreenshotTest {
         binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
         simulateBars(binding.root)
         binding.progress.visibility = View.GONE
-        binding.countText.visibility = View.VISIBLE
-        binding.countText.text = "24 results"
+        binding.countText.visibility = View.GONE
 
         binding.searchHeader.visibility = View.VISIBLE
         binding.searchHeader.setPadding(
@@ -500,23 +515,179 @@ class ScreenshotTest {
             onFavourite = {},
             channelSubtitle = { "Sports" }
         )
-        binding.contentRecycler.layoutManager = LinearLayoutManager(activity)
         binding.contentRecycler.adapter = adapter
+        binding.contentRecycler.layoutManager = grid(activity, adapter)
         adapter.submit(
             listOf(
-                HomeItem.Header("Channels", null),
+                HomeItem.Header("Channels", null, 2),
                 HomeItem.ChannelLine(
                     LiveChannel("1", "beIN SPORTS 1 HD", null, "2", null)
                 ),
                 HomeItem.ChannelLine(
                     LiveChannel("2", "beIN SPORTS 2 HD", null, "2", null)
                 ),
-                HomeItem.Header("Movies", null),
-                HomeItem.PosterRow(posters(3, series = false))
+                HomeItem.Header("Movies", null, 3),
+                HomeItem.PosterCell(posters(3, series = false)[0]),
+                HomeItem.PosterCell(posters(3, series = false)[1]),
+                HomeItem.PosterCell(posters(3, series = false)[2]),
+                HomeItem.Header("Series", null, 2),
+                HomeItem.PosterCell(posters(2, series = true)[0]),
+                HomeItem.PosterCell(posters(2, series = true)[1])
             )
         )
         flush()
         capture("20-search-state", binding.root)
+    }
+
+    /** The search screen before anything is typed: the field is empty and no home row shows. */
+    @Test
+    fun searchStartsEmpty() {
+        val activity = host()
+        val binding = ActivityMainBinding.inflate(activity.layoutInflater)
+        activity.setContentView(binding.root)
+        binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
+        simulateBars(binding.root)
+        binding.progress.visibility = View.GONE
+        binding.countText.visibility = View.GONE
+        binding.hero.visibility = View.GONE
+        binding.bottomNav.visibility = View.GONE
+        binding.searchHeader.visibility = View.VISIBLE
+        binding.searchHeader.setPadding(
+            0,
+            (28 * activity.resources.displayMetrics.density).toInt(),
+            0,
+            0
+        )
+        binding.emptyState.visibility = View.VISIBLE
+        binding.emptyIcon.visibility = View.VISIBLE
+        binding.emptyText.text = activity.getString(R.string.search_start)
+        binding.emptyHint.visibility = View.GONE
+        binding.retryButton.visibility = View.GONE
+        val adapter = HomeAdapter(
+            onChannel = {},
+            onPoster = {},
+            onResume = {},
+            onSeeAll = {},
+            onBack = {},
+            isFavourite = { false },
+            onFavourite = {}
+        )
+        binding.contentRecycler.adapter = adapter
+        binding.contentRecycler.layoutManager = grid(activity, adapter)
+        adapter.submit(emptyList())
+        flush()
+        capture("22-search-empty", binding.root)
+    }
+
+    /** The same search screen in Arabic: everything mirrors, nothing clips. */
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w360dp-h800dp-xhdpi")
+    fun searchArabic() {
+        val activity = host()
+        val binding = ActivityMainBinding.inflate(activity.layoutInflater)
+        activity.setContentView(binding.root)
+        binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
+        simulateBars(binding.root)
+        binding.progress.visibility = View.GONE
+        binding.countText.visibility = View.GONE
+        binding.hero.visibility = View.GONE
+        binding.bottomNav.visibility = View.GONE
+        binding.searchHeader.visibility = View.VISIBLE
+        binding.searchHeader.setPadding(
+            0,
+            (28 * activity.resources.displayMetrics.density).toInt(),
+            0,
+            0
+        )
+        binding.searchField.setText("beIN")
+        binding.searchClear.visibility = View.VISIBLE
+        val adapter = HomeAdapter(
+            onChannel = {},
+            onPoster = {},
+            onResume = {},
+            onSeeAll = {},
+            onBack = {},
+            isFavourite = { false },
+            onFavourite = {},
+            channelSubtitle = { "رياضة" }
+        )
+        binding.contentRecycler.adapter = adapter
+        binding.contentRecycler.layoutManager = grid(activity, adapter)
+        adapter.submit(
+            listOf(
+                HomeItem.Header(activity.getString(R.string.search_channels), null, 2),
+                HomeItem.ChannelLine(
+                    LiveChannel("1", "beIN SPORTS 1 HD", null, "2", null)
+                ),
+                HomeItem.ChannelLine(
+                    LiveChannel("2", "قناة السنة النبوية", null, "2", null)
+                ),
+                HomeItem.Header(activity.getString(R.string.search_movies), null, 3),
+                HomeItem.PosterCell(posters(3, series = false)[0]),
+                HomeItem.PosterCell(posters(3, series = false)[1]),
+                HomeItem.PosterCell(posters(3, series = false)[2]),
+                HomeItem.Header(activity.getString(R.string.search_series), null, 1),
+                HomeItem.PosterCell(posters(1, series = true)[0])
+            )
+        )
+        flush()
+        capture("23-search-ar", binding.root)
+    }
+
+    /**
+     * The defect Kira hit: one movie result took the whole width of the phone. A single result is
+     * now one card in the three-across grid, the same size as any other poster.
+     */
+    @Test
+    fun searchSingleResult() {
+        val activity = host()
+        val binding = ActivityMainBinding.inflate(activity.layoutInflater)
+        activity.setContentView(binding.root)
+        binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
+        simulateBars(binding.root)
+        binding.progress.visibility = View.GONE
+        binding.countText.visibility = View.GONE
+        binding.hero.visibility = View.GONE
+        binding.bottomNav.visibility = View.GONE
+        binding.searchHeader.visibility = View.VISIBLE
+        binding.searchHeader.setPadding(
+            0,
+            (28 * activity.resources.displayMetrics.density).toInt(),
+            0,
+            0
+        )
+        binding.searchField.setText("john wick")
+        binding.searchClear.visibility = View.VISIBLE
+
+        val adapter = HomeAdapter(
+            onChannel = {},
+            onPoster = {},
+            onResume = {},
+            onSeeAll = {},
+            onBack = {},
+            isFavourite = { false },
+            onFavourite = {},
+            channelSubtitle = { "Sports" }
+        )
+        binding.contentRecycler.adapter = adapter
+        binding.contentRecycler.layoutManager = grid(activity, adapter)
+        adapter.submit(
+            listOf(
+                HomeItem.Header("Movies", null, 1),
+                HomeItem.PosterCell(
+                    PosterItem(
+                        id = "9",
+                        title = "John Wick: Chapter 4",
+                        image = null,
+                        subtitle = "2023 · ★ 7.7",
+                        isSeries = false,
+                        categoryId = "1"
+                    )
+                )
+            )
+        )
+        flush()
+        capture("21-search-single", binding.root)
     }
 
     @Test

@@ -190,6 +190,7 @@ class MainActivity : AppCompatActivity() {
             }
         })
         binding.searchClear.setOnClickListener { binding.searchField.setText("") }
+        binding.searchBack.setOnClickListener { closeSearch() }
         binding.sortButton.setOnClickListener { showSort() }
 
         binding.retryButton.setOnClickListener { reload() }
@@ -241,7 +242,7 @@ class MainActivity : AppCompatActivity() {
                         render()
                     }
 
-                    query.isNotEmpty() -> binding.searchField.setText("")
+                    searchOpen -> closeSearch()
                     else -> {
                         isEnabled = false
                         onBackPressedDispatcher.onBackPressed()
@@ -908,31 +909,32 @@ class MainActivity : AppCompatActivity() {
 
     private fun buildItems(tab: Tab): List<HomeItem> {
         val out = ArrayList<HomeItem>()
+        // The search screen starts empty: no home rows show through under the field.
+        if (searchOpen && query.isEmpty()) return out
         if (query.isNotEmpty()) {
             // One search, every kind: the channels, the movies and the series that match, each
             // under its own heading, so a name is never missed because it sat in another tab.
             val q = query
             val perKind = if (shown > SEARCH_PER_KIND) SEARCH_PER_KIND else shown
+            // Every heading carries how many matches it has, so a section never looks short
+            // because only its first few are on the screen.
             val channels = channelsOf(tabs[Section.LIVE] ?: tab)
                 .filter { it.name.contains(q, ignoreCase = true) }
-                .take(perKind)
             if (channels.isNotEmpty()) {
-                out.add(HomeItem.Header(getString(R.string.search_channels), null))
-                channels.forEach { out.add(HomeItem.ChannelLine(it)) }
+                out.add(HomeItem.Header(getString(R.string.search_channels), null, channels.size))
+                channels.take(perKind).forEach { out.add(HomeItem.ChannelLine(it)) }
             }
             val movies = (searchMovies ?: sortedPosters(tabs[Section.MOVIES] ?: tab))
                 .filter { !it.isSeries && it.title.contains(q, ignoreCase = true) }
-                .take(perKind)
             if (movies.isNotEmpty()) {
-                out.add(HomeItem.Header(getString(R.string.search_movies), null))
-                movies.forEach { out.add(HomeItem.PosterCell(it)) }
+                out.add(HomeItem.Header(getString(R.string.search_movies), null, movies.size))
+                movies.take(perKind).forEach { out.add(HomeItem.PosterCell(it)) }
             }
             val series = (searchSeries ?: sortedPosters(tabs[Section.SERIES] ?: tab))
                 .filter { it.isSeries && it.title.contains(q, ignoreCase = true) }
-                .take(perKind)
             if (series.isNotEmpty()) {
-                out.add(HomeItem.Header(getString(R.string.search_series), null))
-                series.forEach { out.add(HomeItem.PosterCell(it)) }
+                out.add(HomeItem.Header(getString(R.string.search_series), null, series.size))
+                series.take(perKind).forEach { out.add(HomeItem.PosterCell(it)) }
             }
             return out
         }
@@ -996,7 +998,11 @@ class MainActivity : AppCompatActivity() {
         binding.progress.visibility = View.GONE
         bindHero(tab)
         binding.sortButton.visibility =
-            if (section == Section.LIVE || query.isNotEmpty() || seeAll != null) View.GONE else View.VISIBLE
+            if (searchOpen || section == Section.LIVE || query.isNotEmpty() || seeAll != null) {
+                View.GONE
+            } else {
+                View.VISIBLE
+            }
         binding.sortButton.text = sortLabel(tab.sort)
 
         val items = buildItems(tab)
@@ -1058,7 +1064,10 @@ class MainActivity : AppCompatActivity() {
                             id = movie.id,
                             title = movie.name,
                             image = movie.poster,
-                            subtitle = null,
+                            subtitle = listOfNotNull(
+                                movie.year,
+                                movie.rating?.let { "★ $it" }
+                            ).joinToString(" · ").ifBlank { null },
                             isSeries = false,
                             categoryId = movie.categoryId.orEmpty(),
                             added = movie.added,
@@ -1077,7 +1086,8 @@ class MainActivity : AppCompatActivity() {
                             id = show.id,
                             title = show.name,
                             image = show.cover,
-                            subtitle = null,
+                            subtitle = listOfNotNull(show.year, show.genre)
+                                .joinToString(" · ").ifBlank { null },
                             isSeries = true,
                             categoryId = show.categoryId.orEmpty(),
                             added = show.added,
@@ -1097,7 +1107,7 @@ class MainActivity : AppCompatActivity() {
         id = id,
         title = name,
         image = image,
-        subtitle = null,
+        subtitle = extra?.ifBlank { null },
         isSeries = series,
         categoryId = categoryId,
         added = added,
@@ -1315,22 +1325,34 @@ class MainActivity : AppCompatActivity() {
         featuredPoster?.let { openPoster(it) }
     }
 
-    /** The hero carries one search control; the field opens under it instead of a second bar. */
+    /** True while the search screen is the one on the phone. */
+    private val searchOpen: Boolean
+        get() = ::binding.isInitialized && binding.searchHeader.visibility == View.VISIBLE
+
+    /** The hero carries one search control; it opens the search screen. */
     private fun toggleSearch() {
-        val showing = binding.searchHeader.visibility == View.VISIBLE
-        if (showing) {
-            binding.searchField.setText("")
-            hideKeyboard()
-            binding.searchField.clearFocus()
-            setSearchMode(false)
-        } else {
-            setSearchMode(true)
-            binding.searchHeader.post {
-                binding.searchField.requestFocus()
-                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-                imm.showSoftInput(binding.searchField, InputMethodManager.SHOW_IMPLICIT)
-            }
+        if (searchOpen) closeSearch() else openSearch()
+    }
+
+    private fun openSearch() {
+        setSearchMode(true)
+        // The search screen starts empty: no home rows are left behind under the field.
+        render()
+        binding.searchHeader.post {
+            binding.searchField.requestFocus()
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.showSoftInput(binding.searchField, InputMethodManager.SHOW_IMPLICIT)
         }
+    }
+
+    /** The back arrow leaves the search screen and puts the home back the way it was. */
+    private fun closeSearch() {
+        if (!searchOpen) return
+        binding.searchField.setText("")
+        binding.searchField.clearFocus()
+        hideKeyboard()
+        setSearchMode(false)
+        render()
     }
 
     private fun hideKeyboard() {
@@ -1343,12 +1365,19 @@ class MainActivity : AppCompatActivity() {
      * screen, above the results, with nothing decorative in front of it.
      */
     private fun setSearchMode(on: Boolean) {
-        // The header takes the status bar inset itself, so the field sits below it and the content
-        // begins underneath: the hero, the count line and the bottom bar all step out of the way.
+        // The header takes the status bar inset itself, so the back arrow and the field sit below
+        // it and the results begin underneath: the hero, the count line, the sort control and the
+        // bottom bar all step out of the way.
         binding.searchHeader.visibility = if (on) View.VISIBLE else View.GONE
         binding.hero.visibility = if (on) View.GONE else View.VISIBLE
         binding.bottomNav.visibility = if (on) View.GONE else View.VISIBLE
         binding.searchHeader.setPadding(0, if (on) statusBarHeight() else 0, 0, 0)
+        binding.countText.visibility = View.GONE
+        binding.sortButton.visibility = View.GONE
+        // Results are always the three-across grid, whichever tab the search was opened from, so a
+        // single movie is one card and never a poster stretched across the phone.
+        binding.contentRecycler.layoutManager =
+            if (on || section != Section.LIVE) gridManager() else LinearLayoutManager(this)
     }
 
     private fun statusBarHeight(): Int {
@@ -1396,7 +1425,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateCount(tab: Tab, items: List<HomeItem>) {
-        if (seeAll == null) {
+        // A search carries a count on each of its headings instead of one total line.
+        if (searchOpen || seeAll == null) {
             binding.countText.visibility = View.GONE
             return
         }
@@ -1433,9 +1463,19 @@ class MainActivity : AppCompatActivity() {
             binding.emptyState.visibility = View.GONE
             return
         }
+        if (searchOpen && query.isEmpty()) {
+            binding.emptyState.visibility = View.VISIBLE
+            binding.emptyIcon.visibility = View.VISIBLE
+            binding.emptyText.text = getString(R.string.search_start)
+            binding.emptyHint.visibility = View.GONE
+            binding.retryButton.visibility = View.GONE
+            return
+        }
         if (query.isNotEmpty()) {
             binding.emptyState.visibility = View.VISIBLE
+            binding.emptyIcon.visibility = View.VISIBLE
             binding.emptyText.text = getString(R.string.search_no_results, query)
+            binding.emptyHint.visibility = View.GONE
             binding.retryButton.visibility = View.GONE
             return
         }

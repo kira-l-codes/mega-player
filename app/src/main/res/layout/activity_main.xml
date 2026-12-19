@@ -14,8 +14,8 @@
         android:focusableInTouchMode="true"
         android:orientation="vertical">
 
-        <!-- Search is a state of this screen, not a row under the hero: the header sits at the
-             very top, under the status bar, and the rest of the home stays out of its way. -->
+        <!-- Search is its own screen: the back arrow and the field are pinned at the very top,
+             under the status bar, and the results run underneath them. -->
         <LinearLayout
             android:id="@+id/searchHeader"
             android:layout_width="match_parent"
@@ -26,12 +26,29 @@
             android:visibility="gone">
 
         <LinearLayout
-            android:id="@+id/searchRow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="4dp"
+            android:paddingEnd="16dp">
+
+        <ImageButton
+            android:id="@+id/searchBack"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
             android:layout_marginTop="8dp"
-            android:layout_marginEnd="16dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/back"
+            android:src="@drawable/ic_back"
+            app:tint="@color/text" />
+
+        <LinearLayout
+            android:id="@+id/searchRow"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:layout_weight="1"
             android:minHeight="44dp"
             android:background="@drawable/bg_search_field"
             android:gravity="center_vertical"
@@ -53,7 +70,7 @@
                 android:layout_height="44dp"
                 android:layout_weight="1"
                 android:background="@null"
-                android:hint="@string/search_in_category"
+                android:hint="@string/search_all"
                 android:imeOptions="actionSearch"
                 android:importantForAutofill="no"
                 android:inputType="text"
@@ -73,6 +90,8 @@
                 android:src="@drawable/ic_close"
                 android:visibility="gone"
                 app:tint="@color/text_dim" />
+        </LinearLayout>
+
         </LinearLayout>
 
         </LinearLayout>
@@ -163,7 +182,7 @@
                     android:layout_width="40dp"
                     android:layout_height="40dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/search_in_category"
+                    android:contentDescription="@string/search"
                     android:src="@drawable/ic_search"
                     app:tint="@color/text" />
 

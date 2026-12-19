@@ -121,3 +121,18 @@ the hero, the panel's plot and cast, one Play button, and the other movies from 
 The container extension comes from the catalogue first (it is what the provider listed) and from
 `get_vod_info` only when the catalogue has none, so a film that played as mkv keeps playing as mkv.
 
+
+## 2026-12-19 — Search is a screen of its own, and its results are a grid
+
+Kira picked option A of the two designs: search leaves the home behind. The back arrow and the field
+sit pinned at the top under the status bar, and everything below them is the result list. The other
+option, a card of compact rows floating over a dimmed home, was rejected because a result you have to
+read through a scrim is worse than a clean list.
+
+Results are always laid out three across, whichever tab the search was opened from. That is not only
+a proportion choice: opening search from Live left the list in the live tab's full-width layout, so a
+single movie rendered as a poster the size of the phone. The layout belongs to the search screen, not
+to the tab that happened to be open.
+
+Each heading counts its own matches instead of the screen showing one total, because the three kinds
+are read at different speeds: a channel is a row, a movie is a poster.

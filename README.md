@@ -6,7 +6,7 @@ movies and series on your phone.
 Mega Player ships no content and is not affiliated with any provider. You need your own
 subscription: the app asks for the server address, username and password you were given.
 
-## What works today (0.6.2)
+## What works today (0.6.3)
 
 - Several Xtream accounts on one phone: add them with a connection test, switch from the profile
   menu, edit or remove them. Each account keeps its own catalogue, favourites and resume positions.
@@ -30,8 +30,12 @@ subscription: the app asks for the server address, username and password you wer
   keeps its own scroll position. Arabic rows mirror to the right edge.
 - Home rows on every tab: Continue watching with a progress bar per title that reopens at the saved
   second, Recently added and Top rated, each with See All.
-- Search across everything at once: the matching channels, movies and series, each under its own
-  heading. Sort on Movies and Series (provider order, name, top rated, recently added).
+- Search is its own screen: a back arrow and the field pinned under the status bar, then the
+  matching channels, movies and series, each under a heading that carries how many it found.
+  Channels stay dense rows; movies and series are posters three across, so one result is one card
+  and never a poster stretched across the phone. No bottom bar while it is open, and the back arrow
+  or the system back returns to the home exactly as it was. Sort on Movies and Series (provider
+  order, name, top rated, recently added).
 - Favourites: a heart on channel rows, and on a movie's or series' own screen.
 - The player carries the engine chip and Audio / Subtitles / Aspect / Info: the audio and subtitle
   sheet lists the tracks the stream really has.

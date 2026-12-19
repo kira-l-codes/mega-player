@@ -90,6 +90,9 @@
         <item quantity="other">%1$s مسلسل</item>
     </plurals>
     <string name="search_in_category">ابحث في القسم</string>
+    <string name="search">بحث</string>
+    <string name="search_all">ابحث في القنوات والأفلام والمسلسلات</string>
+    <string name="search_start">اكتب اسماً للبحث</string>
     <string name="sort">الترتيب</string>
     <string name="see_all">عرض الكل</string>
     <string name="continue_watching">متابعة المشاهدة</string>

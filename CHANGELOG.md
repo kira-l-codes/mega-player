@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.6.3 — 2026-12-19
+
+The search screen Kira picked, and the defect it fixes.
+
+- Search is now its own screen, as designed: a back arrow and the field pinned under the status bar,
+  then the results underneath. Each heading carries how many matches it has (Channels 3, Movies 12),
+  channels stay the dense rows they are on the home, and movies and series are posters three across.
+  The hero, the count line, the sort control and the bottom bar are all out of the way while it is
+  open, and the screen starts empty instead of showing the home rows under the field.
+- One movie result no longer takes the whole width of the phone. Results are laid out in the
+  three-across grid whichever tab the search was opened from; a single hit was falling into the live
+  tab's full-width list. A test measures the poster it finds and asserts it is at most a third of the
+  list.
+- The back arrow and the system back both leave the search and put the home back as it was; the × in
+  the field only clears what was typed.
+- A search poster carries the same second line as the grid it belongs to (year and rating for a
+  movie, year and genre for a series) instead of arriving bare.
+- The field's hint names what a search covers, in both languages.
+
 ## 0.6.2 — 2026-12-19
 
 - Search is a state of the home screen, not a row under the hero. Its own header sits at the top
