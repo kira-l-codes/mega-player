@@ -1107,21 +1107,25 @@ class ScreenshotTest {
     /** A label must show the whole number, at the largest font scale the system can hand us. */
     private fun assertLabelsFitAtLargeFont() {
         val binding = playerScreen("45-player-font-scale")
-        binding.brightnessLabel.text = "100%"
-        binding.volumeLabel.text = "100%"
-        flush()
-        listOf(
-            "brightness" to binding.brightnessLabel,
-            "volume" to binding.volumeLabel
-        ).forEach { (name, label) ->
-            val needed = label.paint.measureText(label.text.toString()) +
-                label.paddingStart + label.paddingEnd
-            assertTrue(
-                "$name label is narrower than its text: needs $needed, has ${label.width}",
-                label.width + 0.5f >= needed
-            )
-            assertEquals("$name label is ellipsized", 0, label.layout.getEllipsisCount(0))
-            assertEquals("$name label wrapped", 1, label.layout.lineCount)
+        // The four values the release gate names, at whatever the largest font scale is.
+        for (value in listOf(0, 3, 73, 100)) {
+            binding.brightnessLabel.text = "$value%"
+            binding.volumeLabel.text = "$value%"
+            flush()
+            listOf(
+                "brightness" to binding.brightnessLabel,
+                "volume" to binding.volumeLabel
+            ).forEach { (name, label) ->
+                val needed = label.paint.measureText(label.text.toString()) +
+                    label.paddingStart + label.paddingEnd
+                assertTrue(
+                    "$name label at $value% is narrower than its text: needs $needed, " +
+                        "has ${label.width}",
+                    label.width + 0.5f >= needed
+                )
+                assertEquals("$name label at $value% is ellipsized", 0, label.layout.getEllipsisCount(0))
+                assertEquals("$name label at $value% wrapped", 1, label.layout.lineCount)
+            }
         }
     }
 
