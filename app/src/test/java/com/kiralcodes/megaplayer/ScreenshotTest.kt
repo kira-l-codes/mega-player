@@ -706,6 +706,7 @@ class ScreenshotTest {
         scene: String = "bright",
         locked: Boolean = false,
         dragging: Boolean = false,
+        jumped: Boolean = false,
         brightness: Int = 73,
         volume: Int = 40
     ): com.kiralcodes.megaplayer.databinding.ActivityPlayerBinding {
@@ -806,6 +807,15 @@ class ScreenshotTest {
         binding.seekBar.positionMs = 724_000L
         binding.seekBar.bufferedMs = 2_900_000L
         if (dragging) binding.seekBar.previewDrag(4_320_000L)
+        if (jumped) {
+            binding.jumpLayer.visibility = View.VISIBLE
+            binding.jumpIcon.setImageResource(R.drawable.ic_forward)
+            binding.jumpText.text = activity.getString(R.string.player_seconds, 15)
+            binding.jumpTime.text = "12:19"
+            val params = binding.jumpIndicator.layoutParams as android.widget.FrameLayout.LayoutParams
+            params.gravity = android.view.Gravity.END or android.view.Gravity.CENTER_VERTICAL
+            binding.jumpIndicator.layoutParams = params
+        }
         binding.controlsContent.applySafeInsets()
         playerInsets(binding.root, metrics.density)
 
@@ -1013,6 +1023,12 @@ class ScreenshotTest {
     @Config(qualifiers = "w800dp-h360dp-xhdpi")
     fun playerOverRealFrame() {
         playerScreen("43-player-photo", scene = "photo", brightness = 50, volume = 73)
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-xhdpi")
+    fun playerAfterDoubleTap() {
+        playerScreen("46-player-jump", scene = "white", jumped = true)
     }
 
     @Test
