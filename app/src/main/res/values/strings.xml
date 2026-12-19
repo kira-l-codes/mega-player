@@ -191,4 +191,8 @@
     <string name="player_timeline">Seek, %1$s of %2$s</string>
     <string name="player_brightness_percent">Brightness, %1$d percent</string>
     <string name="player_volume_percent">Volume, %1$d percent</string>
+    <string name="player_episodes">Episodes</string>
+    <string name="player_season">Season %1$d</string>
+    <string name="player_episode_row">%1$d. %2$s</string>
+    <string name="player_no_episodes">No episodes listed for this show</string>
 </resources>

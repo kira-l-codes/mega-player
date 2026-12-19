@@ -118,6 +118,7 @@ class PlayerActivity : AppCompatActivity() {
 
     /** The channels beside this one, in the order the catalogue keeps them, for zapping. */
     private var barsHidden = true
+    private var seriesId: String? = null
 
     // The picture's own gestures: which side a double tap landed on, how far the last jump
     // reached, and whether a swipe has taken over the rail it started on.
@@ -171,6 +172,7 @@ class PlayerActivity : AppCompatActivity() {
         val opened = readMedia()
         media = opened
         queue.addAll(EpisodeQueue.decode(intent.getStringExtra(EXTRA_QUEUE)))
+        seriesId = intent.getStringExtra(EXTRA_SERIES)
         showTitle(opened)
 
         controls = PlayerControls(
@@ -585,6 +587,80 @@ class PlayerActivity : AppCompatActivity() {
         sheet.show()
     }
 
+    /**
+     * The rest of the show, in the player: seasons as sections, the episode playing marked, and
+     * choosing another one closes the sheet and opens it without leaving the screen.
+     */
+    private fun showEpisodes() {
+        val id = seriesId ?: return
+        val api = api ?: return
+        val item = media ?: return
+        lifecycleScope.launch {
+            val detail = withContext(Dispatchers.IO) { runCatching { api.seriesDetail(id) } }
+                .getOrNull()
+            if (detail == null || detail.episodes.isEmpty()) {
+                announce(getString(R.string.player_no_episodes))
+                return@launch
+            }
+            val sheet = sheet()
+            val content = layoutInflater.inflate(R.layout.sheet_player, null)
+            val list = content.findViewById<android.widget.LinearLayout>(R.id.trackList)
+            val inflater = layoutInflater
+
+            fun section(text: String) {
+                val view = inflater.inflate(R.layout.item_sheet_section, list, false)
+                view.findViewById<TextView>(R.id.sectionName).text = text
+                list.addView(view)
+            }
+
+            fun mediaOf(episode: com.kiralcodes.megaplayer.data.Episode): PlaybackMedia =
+                PlaybackMedia(
+                    type = "episode",
+                    id = episode.id,
+                    ext = episode.containerExtension,
+                    title = item.title,
+                    subtitle = getString(R.string.player_episode_row, episode.number, episode.title),
+                    image = item.image,
+                    url = api.episodeUrl(episode.id, episode.containerExtension)
+                )
+
+            detail.episodes.groupBy { it.season }.toSortedMap().forEach { (season, episodes) ->
+                section(getString(R.string.player_season, season))
+                episodes.sortedBy { it.number }.forEach { episode ->
+                    val view = inflater.inflate(R.layout.item_track_row, list, false)
+                    view.findViewById<TextView>(R.id.trackName).text =
+                        getString(R.string.player_episode_row, episode.number, episode.title)
+                    view.findViewById<View>(R.id.trackCheck).visibility =
+                        if (episode.id == item.id) View.VISIBLE else View.INVISIBLE
+                    view.setOnClickListener {
+                        sheet.dismiss()
+                        if (episode.id == item.id) return@setOnClickListener
+                        val next = mediaOf(episode)
+                        savePosition()
+                        queue.clear()
+                        queue.addAll(
+                            detail.episodes
+                                .filter {
+                                    it.season > episode.season ||
+                                        (it.season == episode.season && it.number > episode.number)
+                                }
+                                .sortedWith(compareBy({ it.season }, { it.number }))
+                                .map { mediaOf(it) }
+                        )
+                        media = next
+                        showTitle(next)
+                        play(next)
+                        setupTransport()
+                        controls.show()
+                    }
+                    list.addView(view)
+                }
+            }
+            sheet.setContentView(content)
+            sheet.show()
+        }
+    }
+
     /** One sheet, two kinds: the audio and the subtitles the stream really carries. */
 
     /**
@@ -820,6 +896,9 @@ class PlayerActivity : AppCompatActivity() {
         // A series can move on without leaving the player; a movie cannot.
         binding.nextEpisodeButton.visibility =
             if (!live && queue.isNotEmpty()) View.VISIBLE else View.GONE
+        binding.episodesButton.visibility =
+            if (!live && !seriesId.isNullOrBlank()) View.VISIBLE else View.GONE
+        binding.episodesButton.setOnClickListener { showEpisodes() }
         binding.nextEpisodeButton.setOnClickListener {
             val next = queue.firstOrNull() ?: return@setOnClickListener
             savePosition()
@@ -1265,11 +1344,17 @@ class PlayerActivity : AppCompatActivity() {
         private const val EXTRA_IMAGE = "image"
         private const val EXTRA_URL = "url"
         private const val EXTRA_QUEUE = "queue"
+        private const val EXTRA_SERIES = "series_id"
         const val DEFAULT_BRIGHTNESS = 0.5f
         const val TICK_MS = 500L
         private const val SAVE_EVERY_MS = 5_000L
 
-        fun start(context: Context, media: PlaybackMedia, queue: List<PlaybackMedia> = emptyList()) {
+        fun start(
+            context: Context,
+            media: PlaybackMedia,
+            queue: List<PlaybackMedia> = emptyList(),
+            seriesId: String? = null
+        ) {
             val intent = Intent(context, PlayerActivity::class.java)
                 .putExtra(EXTRA_TYPE, media.type)
                 .putExtra(EXTRA_ID, media.id)
@@ -1279,6 +1364,7 @@ class PlayerActivity : AppCompatActivity() {
                 .putExtra(EXTRA_IMAGE, media.image)
                 .putExtra(EXTRA_URL, media.url)
             if (queue.isNotEmpty()) intent.putExtra(EXTRA_QUEUE, EpisodeQueue.encode(queue))
+            if (!seriesId.isNullOrBlank()) intent.putExtra(EXTRA_SERIES, seriesId)
             context.startActivity(intent)
         }
     }

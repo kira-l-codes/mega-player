@@ -490,6 +490,14 @@
                 app:icon="@drawable/ic_tv" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/episodesButton"
+                style="@style/PlayerActionButton"
+                android:layout_marginEnd="8dp"
+                android:text="@string/player_episodes"
+                android:visibility="gone"
+                app:icon="@drawable/ic_series" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/nextEpisodeButton"
                 style="@style/PlayerActionButton"
                 android:layout_marginEnd="8dp"

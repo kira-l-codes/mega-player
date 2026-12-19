@@ -825,7 +825,10 @@ class ScreenshotTest {
         } else {
             binding.guideButton.visibility = View.GONE
         }
-        if (series) binding.nextEpisodeButton.visibility = View.VISIBLE
+        if (series) {
+            binding.nextEpisodeButton.visibility = View.VISIBLE
+            binding.episodesButton.visibility = View.VISIBLE
+        }
         binding.back15Text.text = "15"
         binding.forward15Text.text = "15"
         if (dragging) binding.seekBar.previewDrag(4_320_000L)

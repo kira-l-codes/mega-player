@@ -203,4 +203,8 @@
     <string name="player_timeline">التقديم، %1$s من %2$s</string>
     <string name="player_brightness_percent">السطوع، %1$d بالمئة</string>
     <string name="player_volume_percent">الصوت، %1$d بالمئة</string>
+    <string name="player_episodes">الحلقات</string>
+    <string name="player_season">الموسم %1$d</string>
+    <string name="player_episode_row">%1$d. %2$s</string>
+    <string name="player_no_episodes">لا توجد حلقات مدرجة لهذا المسلسل</string>
 </resources>

@@ -105,7 +105,7 @@ class SeriesDetailActivity : AppCompatActivity() {
     private fun openEpisode(episode: Episode) {
         val index = episodes.indexOfFirst { it.id == episode.id }
         val following = if (index >= 0) episodes.drop(index + 1) else emptyList()
-        PlayerActivity.start(this, mediaFor(episode), following.map { mediaFor(it) })
+        PlayerActivity.start(this, mediaFor(episode), following.map { mediaFor(it) }, seriesId)
     }
 
     private fun mediaFor(episode: Episode): PlaybackMedia = PlaybackMedia(
