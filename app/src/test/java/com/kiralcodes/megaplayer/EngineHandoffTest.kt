@@ -43,6 +43,16 @@ class EngineHandoffTest {
         }
 
         override fun positionMs(): Long = position
+
+        override fun setPaused(paused: Boolean) = Unit
+
+        override fun isPaused(): Boolean = false
+
+        override fun seekTo(ms: Long) {
+            position = ms
+        }
+
+        override fun setSpeed(speed: Float) = Unit
         override fun durationMs(): Long = 3_600_000L
         override fun audioLanguage(): String? = audio
         override fun subtitleLanguage(): String? = subtitles
