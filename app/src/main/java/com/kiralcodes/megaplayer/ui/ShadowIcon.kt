@@ -26,7 +26,7 @@ private fun Canvas.drawOutlined(
         draw()
         return
     }
-    val step = density * 1.2f
+    val step = density * 0.8f
     icon.setTint(OUTLINE)
     var dx = -1
     while (dx <= 1) {

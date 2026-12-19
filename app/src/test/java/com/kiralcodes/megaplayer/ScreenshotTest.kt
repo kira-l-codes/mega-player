@@ -806,6 +806,8 @@ class ScreenshotTest {
         binding.seekBar.durationMs = 7_110_000L
         binding.seekBar.positionMs = 724_000L
         binding.seekBar.bufferedMs = 2_900_000L
+        binding.back15Text.text = "15"
+        binding.forward15Text.text = "15"
         if (dragging) binding.seekBar.previewDrag(4_320_000L)
         if (jumped) {
             binding.jumpLayer.visibility = View.VISIBLE

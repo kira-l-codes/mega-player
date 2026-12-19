@@ -545,9 +545,11 @@ class PlayerActivity : AppCompatActivity() {
 
         // Speed belongs beside the tracks, not as another button in the row: it is a setting of
         // the stream, not a move you make while watching.
-        section(getString(R.string.player_speed))
-        listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { speed ->
-            row(speedLabel(speed), playbackSpeed == speed) { applySpeed(speed) }
+        if (media?.type != "live") {
+            section(getString(R.string.player_speed))
+            listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { speed ->
+                row(speedLabel(speed), playbackSpeed == speed) { applySpeed(speed) }
+            }
         }
 
         sheet.setContentView(content)
@@ -721,10 +723,20 @@ class PlayerActivity : AppCompatActivity() {
      * buttons and the double tap, so a viewer never has to remember which gesture uses which.
      */
     private fun setupTransport() {
+        // A linear channel has nothing to skip and nothing to scrub: no seek path, no speed.
+        // Its transport is play and pause only, plus channel stepping in a later pass.
+        val live = media?.type == "live"
+        binding.back15.visibility = if (live) View.GONE else View.VISIBLE
+        binding.forward15.visibility = if (live) View.GONE else View.VISIBLE
+        binding.guideButton.visibility = if (live) View.VISIBLE else View.GONE
         binding.back15.contentDescription =
             getString(R.string.player_skip_back, settings.seekSeconds)
         binding.forward15.contentDescription =
             getString(R.string.player_forward, settings.seekSeconds)
+        // The number inside the arc is the only thing that says what the button does before he
+        // presses it, so it comes from the same setting the gesture and the buttons use.
+        binding.back15Text.text = settings.seekSeconds.toString()
+        binding.forward15Text.text = settings.seekSeconds.toString()
         binding.back15.setOnClickListener { jump(-1) }
         binding.forward15.setOnClickListener { jump(1) }
         binding.playPause.setOnClickListener { togglePlayPause() }
