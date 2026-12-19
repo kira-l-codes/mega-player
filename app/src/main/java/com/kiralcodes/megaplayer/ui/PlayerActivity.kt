@@ -683,11 +683,16 @@ class PlayerActivity : AppCompatActivity() {
         val brightness = if (stored < 0f) DEFAULT_BRIGHTNESS else stored
         binding.brightnessSlider.progress = (brightness * 100).toInt().coerceIn(1, 100)
         binding.brightnessLabel.text = binding.brightnessSlider.progress.toString() + "%"
+        // A screen reader says what the rail is and what it is set to, and the value follows.
+        binding.brightnessSlider.contentDescription = getString(
+            R.string.player_brightness_percent, binding.brightnessSlider.progress
+        )
         binding.brightnessSlider.setOnSeekBarChangeListener(
             object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
                     val value = progress.coerceAtLeast(1)
                     binding.brightnessLabel.text = value.toString() + "%"
+                    bar.contentDescription = getString(R.string.player_brightness_percent, value)
                     if (!fromUser) return
                     window.attributes = window.attributes.apply {
                         screenBrightness = value / 100f
@@ -711,10 +716,17 @@ class PlayerActivity : AppCompatActivity() {
         binding.volumeSlider.progress =
             audio?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
         binding.volumeLabel.text = percentOf(binding.volumeSlider.progress, binding.volumeSlider.max)
+        binding.volumeSlider.contentDescription = getString(
+            R.string.player_volume_percent,
+            ((binding.volumeSlider.progress * 100f) / binding.volumeSlider.max).toInt()
+        )
         binding.volumeSlider.setOnSeekBarChangeListener(
             object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
                     binding.volumeLabel.text = percentOf(progress, bar.max)
+                    bar.contentDescription = getString(
+                        R.string.player_volume_percent, ((progress * 100f) / bar.max).toInt()
+                    )
                     if (!fromUser) return
                     audio?.setStreamVolume(AudioManager.STREAM_MUSIC, progress, 0)
                     controls.schedule()
