@@ -65,3 +65,21 @@ both already in the catalogue payloads. Nothing is invented locally and no secon
 the rows are sorted from the catalogue already in memory or on the phone. A row with fewer than two
 items is left out rather than shown half-empty, and live channels have no ratings, so Live shows
 Continue watching and Recently added only.
+
+## 2026-12-19 — Two playback engines, and which second one
+
+Measured, arm64-only release builds of the same app: 9.0 MB with only the built-in engine, 32.5 MB
+with MPV added, 54.0 MB with libVLC added. MPV therefore costs 23 MB and libVLC 45 MB, and the two
+play the same "everything" class of file. MPV is the second engine because the size Kira accepted
+("around 30") only fits MPV.
+
+The built-in engine stays the default: Media3 1.11.1 with every extractor and the FFmpeg audio
+decoders, which alone fixes the common case (AC3/EAC3/DTS inside an mkv). The second engine is for
+what is left. Google does not publish the FFmpeg extension as a binary, so the LGPL build published
+on Maven Central (io.put:media3-ffmpeg-decoder) is used; the MPV library is the community build the
+Jellyfin Android TV client publishes (dev.jdtech.mpv:libmpv). Both are licence-visible dependencies
+and both require minSdk 26.
+
+The handoff is one class, EngineHandoff, with a test: the failing engine is stopped, and the second
+one receives the same media, the same position, the audio language and the subtitle language. A
+stream is handed over at most once, so two failing engines end in a clear message rather than a loop.

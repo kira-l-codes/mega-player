@@ -6,7 +6,7 @@ movies and series on your phone.
 Mega Player ships no content and is not affiliated with any provider. You need your own
 subscription: the app asks for the server address, username and password you were given.
 
-## What works today (0.4.0)
+## What works today (0.5.0)
 
 - Several Xtream accounts on one phone: add them with a connection test, switch from the profile
   menu, edit or remove them. Each account keeps its own catalogue, favourites and resume positions.
@@ -24,7 +24,11 @@ subscription: the app asks for the server address, username and password you wer
 - Search inside the current category, and sort on Movies and Series (provider order, name, top rated,
   recently added).
 - Favourites: a heart on channel rows and posters.
-- Playback with ExoPlayer: HLS live streams, movies and episodes, full screen in landscape.
+- Playback with two engines: Media3 ExoPlayer (every extractor, FFmpeg audio decoders for AC3/EAC3/DTS)
+  as the default, and MPV automatically when ExoPlayer cannot open a stream. The handoff keeps the
+  position, the audio language and the subtitle language.
+- A Playback section in Settings: engine choice, auto-play next episode, picture-in-picture, seek step,
+  audio passthrough, hardware decoding, SSA/ASS subtitles.
 - English by default, full Arabic translation, and a language switch in Settings.
 - Update check against GitHub Releases on every app open.
 
@@ -35,7 +39,7 @@ Nothing else yet: no EPG guide, no downloads, no casting.
 Download the APK from [Releases](https://github.com/kira-l-codes/mega-player/releases) and
 install it on the phone. Newer releases install over the old one and keep your account.
 
-Android 7.0 (API 24) and newer.
+Android 8.0 (API 26) and newer, arm64.
 
 ## Build
 
