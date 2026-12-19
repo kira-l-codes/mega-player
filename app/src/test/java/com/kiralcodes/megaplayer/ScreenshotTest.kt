@@ -811,8 +811,8 @@ class ScreenshotTest {
         binding.seekBar.bufferedMs = 2_900_000L
         if (live) {
             binding.seekRow.visibility = View.GONE
-            binding.back15.visibility = View.GONE
-            binding.forward15.visibility = View.GONE
+            binding.back15Group.visibility = View.GONE
+            binding.forward15Group.visibility = View.GONE
             binding.prevChannel.visibility = View.VISIBLE
             binding.nextChannel.visibility = View.VISIBLE
             binding.guideButton.visibility = View.VISIBLE

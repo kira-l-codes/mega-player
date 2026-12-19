@@ -738,8 +738,8 @@ class PlayerActivity : AppCompatActivity() {
         // A linear channel has nothing to skip and nothing to scrub: no seek path, no speed.
         // Its transport is play and pause only, plus channel stepping in a later pass.
         val live = media?.type == "live"
-        binding.back15.visibility = if (live) View.GONE else View.VISIBLE
-        binding.forward15.visibility = if (live) View.GONE else View.VISIBLE
+        binding.back15Group.visibility = if (live) View.GONE else View.VISIBLE
+        binding.forward15Group.visibility = if (live) View.GONE else View.VISIBLE
         binding.guideButton.visibility = if (live) View.VISIBLE else View.GONE
         // A series can move on without leaving the player; a movie cannot.
         binding.nextEpisodeButton.visibility =

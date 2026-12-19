@@ -322,6 +322,7 @@
                 app:tint="@color/text" />
 
             <FrameLayout
+                android:id="@+id/back15Group"
                 android:layout_width="56dp"
                 android:layout_height="56dp"
                 android:layout_marginEnd="28dp">
@@ -373,6 +374,7 @@
                 app:tint="@color/text" />
 
             <FrameLayout
+                android:id="@+id/forward15Group"
                 android:layout_width="56dp"
                 android:layout_height="56dp"
                 android:layout_marginStart="28dp">
