@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.2 — 2026-12-19
+
+The first half of the player work: sound where there used to be none.
+
+- The FFmpeg audio decoders are in the player, so AC3, EAC3, DTS and MP2 tracks inside an mkv or a
+  live mpeg-ts channel decode in software instead of failing.
+- A hardware decoder that refuses a stream now falls back to software before the stream is called
+  broken.
+- Engine upgraded to Media3 1.11.1, which brings every extractor ExoPlayer ships (mkv, mp4, ts, avi).
+- Android 8.0 (API 26) or newer, and the APK is arm64 only, which keeps it small.
+- No external player: everything stays inside the app.
+
 ## 0.4.1 — 2026-12-19
 
 Movies that would not play: we were asking the provider for a .mp4 file for every movie.

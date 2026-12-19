@@ -15,6 +15,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import com.kiralcodes.megaplayer.R
 import com.kiralcodes.megaplayer.data.AccountStore
@@ -132,7 +133,13 @@ class PlayerActivity : AppCompatActivity() {
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        val exoPlayer = ExoPlayer.Builder(this).build()
+        // Every extractor ExoPlayer has (mkv, mp4, ts, avi) plus the FFmpeg audio decoders, so an
+        // AC3 or DTS track inside an mkv or a live mpeg-ts channel still has sound. A hardware
+        // decoder that refuses a stream falls back to software instead of failing the stream.
+        val renderers = DefaultRenderersFactory(this)
+            .setEnableDecoderFallback(true)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+        val exoPlayer = ExoPlayer.Builder(this, renderers).build()
         player = exoPlayer
         binding.playerView.player = exoPlayer
         exoPlayer.addListener(object : Player.Listener {
