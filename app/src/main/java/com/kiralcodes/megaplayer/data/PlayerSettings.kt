@@ -40,12 +40,18 @@ class PlayerSettings(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_SSA, value).apply()
 
     /** The hero on the home screens rotates through a few titles; this turns that motion off. */
+    /** The unlock hint is shown the first time he ever locks the player, then never again. */
+    var lockHintSeen: Boolean
+        get() = prefs.getBoolean(KEY_LOCK_HINT, false)
+        set(value) = prefs.edit().putBoolean(KEY_LOCK_HINT, value).apply()
+
     var heroMotion: Boolean
         get() = prefs.getBoolean(KEY_HERO_MOTION, true)
         set(value) = prefs.edit().putBoolean(KEY_HERO_MOTION, value).apply()
 
     companion object {
         const val KEY_HERO_MOTION = "hero_motion"
+        const val KEY_LOCK_HINT = "lock_hint_seen"
         const val ENGINE_AUTO = "auto"
         const val ENGINE_EXO = "exo"
         const val ENGINE_MPV = "mpv"

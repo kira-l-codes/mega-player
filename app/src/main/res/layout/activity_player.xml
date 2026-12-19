@@ -50,19 +50,33 @@
         android:layout_height="match_parent"
         android:visibility="gone">
 
+        <!-- The scrims are full bleed and fade all the way out: a panel with an edge reads as a
+             black rectangle laid over the picture, which is what it looked like on a real phone. -->
         <View
             android:id="@+id/topScrim"
             android:layout_width="match_parent"
-            android:layout_height="110dp"
+            android:layout_height="160dp"
             android:layout_gravity="top"
             android:background="@drawable/bg_top_gradient" />
 
         <View
             android:id="@+id/bottomScrim"
             android:layout_width="match_parent"
-            android:layout_height="110dp"
+            android:layout_height="160dp"
             android:layout_gravity="bottom"
             android:background="@drawable/bg_bottom_gradient" />
+
+        <View
+            android:id="@+id/leftScrim"
+            android:layout_width="130dp"
+            android:layout_height="match_parent"
+            android:layout_gravity="start"
+            android:background="@drawable/bg_left_gradient" />
+
+        <com.kiralcodes.megaplayer.ui.ControlsFrameLayout
+            android:id="@+id/controlsContent"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
 
         <LinearLayout
             android:id="@+id/topBar"
@@ -156,13 +170,14 @@
         <LinearLayout
             android:id="@+id/sliderColumn"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="start|center_vertical"
+            android:layout_height="match_parent"
+            android:layout_gravity="start"
+            android:layout_marginTop="64dp"
+            android:layout_marginBottom="126dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="10dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="6dp"
-            android:paddingBottom="8dp">
+            android:paddingEnd="6dp">
 
             <LinearLayout
                 android:layout_width="wrap_content"
@@ -179,12 +194,12 @@
 
                 <FrameLayout
                     android:layout_width="34dp"
-                    android:layout_height="150dp"
+                    android:layout_height="120dp"
                     android:layout_marginTop="6dp">
 
                     <SeekBar
                         android:id="@+id/brightnessSlider"
-                        android:layout_width="150dp"
+                        android:layout_width="120dp"
                         android:layout_height="34dp"
                         android:layout_gravity="center"
                         android:progressTint="@color/accent"
@@ -217,12 +232,12 @@
 
                 <FrameLayout
                     android:layout_width="34dp"
-                    android:layout_height="150dp"
+                    android:layout_height="120dp"
                     android:layout_marginTop="6dp">
 
                     <SeekBar
                         android:id="@+id/volumeSlider"
-                        android:layout_width="150dp"
+                        android:layout_width="120dp"
                         android:layout_height="34dp"
                         android:layout_gravity="center"
                         android:progressTint="@color/accent"
@@ -240,17 +255,70 @@
             </LinearLayout>
         </LinearLayout>
 
+        <LinearLayout
+            android:id="@+id/bottomBlock"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:orientation="vertical"
+            android:paddingBottom="10dp">
+
+        <!-- Position and seek for a movie or an episode; a live channel has no timeline. -->
+        <LinearLayout
+            android:id="@+id/seekRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingTop="2dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="2dp">
+
+            <ImageButton
+                android:id="@+id/skipBack"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/player_skip_back"
+                android:src="@drawable/ic_replay"
+                app:tint="@color/text" />
+
+            <TextView
+                android:id="@+id/positionText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="2dp"
+                android:textColor="@color/text_dim"
+                android:textSize="11sp" />
+
+            <SeekBar
+                android:id="@+id/seekBar"
+                android:layout_width="0dp"
+                android:layout_height="28dp"
+                android:layout_marginStart="8dp"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:progressTint="@color/accent"
+                android:thumbTint="@color/text" />
+
+            <TextView
+                android:id="@+id/durationText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/text_dim"
+                android:textSize="11sp" />
+        </LinearLayout>
+
         <!-- One row, one style, one height: Lock, Audio & Subtitles, TV Guide, Info. -->
         <LinearLayout
             android:id="@+id/playerActions"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="bottom|start"
             android:orientation="horizontal"
             android:paddingStart="12dp"
-            android:paddingTop="6dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="10dp">
+            android:paddingTop="2dp"
+            android:paddingEnd="12dp">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/lockButton"
@@ -279,6 +347,17 @@
                 android:text="@string/player_info"
                 app:icon="@drawable/ic_info" />
         </LinearLayout>
+        </LinearLayout>
+
+        <!-- A tap while locked brings this up in the middle of the picture, so the way out is
+             always one obvious press away. -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/unlockHint"
+            style="@style/PlayerActionButton"
+            android:layout_gravity="center"
+            android:text="@string/player_lock_hint"
+            android:visibility="gone"
+            app:icon="@drawable/ic_lock_open" />
 
         <!-- While the buttons are locked the panel is gone and only this stays on the screen. -->
         <com.google.android.material.button.MaterialButton
@@ -290,6 +369,7 @@
             android:text="@string/player_unlock"
             android:visibility="gone"
             app:icon="@drawable/ic_lock_open" />
+        </com.kiralcodes.megaplayer.ui.ControlsFrameLayout>
     </FrameLayout>
 
     <LinearLayout

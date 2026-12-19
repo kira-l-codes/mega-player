@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.6.5 — 2026-12-19
+
+Three defects Kira found on his phone in 0.6.4.
+
+- The black rectangle is gone. The panel's scrims are now full bleed and fade all the way to
+  transparent: one at the top behind the header, one at the bottom behind the timeline and the
+  buttons, and a short one at the side the sliders sit on, which fades from that edge inward in both
+  directions of writing. Nothing has an edge on the picture any more.
+- The timeline is back, and it stays. The overlay carries the position, the seek bar, the duration
+  and a ten-second jump back for a movie or an episode; a live channel shows no timeline. The
+  auto-hide timer is 3.5 seconds, and it no longer fires while a finger is on the seek bar, while any
+  control is being touched, while the stream is paused, while a sheet is open, or in picture in
+  picture. Letting go restarts it, and a tap on the picture always brings the whole panel back,
+  timeline included.
+- Locking cannot trap him. The unlock pill stays in the corner the whole time the controls are
+  locked, and a tap anywhere on the picture brings up a pill in the middle of the screen that says
+  "Tap to unlock" («اضغط لإلغاء القفل»); either one unlocks. The first time he ever locks the player
+  the hint shows by itself.
+- The seek bar's fill and the jump-back arrow mirror with the layout in Arabic, and nothing sits
+  under the cutout or the gesture bar on either side.
+
 ## 0.6.4 — 2026-12-19
 
 The player overlay, in the language of the reference Kira sent.

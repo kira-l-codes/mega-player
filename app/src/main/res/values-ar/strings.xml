@@ -180,6 +180,8 @@
     <string name="player_brightness">السطوع</string>
     <string name="player_volume">الصوت</string>
     <string name="player_locked">الأزرار مقفلة</string>
+    <string name="player_lock_hint">اضغط لإلغاء القفل</string>
+    <string name="player_skip_back">رجوع %1$d ثانية</string>
     <string name="guide_title">على هذه القناة</string>
     <string name="guide_empty">لا يرسل المزوّد دليلاً لهذه القناة</string>
     <string name="guide_now">الآن</string>

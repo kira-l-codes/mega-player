@@ -24,19 +24,26 @@ class PlayerControlsTest {
 
     private val app: Application = ApplicationProvider.getApplicationContext()
 
-    private class Panel(val controls: PlayerControls, val overlay: View, val unlock: View)
+    private class Panel(
+        val controls: PlayerControls,
+        val overlay: View,
+        val unlock: View,
+        val hint: View
+    )
 
     private fun panel(hideDelayMs: Long = PlayerControls.HIDE_DELAY_MS): Panel {
         val overlay = FrameLayout(app)
         val unlock = FrameLayout(app)
+        val hint = FrameLayout(app).apply { visibility = View.GONE }
         val mpvRow = FrameLayout(app).apply { visibility = View.GONE }
         val controls = PlayerControls(
             overlay = overlay,
             unlock = unlock,
+            hint = hint,
             mpvRow = mpvRow,
             hideDelayMs = hideDelayMs
         )
-        return Panel(controls, overlay, unlock)
+        return Panel(controls, overlay, unlock, hint)
     }
 
     private fun advance(ms: Long) {
@@ -102,14 +109,47 @@ class PlayerControlsTest {
         assertEquals(View.VISIBLE, panel.unlock.visibility)
         assertTrue(panel.controls.locked)
 
-        // A tap on the picture must not bring the panel back while it is locked.
+        // A tap on the picture must not bring the panel back while it is locked: it says how to
+        // get out instead, and the corner button stays there.
         panel.controls.toggle()
         assertEquals(View.GONE, panel.overlay.visibility)
+        assertEquals(View.VISIBLE, panel.unlock.visibility)
+        assertEquals("a tap while locked says how to unlock", View.VISIBLE, panel.hint.visibility)
+
+        advance(3_000)
+        assertEquals("the hint goes away on its own", View.GONE, panel.hint.visibility)
+        assertEquals("the way out stays", View.VISIBLE, panel.unlock.visibility)
 
         panel.controls.setLocked(false)
         assertEquals(View.VISIBLE, panel.overlay.visibility)
         assertEquals(View.GONE, panel.unlock.visibility)
         assertFalse(panel.controls.locked)
+    }
+
+    @Test
+    fun `a finger on the seek bar keeps it up`() {
+        val panel = panel()
+        panel.controls.show()
+        panel.controls.onDragStart()
+        advance(6_000)
+        assertEquals("nothing hides while he is dragging", View.VISIBLE, panel.overlay.visibility)
+
+        panel.controls.onDragEnd()
+        advance(4_000)
+        assertEquals("the timer starts again when he lets go", View.GONE, panel.overlay.visibility)
+    }
+
+    @Test
+    fun `a finger on any control keeps it up`() {
+        val panel = panel()
+        panel.controls.show()
+        panel.controls.holdOpen()
+        advance(6_000)
+        assertEquals(View.VISIBLE, panel.overlay.visibility)
+
+        panel.controls.schedule()
+        advance(4_000)
+        assertEquals(View.GONE, panel.overlay.visibility)
     }
 
     @Test

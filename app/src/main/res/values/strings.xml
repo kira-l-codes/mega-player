@@ -168,6 +168,8 @@
     <string name="player_brightness">Brightness</string>
     <string name="player_volume">Volume</string>
     <string name="player_locked">Controls locked</string>
+    <string name="player_lock_hint">Tap to unlock</string>
+    <string name="player_skip_back">Back %1$d seconds</string>
     <string name="guide_title">On this channel</string>
     <string name="guide_empty">The provider sends no guide for this channel</string>
     <string name="guide_now">Now</string>

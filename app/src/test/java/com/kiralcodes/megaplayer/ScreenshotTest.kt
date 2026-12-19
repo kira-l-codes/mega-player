@@ -692,13 +692,15 @@ class ScreenshotTest {
     }
 
     /**
-     * The player as it now stands: the overlay over a 4:3 broadcast with its black side bars, so the
-     * pills are shown on black and on the picture in one frame.
+     * The player overlay over a real picture. Three scenes, because the scrim has to disappear into
+     * a bright frame, a dark frame and the black bars of a 4:3 channel alike.
      */
     private fun playerScreen(
         name: String,
         programme: String = "Premier League · 67:10",
-        sheet: Boolean = false
+        sheet: Boolean = false,
+        scene: String = "bright",
+        locked: Boolean = false
     ) {
         val activity = host()
         val binding = com.kiralcodes.megaplayer.databinding.ActivityPlayerBinding
@@ -707,27 +709,50 @@ class ScreenshotTest {
         binding.playerView.visibility = View.GONE
         binding.engineNote.visibility = View.GONE
 
-        // A 4:3 broadcast inside black bars, like the SD sports channel on his phone.
         val metrics = activity.resources.displayMetrics
-        val picture = Bitmap.createBitmap(
-            metrics.widthPixels, metrics.heightPixels, Bitmap.Config.ARGB_8888
-        )
+        val w = metrics.widthPixels
+        val h = metrics.heightPixels
+        val picture = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(picture)
-        canvas.drawColor(android.graphics.Color.BLACK)
-        val pitch = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF5F8F2F.toInt() }
-        canvas.drawRect(
-            metrics.widthPixels * 0.22f, 0f,
-            metrics.widthPixels * 0.78f, metrics.heightPixels.toFloat(), pitch
-        )
-        val crowd = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2A3A2A.toInt() }
-        canvas.drawRect(
-            metrics.widthPixels * 0.22f, 0f,
-            metrics.widthPixels * 0.78f, metrics.heightPixels * 0.18f, crowd
-        )
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        when (scene) {
+            "dark" -> {
+                paint.shader = android.graphics.LinearGradient(
+                    0f, 0f, 0f, h.toFloat(),
+                    intArrayOf(0xFF10161E.toInt(), 0xFF1D2733.toInt(), 0xFF0A0E13.toInt()),
+                    null, android.graphics.Shader.TileMode.CLAMP
+                )
+                canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
+                paint.shader = null
+                paint.color = 0xFF2B3646.toInt()
+                canvas.drawRect(w * 0.55f, h * 0.2f, w * 0.75f, h * 0.8f, paint)
+            }
+
+            "pillar" -> {
+                canvas.drawColor(android.graphics.Color.BLACK)
+                paint.color = 0xFF5F8F2F.toInt()
+                canvas.drawRect(w * 0.22f, 0f, w * 0.78f, h.toFloat(), paint)
+                paint.color = 0xFF2A3A2A.toInt()
+                canvas.drawRect(w * 0.22f, 0f, w * 0.78f, h * 0.18f, paint)
+            }
+
+            else -> {
+                paint.shader = android.graphics.LinearGradient(
+                    0f, 0f, w.toFloat(), h.toFloat(),
+                    intArrayOf(0xFFE7D6B4.toInt(), 0xFFC79E6B.toInt(), 0xFF8E6B45.toInt()),
+                    null, android.graphics.Shader.TileMode.CLAMP
+                )
+                canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
+                paint.shader = null
+                paint.color = 0xFFF2E4C8.toInt()
+                canvas.drawCircle(w * 0.72f, h * 0.42f, h * 0.30f, paint)
+                paint.color = 0xFF6E4A2E.toInt()
+                canvas.drawCircle(w * 0.30f, h * 0.62f, h * 0.34f, paint)
+            }
+        }
         binding.root.background =
             android.graphics.drawable.BitmapDrawable(activity.resources, picture)
 
-        binding.controlsOverlay.visibility = View.VISIBLE
         binding.titleText.text = "beIN SPORTS 3 SD"
         binding.programmeText.text = programme
         binding.programmeText.visibility = View.VISIBLE
@@ -738,8 +763,21 @@ class ScreenshotTest {
         binding.volumeSlider.progress = 40
         binding.brightnessLabel.text = "73%"
         binding.volumeLabel.text = "40%"
-        binding.controlsOverlay.applySafeInsets()
+        binding.seekRow.visibility = View.VISIBLE
+        binding.positionText.text = "12:04"
+        binding.durationText.text = "1:58:30"
+        binding.seekBar.max = 100
+        binding.seekBar.progress = 38
+        binding.controlsContent.applySafeInsets()
         playerInsets(binding.root, metrics.density)
+
+        if (locked) {
+            binding.controlsOverlay.visibility = View.GONE
+            binding.unlockButton.visibility = View.VISIBLE
+            binding.unlockHint.visibility = View.VISIBLE
+        } else {
+            binding.controlsOverlay.visibility = View.VISIBLE
+        }
 
         if (sheet) {
             val sheetView = activity.layoutInflater.inflate(
@@ -794,7 +832,7 @@ class ScreenshotTest {
 
     @Test
     @Config(qualifiers = "w800dp-h360dp-xhdpi")
-    fun playerOverlay() {
+    fun playerOverlayBright() {
         playerScreen("30-player-overlay")
     }
 
@@ -808,6 +846,24 @@ class ScreenshotTest {
     @Config(qualifiers = "ar-rSA-ldrtl-w800dp-h360dp-xhdpi")
     fun playerOverlayArabic() {
         playerScreen("32-player-overlay-ar", programme = "الدوري الإنجليزي · 67:10")
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-xhdpi")
+    fun playerOverlayDark() {
+        playerScreen("33-player-dark", scene = "dark")
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-xhdpi")
+    fun playerOverlayPillar() {
+        playerScreen("34-player-pillar", scene = "pillar")
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-xhdpi")
+    fun playerOverlayLocked() {
+        playerScreen("35-player-locked", locked = true)
     }
 
     @Test

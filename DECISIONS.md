@@ -153,3 +153,18 @@ problem Kira has ruled out before, and the overlay now carries everything the co
 
 The overlay hides itself after three and a half seconds but never while the stream is paused or a
 sheet is open: a paused picture is a screen someone is reading, and a sheet is a task in progress.
+
+## 2026-12-19 — The overlay's scrims fade out, and the timeline lives in the overlay
+
+A semi-transparent panel with an edge reads as a black rectangle laid on the picture, which is what
+Kira saw on a bright frame. The scrims are now full bleed and fade to nothing before their own edge:
+top, bottom, and a short one on the side the sliders are on. A gradient does not mirror itself, so in
+Arabic that side gets the other drawable.
+
+Turning the built-in controller off removed the seek bar with it, and a player without a timeline is
+not a player. The position, the seek bar, the duration and the ten-second jump back are part of the
+overlay now, shown for anything with a duration and hidden for a live channel.
+
+The auto-hide rule got one more condition: a finger on a control holds the panel open. The panel
+reports the start and end of every touch, so dragging the bar, holding a button or scrubbing can
+never be interrupted by the timer.

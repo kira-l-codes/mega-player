@@ -116,6 +116,15 @@ class PlayerActivity : AppCompatActivity() {
     /** The overlay: up on a tap, gone after a few seconds, never gone while paused or on a sheet. */
     private lateinit var controls: PlayerControls
     private var api: XtreamApi? = null
+    private val controlsHandler = Handler(Looper.getMainLooper())
+    private val ticker = object : Runnable {
+        override fun run() {
+            if (::binding.isInitialized && binding.controlsOverlay.visibility == View.VISIBLE) {
+                refreshTimeline()
+            }
+            controlsHandler.postDelayed(this, TICK_MS)
+        }
+    }
 
     private val saver = Handler(Looper.getMainLooper())
     private val saveRunnable = object : Runnable {
@@ -139,19 +148,39 @@ class PlayerActivity : AppCompatActivity() {
         controls = PlayerControls(
             overlay = binding.controlsOverlay,
             unlock = binding.unlockButton,
+            hint = binding.unlockHint,
             mpvRow = binding.mpvControls,
             mpvActive = { binding.mpvSurface.visibility == View.VISIBLE }
         )
         binding.backButton.setOnClickListener { finish() }
-        binding.lockButton.setOnClickListener { controls.setLocked(true) }
+        binding.lockButton.setOnClickListener {
+            controls.setLocked(true)
+            // The first time he ever locks it, say how to get out.
+            if (!settings.lockHintSeen) {
+                settings.lockHintSeen = true
+                controls.showUnlockHint()
+            }
+        }
         binding.unlockButton.setOnClickListener { controls.setLocked(false) }
+        binding.unlockHint.setOnClickListener { controls.setLocked(false) }
         binding.tracksButton.setOnClickListener { showTracks() }
         binding.guideButton.setOnClickListener { showGuide() }
         binding.infoButton.setOnClickListener { showInfo() }
         binding.fullscreenButton.setOnClickListener { toggleOrientation() }
         binding.tapLayer.setOnClickListener { controls.toggle() }
-        binding.controlsOverlay.applySafeInsets()
+        // The side scrim has to fade from the edge it sits on, and a gradient does not mirror
+        // itself: in Arabic the sliders are on the right, so the dark end belongs on the right.
+        binding.leftScrim.post {
+            val rtl = binding.leftScrim.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            binding.leftScrim.setBackgroundResource(
+                if (rtl) R.drawable.bg_right_gradient else R.drawable.bg_left_gradient
+            )
+        }
+        binding.controlsContent.applySafeInsets()
+        binding.controlsContent.onTouchStart = { controls.holdOpen() }
+        binding.controlsContent.onTouchEnd = { controls.schedule() }
         setupSliders()
+        setupSeek()
         controls.show()
         binding.mpvSurface.setOnClickListener { toggleMpvControls() }
         binding.mpvBack.setOnClickListener { mpv?.seekBy(-settings.seekSeconds * 1000L) }
@@ -384,6 +413,7 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        controlsHandler.removeCallbacks(ticker)
         saver.removeCallbacks(saveRunnable)
         savePosition()
         exo?.release()
@@ -644,6 +674,72 @@ class PlayerActivity : AppCompatActivity() {
         )
     }
 
+    /**
+     * The timeline: the position, the bar and the ten-second jump back. A live channel has no
+     * timeline, so the row steps out of the way for it.
+     */
+    private fun setupSeek() {
+        val item = media ?: return
+        val timeline = item.type != "live"
+        binding.seekRow.visibility = if (timeline) View.VISIBLE else View.GONE
+        binding.skipBack.contentDescription =
+            getString(R.string.player_skip_back, settings.seekSeconds)
+        binding.skipBack.setOnClickListener { skipBy(-settings.seekSeconds * 1000L) }
+        binding.seekBar.setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
+                    if (fromUser) binding.positionText.text = clockMs(progress.toLong())
+                }
+
+                override fun onStartTrackingTouch(bar: SeekBar) = controls.onDragStart()
+
+                override fun onStopTrackingTouch(bar: SeekBar) {
+                    (active as? ExoEngine)?.player?.seekTo(bar.progress.toLong())
+                    controls.onDragEnd()
+                }
+            }
+        )
+        if (!timeline) return
+        controlsHandler.post(ticker)
+    }
+
+    private fun skipBy(deltaMs: Long) {
+        val engine = active
+        when (engine) {
+            is ExoEngine -> {
+                val target = (engine.positionMs() + deltaMs).coerceAtLeast(0L)
+                engine.player.seekTo(target)
+            }
+
+            else -> mpv?.seekBy(deltaMs)
+        }
+        refreshTimeline()
+        controls.schedule()
+    }
+
+    private fun refreshTimeline() {
+        val engine = active ?: return
+        if (media?.type == "live") return
+        val position = engine.positionMs()
+        val duration = engine.durationMs()
+        binding.positionText.text = clockMs(position)
+        binding.durationText.text = clockMs(duration)
+        binding.seekBar.max = duration.toInt().coerceAtLeast(1)
+        if (!controls.dragging) binding.seekBar.progress = position.toInt()
+    }
+
+    private fun clockMs(ms: Long): String {
+        val total = (ms / 1000L).coerceAtLeast(0L)
+        val hours = total / 3600L
+        val minutes = (total % 3600L) / 60L
+        val seconds = total % 60L
+        return if (hours > 0) {
+            String.format(java.util.Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+        } else {
+            String.format(java.util.Locale.US, "%d:%02d", minutes, seconds)
+        }
+    }
+
     private fun percentOf(value: Int, max: Int): String =
         ((value * 100f) / max.coerceAtLeast(1)).toInt().toString() + "%"
 
@@ -759,6 +855,7 @@ class PlayerActivity : AppCompatActivity() {
         private const val EXTRA_URL = "url"
         private const val EXTRA_QUEUE = "queue"
         const val DEFAULT_BRIGHTNESS = 0.5f
+        const val TICK_MS = 500L
         private const val SAVE_EVERY_MS = 5_000L
 
         fun start(context: Context, media: PlaybackMedia, queue: List<PlaybackMedia> = emptyList()) {
