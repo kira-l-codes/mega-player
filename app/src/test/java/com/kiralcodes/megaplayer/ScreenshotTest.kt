@@ -933,7 +933,8 @@ class ScreenshotTest {
         assertTrue(
             "the percentage labels sit above the timeline: label ends at ${bright[3]}, " +
                 "the row starts at ${bright[4]}",
-            bright[3] + 8 < bright[4]
+            // The spec asks for at least 8dp between a rail label and the row below it.
+            bright[3] + (8 * 2) < bright[4]
         )
     }
 
