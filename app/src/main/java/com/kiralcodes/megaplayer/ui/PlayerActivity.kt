@@ -10,6 +10,9 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Rational
+import android.view.GestureDetector
+import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.SeekBar
@@ -23,6 +26,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.TrackGroup
 import androidx.media3.common.TrackSelectionOverride
@@ -105,6 +109,7 @@ class PlayerActivity : AppCompatActivity() {
     private var exo: ExoEngine? = null
     private var mpv: MpvEngine? = null
     private var active: PlaybackEngine? = null
+    private var playbackSpeed: Float = 1f
     private var userData: UserDataStore? = null
     private var media: PlaybackMedia? = null
     private var source: MovieSource? = null
@@ -138,6 +143,7 @@ class PlayerActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityPlayerBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        applyReadabilityShadows()
 
         settings = PlayerSettings(this)
         val opened = readMedia()
@@ -167,7 +173,7 @@ class PlayerActivity : AppCompatActivity() {
         binding.guideButton.setOnClickListener { showGuide() }
         binding.infoButton.setOnClickListener { showInfo() }
         binding.fullscreenButton.setOnClickListener { toggleOrientation() }
-        binding.tapLayer.setOnClickListener { controls.toggle() }
+        binding.tapLayer.setOnClickListener(null)
         // The side scrim has to fade from the edge it sits on, and a gradient does not mirror
         // itself: in Arabic the sliders are on the right, so the dark end belongs on the right.
         binding.controlsContent.applySafeInsets()
@@ -176,6 +182,8 @@ class PlayerActivity : AppCompatActivity() {
         binding.controlsContent.onTouchEnd = { controls.schedule() }
         setupSliders()
         setupSeek()
+        setupTransport()
+        setupGestures()
         controls.show()
         binding.mpvSurface.setOnClickListener { toggleMpvControls() }
         binding.mpvBack.setOnClickListener { mpv?.seekBy(-settings.seekSeconds * 1000L) }
@@ -478,10 +486,6 @@ class PlayerActivity : AppCompatActivity() {
         }
         val audio = audioTracks(player)
         val subs = subtitleTracks(player)
-        if (audio.isEmpty() && subs.isEmpty()) {
-            announce(getString(R.string.player_no_tracks))
-            return
-        }
         val sheet = sheet()
         val content = layoutInflater.inflate(R.layout.sheet_player, null)
         val list = content.findViewById<android.widget.LinearLayout>(R.id.trackList)
@@ -509,6 +513,7 @@ class PlayerActivity : AppCompatActivity() {
             player.trackSelectionParameters.overrides[choice.group]
                 ?.trackIndices?.contains(choice.index) == true
 
+        if (audio.isNotEmpty()) {
         section(getString(R.string.player_audio))
         audio.forEach { choice ->
             row(choice.label, selected(choice)) {
@@ -518,6 +523,9 @@ class PlayerActivity : AppCompatActivity() {
             }
         }
 
+        }
+
+        if (subs.isNotEmpty()) {
         section(getString(R.string.player_subtitles))
         val subsOff = player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
         row(getString(R.string.player_off), subsOff) {
@@ -532,6 +540,14 @@ class PlayerActivity : AppCompatActivity() {
                     .setOverrideForType(TrackSelectionOverride(choice.group, choice.index))
                     .build()
             }
+        }
+        }
+
+        // Speed belongs beside the tracks, not as another button in the row: it is a setting of
+        // the stream, not a move you make while watching.
+        section(getString(R.string.player_speed))
+        listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { speed ->
+            row(speedLabel(speed), playbackSpeed == speed) { applySpeed(speed) }
         }
 
         sheet.setContentView(content)
@@ -677,9 +693,6 @@ class PlayerActivity : AppCompatActivity() {
         val item = media ?: return
         val timeline = item.type != "live"
         binding.seekRow.visibility = if (timeline) View.VISIBLE else View.GONE
-        binding.skipBack.contentDescription =
-            getString(R.string.player_skip_back, settings.seekSeconds)
-        binding.skipBack.setOnClickListener { skipBy(-settings.seekSeconds * 1000L) }
         binding.seekBar.onSeekStart = { controls.onDragStart() }
         binding.seekBar.onSeekEnd = { target ->
             when (val engine = active) {
@@ -694,18 +707,108 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun skipBy(deltaMs: Long) {
-        val engine = active
-        when (engine) {
-            is ExoEngine -> {
-                val target = (engine.positionMs() + deltaMs).coerceAtLeast(0L)
-                engine.player.seekTo(target)
-            }
-
-            else -> mpv?.seekBy(deltaMs)
-        }
+        val engine = active ?: return
+        val duration = engine.durationMs()
+        var target = (engine.positionMs() + deltaMs).coerceAtLeast(0L)
+        if (duration > 0L) target = target.coerceAtMost(duration)
+        engine.seekTo(target)
         refreshTimeline()
         controls.schedule()
     }
+
+    /**
+     * The transport: fifteen seconds back, play or pause, fifteen seconds on. One interval for the
+     * buttons and the double tap, so a viewer never has to remember which gesture uses which.
+     */
+    private fun setupTransport() {
+        binding.back15.contentDescription =
+            getString(R.string.player_skip_back, settings.seekSeconds)
+        binding.forward15.contentDescription =
+            getString(R.string.player_forward, settings.seekSeconds)
+        binding.back15.setOnClickListener { jump(-1) }
+        binding.forward15.setOnClickListener { jump(1) }
+        binding.playPause.setOnClickListener { togglePlayPause() }
+        updatePlayButton(controls.playing)
+    }
+
+    private fun togglePlayPause() {
+        val engine = active ?: return
+        val pause = !engine.isPaused()
+        engine.setPaused(pause)
+        updatePlayButton(!pause)
+        controls.onPlayingChanged(!pause)
+        controls.schedule()
+    }
+
+    private fun updatePlayButton(playing: Boolean) {
+        binding.playPause.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
+        binding.playPause.contentDescription =
+            getString(if (playing) R.string.player_pause else R.string.player_play)
+    }
+
+    /**
+     * A double tap on the picture jumps, and says what it did: which way, how far, and the time he
+     * landed on. The side follows the reading direction, so in Arabic the right half goes back.
+     */
+    private fun setupGestures() {
+        val detector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                controls.toggle()
+                return true
+            }
+
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+                val onEndSide = e.x >= binding.tapLayer.width / 2f
+                val forward = if (rtl) !onEndSide else onEndSide
+                jump(if (forward) 1 else -1)
+                return true
+            }
+        })
+        binding.tapLayer.setOnTouchListener { _, event -> detector.onTouchEvent(event) }
+    }
+
+    private fun jump(direction: Int) {
+        val engine = active ?: return
+        val step = settings.seekSeconds.coerceIn(5, 60) * 1000L * direction
+        val duration = engine.durationMs()
+        var target = (engine.positionMs() + step).coerceAtLeast(0L)
+        if (duration > 0L) target = target.coerceAtMost(duration)
+        engine.seekTo(target)
+        showJump(direction > 0, target)
+        refreshTimeline()
+        controls.holdOpen()
+        controls.schedule()
+    }
+
+    private val hideJump = Runnable {
+        binding.jumpLayer.visibility = View.GONE
+    }
+
+    private fun showJump(forward: Boolean, targetMs: Long) {
+        binding.jumpIcon.setImageResource(
+            if (forward) R.drawable.ic_forward else R.drawable.ic_replay
+        )
+        binding.jumpText.text = getString(R.string.player_seconds, settings.seekSeconds)
+        binding.jumpTime.text = clockMs(targetMs)
+        val params = binding.jumpIndicator.layoutParams as android.widget.FrameLayout.LayoutParams
+        params.gravity = (if (forward) Gravity.END else Gravity.START) or Gravity.CENTER_VERTICAL
+        binding.jumpIndicator.layoutParams = params
+        binding.jumpLayer.visibility = View.VISIBLE
+        controlsHandler.removeCallbacks(hideJump)
+        controlsHandler.postDelayed(hideJump, JUMP_INDICATOR_MS)
+    }
+
+    private fun applySpeed(speed: Float) {
+        playbackSpeed = speed
+        active?.setSpeed(speed)
+        announce(getString(R.string.player_speed) + " " + speedLabel(speed))
+    }
+
+    private fun speedLabel(speed: Float): String =
+        if (speed == speed.toInt().toFloat()) "${speed.toInt()}x"
+        else String.format(java.util.Locale.US, "%sx", speed)
+
 
     private fun refreshTimeline() {
         val engine = active ?: return
@@ -729,6 +832,22 @@ class PlayerActivity : AppCompatActivity() {
             String.format(java.util.Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
         } else {
             String.format(java.util.Locale.US, "%d:%02d", minutes, seconds)
+        }
+    }
+
+    /**
+     * The scrims fade all the way out, so the small text sits on whatever the picture happens to
+     * be. A soft dark shadow keeps it readable on grass and skin and disappears on a dark frame.
+     */
+    private fun applyReadabilityShadows() {
+        val d = resources.displayMetrics.density
+        val shadow = 0xCC000000.toInt()
+        listOf(
+            binding.titleText, binding.programmeText,
+            binding.brightnessLabel, binding.volumeLabel,
+            binding.positionText, binding.durationText
+        ).forEach { text ->
+            text.setShadowLayer(2.5f * d, 0f, 1f * d, shadow)
         }
     }
 
@@ -791,8 +910,10 @@ class PlayerActivity : AppCompatActivity() {
                     if (playbackState == Player.STATE_ENDED) onEnded()
                 }
 
-                override fun onIsPlayingChanged(isPlaying: Boolean) =
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
                     controls.onPlayingChanged(isPlaying)
+                    updatePlayButton(isPlaying)
+                }
             })
         }
 
@@ -813,6 +934,18 @@ class PlayerActivity : AppCompatActivity() {
         }
 
         override fun positionMs(): Long = player.currentPosition.coerceAtLeast(0L)
+
+        override fun setPaused(paused: Boolean) {
+            if (paused) player.pause() else player.play()
+        }
+
+        override fun isPaused(): Boolean = !player.playWhenReady
+
+        override fun seekTo(ms: Long) = player.seekTo(ms.coerceAtLeast(0L))
+
+        override fun setSpeed(speed: Float) {
+            player.playbackParameters = PlaybackParameters(speed)
+        }
 
         override fun durationMs(): Long = player.duration.coerceAtLeast(0L)
 
@@ -838,6 +971,9 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     companion object {
+        /** Long enough to read where he landed, short enough not to sit over the picture. */
+        const val JUMP_INDICATOR_MS = 800L
+
         private const val EXTRA_TYPE = "type"
         private const val EXTRA_ID = "id"
         private const val EXTRA_EXT = "ext"

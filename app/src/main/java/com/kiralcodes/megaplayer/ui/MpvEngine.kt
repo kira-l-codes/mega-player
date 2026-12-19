@@ -90,12 +90,22 @@ internal class MpvEngine(
         runCatching { MPVLib.command(arrayOf("seek", (millis / 1000.0).toString(), "relative")) }
     }
 
-    fun isPaused(): Boolean =
+    override fun isPaused(): Boolean =
         runCatching { MPVLib.getPropertyBoolean("pause") }.getOrNull() ?: false
 
-    fun setPaused(paused: Boolean) {
+    override fun setPaused(paused: Boolean) {
         if (!created) return
         runCatching { MPVLib.setPropertyBoolean("pause", paused) }
+    }
+
+    override fun seekTo(ms: Long) {
+        if (!created) return
+        runCatching { MPVLib.command(arrayOf("seek", (ms / 1000.0).toString(), "absolute")) }
+    }
+
+    override fun setSpeed(speed: Float) {
+        if (!created) return
+        runCatching { MPVLib.setPropertyDouble("speed", speed.toDouble()) }
     }
 
     override fun stop() {

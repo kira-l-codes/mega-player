@@ -178,4 +178,9 @@
     <string name="player_mpv_note">Tracks are chosen by MPV on this engine</string>
     <string name="empty_failed_title">Can\'t reach your provider</string>
     <string name="empty_offline_hint">Your saved lists stay available while the connection is down.</string>
+    <string name="player_play">Play</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_forward">Forward %1$d seconds</string>
+    <string name="player_seconds">%1$d seconds</string>
+    <string name="player_speed">Speed</string>
 </resources>

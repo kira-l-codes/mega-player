@@ -24,7 +24,7 @@ class PlayerSettings(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_PIP, value).apply()
 
     var seekSeconds: Int
-        get() = prefs.getInt(KEY_SEEK, 10)
+        get() = prefs.getInt(KEY_SEEK, 15)
         set(value) = prefs.edit().putInt(KEY_SEEK, value).apply()
 
     var audioPassthrough: Boolean

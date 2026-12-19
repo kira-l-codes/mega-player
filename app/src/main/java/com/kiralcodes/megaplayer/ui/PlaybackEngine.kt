@@ -14,6 +14,15 @@ internal interface PlaybackEngine {
 
     fun positionMs(): Long
 
+    /** The transport the overlay drives: play and pause, a jump to a time, a playback speed. */
+    fun setPaused(paused: Boolean)
+
+    fun isPaused(): Boolean
+
+    fun seekTo(ms: Long)
+
+    fun setSpeed(speed: Float)
+
     fun durationMs(): Long
 
     fun audioLanguage(): String?

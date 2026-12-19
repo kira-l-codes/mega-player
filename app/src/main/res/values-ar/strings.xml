@@ -190,4 +190,9 @@
     <string name="player_mpv_note">المسارات يختارها MPV على هذا المحرك</string>
     <string name="empty_failed_title">تعذّر الوصول إلى المزوّد</string>
     <string name="empty_offline_hint">قوائمك المحفوظة تبقى متاحة أثناء انقطاع الاتصال.</string>
+    <string name="player_play">تشغيل</string>
+    <string name="player_pause">إيقاف مؤقت</string>
+    <string name="player_forward">تقديم %1$d ثانية</string>
+    <string name="player_seconds">%1$d ثانية</string>
+    <string name="player_speed">السرعة</string>
 </resources>

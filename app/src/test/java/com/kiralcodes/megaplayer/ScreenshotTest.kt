@@ -1,6 +1,7 @@
 package com.kiralcodes.megaplayer
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -33,6 +34,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
@@ -703,7 +705,9 @@ class ScreenshotTest {
         sheet: Boolean = false,
         scene: String = "bright",
         locked: Boolean = false,
-        dragging: Boolean = false
+        dragging: Boolean = false,
+        brightness: Int = 73,
+        volume: Int = 40
     ): com.kiralcodes.megaplayer.databinding.ActivityPlayerBinding {
         val activity = host()
         val binding = com.kiralcodes.megaplayer.databinding.ActivityPlayerBinding
@@ -739,6 +743,35 @@ class ScreenshotTest {
                 canvas.drawRect(w * 0.22f, 0f, w * 0.78f, h * 0.18f, paint)
             }
 
+            // The worst case for thin white icons and dim small text: a white frame with a pale
+            // band and a skin tone, the same tones that washed the labels out on his phone.
+            "white" -> {
+                canvas.drawColor(0xFFF8F8F5.toInt())
+                paint.color = 0xFFEDE9E1.toInt()
+                canvas.drawRect(0f, h * 0.42f, w.toFloat(), h.toFloat(), paint)
+                paint.color = 0xFFF0C6A6.toInt()
+                canvas.drawRect(w * 0.10f, h * 0.18f, w * 0.36f, h * 0.95f, paint)
+                paint.color = 0xFF8FBF6A.toInt()
+                canvas.drawRect(w * 0.45f, h * 0.55f, w * 0.95f, h * 0.95f, paint)
+            }
+
+            // The frame Kira sent, when it is on this machine, so the check is against real tones
+            // and not only a synthetic worst case.
+            "photo" -> {
+                val frame = File("/downloads/421146-fdc89029-c201ac05.jpg")
+                val loaded = if (frame.exists()) BitmapFactory.decodeFile(frame.path) else null
+                if (loaded != null) {
+                    canvas.drawBitmap(
+                        loaded,
+                        android.graphics.Rect(0, 0, loaded.width, loaded.height),
+                        android.graphics.Rect(0, 0, w, h),
+                        paint
+                    )
+                } else {
+                    canvas.drawColor(0xFFF8F8F5.toInt())
+                }
+            }
+
             else -> {
                 paint.shader = android.graphics.LinearGradient(
                     0f, 0f, w.toFloat(), h.toFloat(),
@@ -762,10 +795,10 @@ class ScreenshotTest {
         binding.liveDot.visibility = View.VISIBLE
         binding.engineChip.text = "ExoPlayer"
         binding.engineChip.visibility = View.VISIBLE
-        binding.brightnessSlider.progress = 73
-        binding.volumeSlider.progress = 40
-        binding.brightnessLabel.text = "73%"
-        binding.volumeLabel.text = "40%"
+        binding.brightnessSlider.progress = brightness
+        binding.volumeSlider.progress = volume
+        binding.brightnessLabel.text = "$brightness%"
+        binding.volumeLabel.text = "$volume%"
         binding.seekRow.visibility = View.VISIBLE
         binding.positionText.text = "12:04"
         binding.durationText.text = "1:58:30"
@@ -968,6 +1001,67 @@ class ScreenshotTest {
     @Config(qualifiers = "ar-rSA-ldrtl-w800dp-h360dp-xhdpi")
     fun timelineFillSitsRightOfTheKnobInArabic() {
         assertFillFollowsKnob(expectFillRightOfKnob = true)
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-xhdpi")
+    fun playerOverWhitePicture() {
+        playerScreen("42-player-white", scene = "white")
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-xhdpi")
+    fun playerOverRealFrame() {
+        playerScreen("43-player-photo", scene = "photo", brightness = 50, volume = 73)
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w800dp-h360dp-xhdpi")
+    fun playerOverWhitePictureArabic() {
+        playerScreen("44-player-white-ar", scene = "white", programme = "الدوري الإنجليزي · 67:10")
+    }
+
+    /** A label must show the whole number, at the largest font scale the system can hand us. */
+    private fun assertLabelsFitAtLargeFont() {
+        val binding = playerScreen("45-player-font-scale")
+        binding.brightnessLabel.text = "100%"
+        binding.volumeLabel.text = "100%"
+        flush()
+        listOf(
+            "brightness" to binding.brightnessLabel,
+            "volume" to binding.volumeLabel
+        ).forEach { (name, label) ->
+            val needed = label.paint.measureText(label.text.toString()) +
+                label.paddingStart + label.paddingEnd
+            assertTrue(
+                "$name label is narrower than its text: needs $needed, has ${label.width}",
+                label.width + 0.5f >= needed
+            )
+            assertEquals("$name label is ellipsized", 0, label.layout.getEllipsisCount(0))
+            assertEquals("$name label wrapped", 1, label.layout.lineCount)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-xhdpi")
+    fun labelsFitAtTheLargestFontScale() {
+        RuntimeEnvironment.setFontScale(2.0f)
+        try {
+            assertLabelsFitAtLargeFont()
+        } finally {
+            RuntimeEnvironment.setFontScale(1.0f)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w800dp-h360dp-xhdpi")
+    fun labelsFitAtTheLargestFontScaleInArabic() {
+        RuntimeEnvironment.setFontScale(2.0f)
+        try {
+            assertLabelsFitAtLargeFont()
+        } finally {
+            RuntimeEnvironment.setFontScale(1.0f)
+        }
     }
 
     @Test
