@@ -16,7 +16,9 @@ data class LiveChannel(
     val icon: String?,
     val categoryId: String?,
     val epgChannelId: String?,
-    val added: Long? = null
+    val added: Long? = null,
+    /** The number the panel gives this channel in the lineup, when it sends one. */
+    val num: Int? = null
 )
 
 data class Movie(

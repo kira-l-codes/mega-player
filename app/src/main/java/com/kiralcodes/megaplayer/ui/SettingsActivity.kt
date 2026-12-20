@@ -55,6 +55,7 @@ class SettingsActivity : AppCompatActivity() {
         binding.checkUpdatesButton.setOnClickListener {
             UpdateChecker.check(this, announceWhenCurrent = true)
         }
+        binding.reportButton.setOnClickListener { CrashActivity.startDiagnostics(this) }
         binding.repoButton.setOnClickListener {
             UpdateChecker.open(this, "https://github.com/kira-l-codes/mega-player")
         }

@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.7.2 — 2026-12-20
+
+- The seek knob is a whole circle at every position. It was drawn centred 1px above the bottom of
+  its view, so the lower half fell outside and got cut flat on a real phone.
+- Zapping works in live however the channel was opened. The player loads the lineup itself, from
+  the phone's cache and then from the panel, instead of depending on what the screen that opened
+  it happened to pass. Both chevrons are on screen from the first frame, dimmed while the lineup
+  loads, and dimmed rather than removed when a channel genuinely has no neighbour.
+- A channel list inside the live player: a panel in from the end edge, 42% of the width, so the
+  stream stays in view beside it. Numbers, the channel now playing marked in amber, a search field
+  on top that matches a name or a number, and one tap to switch the stream in place. It mirrors
+  with the language: right in English, left in Arabic.
+- The engine chip only appears when the fallback engine takes over mid-film, and Info names the
+  engine and the rating source instead of printing the stream address.
+- The provider's rating reads as one decimal, "★ 7.0", and shows nothing when the provider sends
+  none.
+- A crash shows a screen instead of a silent close: what broke and where, a preview of the exact
+  report, and Copy or Share. Nothing is uploaded. The report is an allowlist (app version, Android
+  version, device model, exception type, up to eight code locations) and never carries the
+  exception message, a URL, the provider's host or name, an account, or a log. It runs in its own
+  process, and Settings opens the same screen without waiting for a crash.
+
 ## 0.7.1 — 2026-12-19
 
 - The skip pill after a double tap stays inside the safe edge on both sides, with a real inset

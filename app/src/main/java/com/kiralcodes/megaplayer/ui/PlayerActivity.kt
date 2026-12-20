@@ -18,6 +18,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.EditText
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
@@ -26,6 +27,9 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -35,6 +39,8 @@ import androidx.media3.common.TrackGroup
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.kiralcodes.megaplayer.R
 import com.kiralcodes.megaplayer.data.Account
 import com.kiralcodes.megaplayer.data.AccountStore
@@ -45,9 +51,6 @@ import com.kiralcodes.megaplayer.data.UserDataStore
 import com.kiralcodes.megaplayer.data.VodInfo
 import com.kiralcodes.megaplayer.data.XtreamApi
 import com.kiralcodes.megaplayer.databinding.ActivityPlayerBinding
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** What the player was asked to open. The resume position is read from the account store. */
 data class PlaybackMedia(
@@ -133,6 +136,11 @@ class PlayerActivity : AppCompatActivity() {
     private var railStartValue = 0f
     private var neighbours: List<PlaybackMedia> = emptyList()
     private var neighbourIndex = -1
+
+    /** The whole live lineup for this account, in the panel's own order: the zapping and the sheet. */
+    private var liveLineup: List<com.kiralcodes.megaplayer.data.LiveChannel> = emptyList()
+    private var channelAdapter: ChannelSheetAdapter? = null
+    private var channelQuery = ""
     private var userData: UserDataStore? = null
     private var media: PlaybackMedia? = null
     private var source: MovieSource? = null
@@ -240,10 +248,10 @@ class PlayerActivity : AppCompatActivity() {
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
+        binding.channelsButton.setOnClickListener { showChannelSheet() }
         if (opened.type == "live" && account != null) {
-            neighbours = liveNeighbours(account, opened)
-            neighbourIndex = neighbours.indexOfFirst { it.id == opened.id }
-            setupChannelStepping()
+            binding.channelsButton.visibility = View.VISIBLE
+            loadChannelLineup(account, opened)
         }
 
         val start = if (opened.type == "live") 0L else userData?.position(keyOf(opened)) ?: 0L
@@ -285,8 +293,9 @@ class PlayerActivity : AppCompatActivity() {
             onEnded = { onEnded() }
         ).also { exo = it }
         active = engine
-        binding.engineChip.text = "ExoPlayer"
-        binding.engineChip.visibility = View.VISIBLE
+        // The built-in engine is the quiet default; the chip only appears when the fallback
+        // engine has taken over, which is the one case worth telling him about mid-film.
+        binding.engineChip.visibility = View.GONE
         engine.start(item, startMs, null, null)
         pendingStartMs = 0L
     }
@@ -931,37 +940,184 @@ class PlayerActivity : AppCompatActivity() {
      * same order the list showed, inside the channel's own category. No network call, so zapping
      * works on a slow link.
      */
-    private fun liveNeighbours(account: Account, opened: PlaybackMedia): List<PlaybackMedia> {
-        val store = CatalogueStore(this)
-        val key = store.accountKey(account.server, account.username)
-        val cached = store.load(key, "live") ?: return emptyList()
-        val api = api ?: return emptyList()
-        val mine = cached.items.firstOrNull { it.id == opened.id }
-        val category = mine?.categoryId.orEmpty()
-        return cached.items
-            .filter { category.isBlank() || it.categoryId == category }
-            .map {
-                PlaybackMedia(
-                    type = "live",
+    /**
+     * The lineup behind zapping and the channel sheet. It comes from the phone first, and from the
+     * panel when the cache has nothing for the channel that was opened, because a channel can be
+     * opened from the home card, the guide or a resume row and zapping has to work from all of them.
+     */
+    private fun loadChannelLineup(account: Account, opened: PlaybackMedia) {
+        setChannelControlsReady(false)
+        lifecycleScope.launch {
+            val store = CatalogueStore(this@PlayerActivity)
+            val key = store.accountKey(account.server, account.username)
+            val cached = withContext(Dispatchers.IO) {
+                runCatching { store.load(key, "live") }.getOrNull()
+            }
+            var lineup = cached?.items.orEmpty().map {
+                com.kiralcodes.megaplayer.data.LiveChannel(
                     id = it.id,
-                    ext = "m3u8",
-                    title = it.name,
-                    subtitle = null,
-                    image = it.image,
-                    url = api.liveUrl(it.id)
+                    name = it.name,
+                    icon = it.image,
+                    categoryId = it.categoryId,
+                    epgChannelId = null
                 )
             }
+            if (lineup.isEmpty() || lineup.none { it.id == opened.id }) {
+                val fresh = withContext(Dispatchers.IO) {
+                    runCatching { api?.liveChannels() }.getOrNull()
+                }.orEmpty()
+                if (fresh.isNotEmpty()) lineup = fresh
+            }
+            if (isFinishing || isDestroyed) return@launch
+            liveLineup = lineup
+            applyLineup(opened)
+        }
+    }
+
+    /** Point the chevrons and the sheet at the channel now playing. No network here. */
+    private fun applyLineup(opened: PlaybackMedia) {
+        val api = api
+        val mine = liveLineup.firstOrNull { it.id == opened.id }
+        val category = mine?.categoryId.orEmpty()
+        val inCategory = if (category.isBlank()) liveLineup
+        else liveLineup.filter { it.categoryId == category }.ifEmpty { liveLineup }
+        neighbours = if (api == null) emptyList() else inCategory.map {
+            PlaybackMedia(
+                type = "live",
+                id = it.id,
+                ext = "m3u8",
+                title = it.name,
+                subtitle = null,
+                image = it.icon,
+                url = api.liveUrl(it.id)
+            )
+        }
+        neighbourIndex = neighbours.indexOfFirst { it.id == opened.id }
+        setupChannelStepping()
+        renderChannelSheet()
+    }
+
+    private fun setChannelControlsReady(ready: Boolean) {
+        binding.prevChannel.visibility = View.VISIBLE
+        binding.nextChannel.visibility = View.VISIBLE
+        binding.prevChannel.isEnabled = false
+        binding.nextChannel.isEnabled = false
+        binding.prevChannel.alpha = DISABLED_ALPHA
+        binding.nextChannel.alpha = DISABLED_ALPHA
+        if (ready) setupChannelStepping()
     }
 
     private fun setupChannelStepping() {
         val hasPrev = neighbourIndex > 0
         val hasNext = neighbourIndex >= 0 && neighbourIndex < neighbours.size - 1
-        binding.prevChannel.visibility = if (hasPrev) View.VISIBLE else View.INVISIBLE
-        binding.nextChannel.visibility = if (hasNext) View.VISIBLE else View.INVISIBLE
+        // In live the pair stays on screen: a control that disappears reads as a broken screen, so
+        // a channel with no neighbour shows a dimmed chevron instead of losing the control.
+        binding.prevChannel.visibility = View.VISIBLE
+        binding.nextChannel.visibility = View.VISIBLE
         binding.prevChannel.isEnabled = hasPrev
         binding.nextChannel.isEnabled = hasNext
+        binding.prevChannel.alpha = if (hasPrev) 1f else DISABLED_ALPHA
+        binding.nextChannel.alpha = if (hasNext) 1f else DISABLED_ALPHA
         binding.prevChannel.setOnClickListener { tuneChannel(-1) }
         binding.nextChannel.setOnClickListener { tuneChannel(1) }
+    }
+
+    /**
+     * The channel list, in from the end edge over the picture: the stream stays in view beside it,
+     * which is the whole point of picking another channel without leaving what he is watching.
+     */
+    private fun showChannelSheet() {
+        if (binding.channelPanel.visibility == View.VISIBLE) {
+            hideChannelPanel()
+            return
+        }
+        val panel = binding.channelPanel
+        panel.removeAllViews()
+        val content = layoutInflater.inflate(R.layout.panel_channels, panel, false)
+        panel.addView(content)
+
+        val width = (resources.displayMetrics.widthPixels * PANEL_WIDTH_FRACTION).toInt()
+        val params = panel.layoutParams as android.widget.FrameLayout.LayoutParams
+        params.width = width
+        params.gravity = Gravity.END
+        panel.layoutParams = params
+
+        val recycler = content.findViewById<RecyclerView>(R.id.channelRecycler)
+        val adapter = ChannelSheetAdapter { channel -> switchToChannel(channel) }
+        recycler.layoutManager = LinearLayoutManager(this)
+        recycler.adapter = adapter
+        recycler.setHasFixedSize(true)
+        recycler.setItemViewCacheSize(12)
+        channelAdapter = adapter
+
+        val search = content.findViewById<EditText>(R.id.channelSearch)
+        search.setText(channelQuery)
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun afterTextChanged(s: android.text.Editable?) {
+                channelQuery = s?.toString().orEmpty()
+                renderChannelSheet()
+            }
+        })
+        content.findViewById<View>(R.id.panelClose).setOnClickListener { hideChannelPanel() }
+
+        // The panel is the control while it is up; the player's own buttons behind it would be a
+        // second set of the same thing, half covered by the list.
+        binding.controlsOverlay.visibility = View.GONE
+        val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        panel.translationX = if (rtl) -width.toFloat() else width.toFloat()
+        panel.visibility = View.VISIBLE
+        panel.animate().translationX(0f).setDuration(PANEL_SLIDE_MS).start()
+        renderChannelSheet()
+    }
+
+    private fun hideChannelPanel() {
+        val panel = binding.channelPanel
+        if (panel.visibility != View.VISIBLE) return
+        val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val away = if (rtl) -panel.width.toFloat() else panel.width.toFloat()
+        panel.animate().translationX(away).setDuration(PANEL_SLIDE_MS).withEndAction {
+            panel.visibility = View.GONE
+            panel.removeAllViews()
+            channelAdapter = null
+        }.start()
+        controls.show()
+    }
+
+    /** Filter and draw the list. The current channel is marked, not scrolled to on every keystroke. */
+    private fun renderChannelSheet() {
+        val adapter = channelAdapter ?: return
+        val query = channelQuery.trim()
+        val rows = if (query.isEmpty()) liveLineup else liveLineup.filter {
+            it.name.contains(query, ignoreCase = true) ||
+                (it.num?.toString() ?: "").startsWith(query)
+        }
+        adapter.submit(rows, media?.id)
+        val panel = binding.channelPanel
+        panel.findViewById<TextView>(R.id.channelCount)?.text =
+            getString(R.string.player_channels_count, rows.size)
+        panel.findViewById<View>(R.id.channelEmpty)?.visibility =
+            if (rows.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    /** One tap in the list: the same channel position, a different stream, no screen change. */
+    private fun switchToChannel(channel: com.kiralcodes.megaplayer.data.LiveChannel) {
+        val api = api ?: return
+        val item = PlaybackMedia(
+            type = "live",
+            id = channel.id,
+            ext = "m3u8",
+            title = channel.name,
+            subtitle = null,
+            image = channel.icon,
+            url = api.liveUrl(channel.id)
+        )
+        media = item
+        showTitle(item)
+        play(item)
+        applyLineup(item)
+        controls.show()
     }
 
     /** Step to the channel beside this one. A linear feed has nothing else to step through. */
@@ -973,6 +1129,7 @@ class PlayerActivity : AppCompatActivity() {
         showTitle(next)
         play(next)
         setupChannelStepping()
+        renderChannelSheet()
         controls.show()
     }
 
@@ -1212,7 +1369,10 @@ class PlayerActivity : AppCompatActivity() {
     private fun showInfo() {
         val item = media ?: return
         val engine = active?.name ?: "-"
-        announce("$engine · ${item.title} · ${item.url}")
+        // Never the stream address: it carries the provider and the account.
+        val line = getString(R.string.player_info_line, engine, item.title)
+        val rating = if (item.subtitle?.contains("★") == true) getString(R.string.player_info_rating) else ""
+        announce(if (rating.isEmpty()) line else "$line · $rating")
     }
 
     private fun announce(text: String) {
@@ -1334,6 +1494,15 @@ class PlayerActivity : AppCompatActivity() {
 
         private const val RAIL_BRIGHTNESS = 1
         private const val RAIL_VOLUME = 2
+
+        /** The panel takes this much of the width: the stream keeps the rest of the screen. */
+        private const val PANEL_WIDTH_FRACTION = 0.42f
+
+        /** In and out quickly enough to feel like the same screen. */
+        private const val PANEL_SLIDE_MS = 160L
+
+        /** A chevron with nothing to step to stays visible, dimmed. */
+        private const val DISABLED_ALPHA = 0.35f
 
         /** A full-height swipe covers this much of the rail. */
         private const val RAIL_RANGE = 1f

@@ -73,7 +73,7 @@ class SeriesDetailActivity : AppCompatActivity() {
                 binding.metaText.text = listOfNotNull(
                     detail.genre,
                     detail.year,
-                    detail.rating?.let { "★ $it" },
+                    stars(detail.rating),
                     detail.episodes.size.takeIf { it > 0 }
                         ?.let { context.getString(R.string.episodes) + ": $it" }
                 ).joinToString(" · ")

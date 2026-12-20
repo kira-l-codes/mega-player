@@ -395,6 +395,26 @@
             <View style="@style/SettingsDivider" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/reportButton"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:gravity="start|center_vertical"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:paddingStart="16dp"
+                android:paddingEnd="12dp"
+                android:text="@string/settings_report"
+                android:textColor="@color/text"
+                android:textSize="15sp"
+                app:backgroundTint="@android:color/transparent"
+                app:icon="@drawable/ic_chevron"
+                app:iconGravity="end"
+                app:iconTint="@color/text_dim" />
+
+            <View style="@style/SettingsDivider" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/repoButton"
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="match_parent"

@@ -483,6 +483,14 @@
                 app:icon="@drawable/ic_subtitles" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/channelsButton"
+                style="@style/PlayerActionButton"
+                android:layout_marginStart="8dp"
+                android:text="@string/player_channels"
+                android:visibility="gone"
+                app:icon="@drawable/ic_list" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/guideButton"
                 style="@style/PlayerActionButton"
                 android:layout_marginStart="8dp"
@@ -670,4 +678,14 @@
             android:text="@string/retry" />
 
     </LinearLayout>
+
+    <!-- The channel list comes in from the end edge over the picture, not up from the bottom:
+         he picks a channel while still watching the one he is on. Width is set in code to 40%. -->
+    <FrameLayout
+        android:id="@+id/channelPanel"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_gravity="end"
+        android:elevation="12dp"
+        android:visibility="gone" />
 </FrameLayout>

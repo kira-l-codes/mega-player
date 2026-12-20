@@ -89,7 +89,8 @@ object XtreamParser {
                     icon = item.text("stream_icon"),
                     categoryId = item.text("category_id"),
                     epgChannelId = item.text("epg_channel_id"),
-                    added = item.added("added")
+                    added = item.added("added"),
+                    num = item.text("num")?.trim()?.toIntOrNull()
                 )
             )
         }

@@ -207,4 +207,24 @@
     <string name="player_season">الموسم %1$d</string>
     <string name="player_episode_row">%1$d. %2$s</string>
     <string name="player_no_episodes">لا توجد حلقات مدرجة لهذا المسلسل</string>
+    <string name="settings_report">تقرير الأعطال</string>
+    <string name="player_info_line">%1$s · %2$s</string>
+    <string name="player_info_rating">التقييم من مزوّد الخدمة</string>
+    <string name="crash_title">توقف Mega Player</string>
+    <string name="crash_diagnostic_title">تقرير الأعطال</string>
+    <string name="crash_body">حدث خطأ. هذا بالضبط ما سيتضمنه التقرير، ولا يغادر شيء الهاتف حتى تشاركه.</string>
+    <string name="crash_preview">معاينة التقرير</string>
+    <string name="crash_copy">نسخ</string>
+    <string name="crash_share">مشاركة</string>
+    <string name="crash_close">إغلاق</string>
+    <string name="crash_restart">إعادة فتح Mega Player</string>
+    <string name="crash_copied">تم نسخ التقرير</string>
+    <string name="crash_empty">لم يُسجَّل أي عطل على هذا الهاتف. التقرير أدناه هو ما يستطيع التطبيق قوله عن نفسه الآن.</string>
+    <string name="player_channels">القنوات</string>
+    <string name="player_channels_hint">ابحث في القنوات</string>
+    <string name="player_channels_count">%1$d قناة</string>
+    <string name="player_channels_empty">لا توجد قناة بهذا الاسم</string>
+    <string name="player_channels_now">الآن</string>
+    <string name="player_channel_row">القناة %1$d، %2$s</string>
+    <string name="player_channel_row_current">القناة %1$d، %2$s، قيد التشغيل الآن</string>
 </resources>

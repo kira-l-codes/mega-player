@@ -711,7 +711,11 @@ class ScreenshotTest {
         livePaused: Boolean = false,
         series: Boolean = false,
         brightness: Int = 73,
-        volume: Int = 40
+        volume: Int = 40,
+        seekAt: String = "mid",
+        channelSheet: String? = null,
+        noNeighbour: Boolean = false,
+        engine: String = "ExoPlayer"
     ): com.kiralcodes.megaplayer.databinding.ActivityPlayerBinding {
         val activity = host()
         val binding = com.kiralcodes.megaplayer.databinding.ActivityPlayerBinding
@@ -797,8 +801,8 @@ class ScreenshotTest {
         binding.programmeText.text = programme
         binding.programmeText.visibility = View.VISIBLE
         binding.liveDot.visibility = View.VISIBLE
-        binding.engineChip.text = "ExoPlayer"
-        binding.engineChip.visibility = View.VISIBLE
+        binding.engineChip.text = engine
+        binding.engineChip.visibility = if (engine == "MPV") View.VISIBLE else View.GONE
         binding.brightnessSlider.progress = brightness
         binding.volumeSlider.progress = volume
         binding.brightnessLabel.text = "$brightness%"
@@ -807,7 +811,11 @@ class ScreenshotTest {
         binding.positionText.text = "12:04"
         binding.durationText.text = "1:58:30"
         binding.seekBar.durationMs = 7_110_000L
-        binding.seekBar.positionMs = 724_000L
+        binding.seekBar.positionMs = when (seekAt) {
+            "start" -> 0L
+            "end" -> 7_110_000L
+            else -> 724_000L
+        }
         binding.seekBar.bufferedMs = 2_900_000L
         if (live) {
             binding.seekRow.visibility = View.GONE
@@ -815,7 +823,15 @@ class ScreenshotTest {
             binding.forward15Group.visibility = View.GONE
             binding.prevChannel.visibility = View.VISIBLE
             binding.nextChannel.visibility = View.VISIBLE
+            binding.channelsButton.visibility = View.VISIBLE
             binding.guideButton.visibility = View.VISIBLE
+            if (noNeighbour) {
+                // No adjacent channel at all: the pair stays on screen, dimmed, not removed.
+                binding.prevChannel.alpha = 0.35f
+                binding.nextChannel.alpha = 0.35f
+                binding.prevChannel.isEnabled = false
+                binding.nextChannel.isEnabled = false
+            }
             binding.programmeText.visibility = if (livePaused) View.GONE else View.VISIBLE
             binding.liveStateText.visibility = if (livePaused) View.VISIBLE else View.GONE
             binding.playPause.setImageResource(
@@ -853,6 +869,57 @@ class ScreenshotTest {
             binding.controlsOverlay.visibility = View.VISIBLE
             binding.unlockButton.visibility = View.GONE
             binding.unlockHint.visibility = View.GONE
+        }
+
+        if (channelSheet != null) {
+            binding.controlsOverlay.visibility = View.GONE
+            val sheetView = activity.layoutInflater.inflate(
+                R.layout.panel_channels, binding.root as android.view.ViewGroup, false
+            )
+            val channels = listOf(
+                LiveChannel("1001", "beIN SPORTS 3 SD", null, "1", null, num = 1),
+                LiveChannel("1002", "beIN SPORTS 1 HD", null, "1", null, num = 2),
+                LiveChannel("1003", "beIN SPORTS 2 HD", null, "1", null, num = 3),
+                LiveChannel("1004", "OSN MOVIES FHD", null, "1", null, num = 4),
+                LiveChannel("1005", "OSN SERIES HD", null, "1", null, num = 5),
+                LiveChannel("1006", "MBC 2", null, "1", null, num = 6),
+                LiveChannel("1007", "Rotana Cinema", null, "1", null, num = 7),
+                LiveChannel("1008", "Al Jazeera", null, "1", null, num = 8),
+                LiveChannel("1009", "Sky News Arabia", null, "1", null, num = 9)
+            )
+            val recycler = sheetView.findViewById<RecyclerView>(R.id.channelRecycler)
+            val adapter = com.kiralcodes.megaplayer.ui.ChannelSheetAdapter { }
+            recycler.layoutManager = LinearLayoutManager(activity)
+            recycler.adapter = adapter
+            val query = channelSheet.orEmpty()
+            val shown = if (query.isEmpty()) channels
+            else channels.filter { it.name.contains(query, ignoreCase = true) }
+            adapter.submit(shown, "1001")
+            sheetView.findViewById<android.widget.TextView>(R.id.channelCount).text =
+                activity.getString(R.string.player_channels_count, shown.size)
+            sheetView.findViewById<android.widget.EditText>(R.id.channelSearch).setText(query)
+            sheetView.findViewById<View>(R.id.channelEmpty).visibility =
+                if (shown.isEmpty()) View.VISIBLE else View.GONE
+            // The panel comes in from the end edge, so the picture keeps the rest of the width.
+            val panelWidth = (w * 0.42f).toInt()
+            // End edge: right in English, left in Arabic. Gravity.END resolves it per direction.
+            val gravity = android.view.Gravity.END
+            (binding.root as android.view.ViewGroup).addView(
+                sheetView,
+                android.widget.FrameLayout.LayoutParams(
+                    panelWidth,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    gravity
+                )
+            )
+            // The list only knows how tall it is once the sheet has been laid out, so give it one
+            // real pass before the capture instead of photographing a half-built list.
+            binding.root.measure(
+                View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)
+            )
+            binding.root.layout(0, 0, w, h)
+            flush(6)
         }
 
         if (sheet) {
@@ -1055,6 +1122,77 @@ class ScreenshotTest {
     @Config(qualifiers = "w800dp-h360dp-xhdpi")
     fun playerLiveChannel() {
         playerScreen("47-player-live", live = true)
+    }
+
+    /** The seek knob at both ends of the range: a circle on the track, never a flat edge. */
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-xhdpi")
+    fun playerSeekThumbAtStart() {
+        playerScreen("58-thumb-start", seekAt = "start")
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-xhdpi")
+    fun playerSeekThumbAtMiddle() {
+        playerScreen("59-thumb-mid", seekAt = "mid")
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-xhdpi")
+    fun playerSeekThumbAtEnd() {
+        playerScreen("60-thumb-end", seekAt = "end")
+    }
+
+    /** The screen Kira sees instead of a silent close, and the report it offers to share. */
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-xhdpi")
+    fun crashScreen() {
+        val activity = host()
+        val binding = com.kiralcodes.megaplayer.databinding.ActivityCrashBinding
+            .inflate(activity.layoutInflater)
+        activity.setContentView(binding.root)
+        binding.reportText.text = listOf(
+            "Mega Player crash report",
+            "",
+            "When: 2026-12-20 07:41:12 UTC",
+            "App: 0.7.2 (22)",
+            "Android: Android 14 (API 34)",
+            "Device: Samsung SM-A536B",
+            "Error: java.lang.IllegalStateException",
+            "Where:",
+            "  com.kiralcodes.megaplayer.ui.PlayerActivity.startExo (PlayerActivity.kt:297)",
+            "  com.kiralcodes.megaplayer.data.XtreamApi.liveUrl (XtreamApi.kt:41)",
+            "  okhttp3.RealCall.execute (RealCall.kt:150)"
+        ).joinToString("\n")
+        binding.crashNote.visibility = View.GONE
+        flush()
+        capture("65-crash-screen", binding.root)
+    }
+
+    /** A channel with nothing beside it keeps both chevrons, dimmed: the control never vanishes. */
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-xhdpi")
+    fun playerLiveNoNeighbour() {
+        playerScreen("64-live-no-neighbour", live = true, noNeighbour = true)
+    }
+
+    /** The live channel list over the picture, empty search first and then with a name typed. */
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-xhdpi")
+    fun playerChannelSheet() {
+        playerScreen("61-channel-sheet", live = true, channelSheet = "")
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-xhdpi")
+    fun playerChannelSheetSearched() {
+        playerScreen("62-channel-sheet-search", live = true, channelSheet = "OSN")
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w800dp-h360dp-xhdpi")
+    fun playerChannelSheetArabic() {
+        playerScreen("63-channel-sheet-ar", live = true, channelSheet = "beIN")
     }
 
     @Test

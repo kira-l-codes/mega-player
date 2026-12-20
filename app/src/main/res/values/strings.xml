@@ -195,4 +195,24 @@
     <string name="player_season">Season %1$d</string>
     <string name="player_episode_row">%1$d. %2$s</string>
     <string name="player_no_episodes">No episodes listed for this show</string>
+    <string name="settings_report">Crash report</string>
+    <string name="player_info_line">%1$s · %2$s</string>
+    <string name="player_info_rating">Rating from your provider</string>
+    <string name="crash_title">Mega Player stopped</string>
+    <string name="crash_diagnostic_title">Crash report</string>
+    <string name="crash_body">Something went wrong. This is exactly what a report would carry, and nothing leaves the phone until you share it.</string>
+    <string name="crash_preview">Report preview</string>
+    <string name="crash_copy">Copy</string>
+    <string name="crash_share">Share</string>
+    <string name="crash_close">Close</string>
+    <string name="crash_restart">Reopen Mega Player</string>
+    <string name="crash_copied">Report copied</string>
+    <string name="crash_empty">No crash has been recorded on this phone. The report below is what the app can say about itself right now.</string>
+    <string name="player_channels">Channels</string>
+    <string name="player_channels_hint">Search channels</string>
+    <string name="player_channels_count">%1$d channels</string>
+    <string name="player_channels_empty">No channel matches that name</string>
+    <string name="player_channels_now">Now</string>
+    <string name="player_channel_row">Channel %1$d, %2$s</string>
+    <string name="player_channel_row_current">Channel %1$d, %2$s, playing now</string>
 </resources>

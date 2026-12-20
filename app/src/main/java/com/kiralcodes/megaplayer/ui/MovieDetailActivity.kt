@@ -138,7 +138,7 @@ class MovieDetailActivity : AppCompatActivity() {
                     info.releaseDate?.take(4),
                     info.duration,
                     info.genre,
-                    info.rating?.let { "★ $it" }
+                    stars(info.rating)
                 )
                 if (parts.isNotEmpty()) {
                     binding.metaText.text = parts.joinToString(" · ")

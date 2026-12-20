@@ -759,7 +759,7 @@ class MainActivity : AppCompatActivity() {
                     id = movie.id,
                     title = movie.name,
                     image = movie.poster,
-                    subtitle = listOfNotNull(movie.year, movie.rating?.let { "★ $it" })
+                    subtitle = listOfNotNull(movie.year, stars(movie.rating))
                         .joinToString(" · ")
                         .ifBlank { null },
                     isSeries = false,
@@ -1066,7 +1066,7 @@ class MainActivity : AppCompatActivity() {
                             image = movie.poster,
                             subtitle = listOfNotNull(
                                 movie.year,
-                                movie.rating?.let { "★ $it" }
+                                stars(movie.rating)
                             ).joinToString(" · ").ifBlank { null },
                             isSeries = false,
                             categoryId = movie.categoryId.orEmpty(),

@@ -107,7 +107,10 @@ internal class PlayerSeekBar @JvmOverloads constructor(
     }
 
     override fun onDraw(canvas: Canvas) {
-        val midY = height - trackHeight / 2f - 1f
+        // The knob is the tallest thing on this row while it is held, so the track sits high
+        // enough for the whole circle to fit inside the view: drawing it at the bottom edge cut
+        // the knob flat on a real phone.
+        val midY = height - knobHeldRadius - 1f
         val half = trackHeight / 2f
 
         rect.set(startX, midY - half, endX, midY + half)
