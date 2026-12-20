@@ -243,3 +243,15 @@ name our own frame because the framework frames had filled it.
 The crash report keeps the app's own frames first. A framework stack can be thirty frames deep before
 it reaches our code, and the innermost frame under com.kiralcodes is the only one that says where to
 look, so our frames are kept whole and the rest fill what is left.
+
+The provider's episode title is data, not a label. Panels send one string that repeats the show name,
+the season and episode markers and a title, so printing it raw puts the show name on every row and
+the number on it three times. The title is parsed for SxxExx, the season grouping follows what the
+title says rather than the panel's own field, and a placeholder like "Episode 1" is replaced by the
+number in the reader's language instead of being shown as if it were a name.
+
+Where he stopped is shown, not just remembered. Saving the position per episode per account was
+already there; the show's page and the player's sheet now show how much is left on the row, and an
+episode within a minute of its end counts as finished rather than something to continue. Resume is
+the prominent action and Start over is a visible control beside it, because a hidden gesture is not
+a choice.
