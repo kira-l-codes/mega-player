@@ -53,7 +53,12 @@ class EpisodeAdapter(
             val context = binding.root.context
             binding.seasonName.text = context.getString(R.string.season_header, num(row.season))
             binding.seasonCount.text = context.getString(R.string.season_count, num(row.count))
-            binding.chevron.rotation = if (row.open) 90f else 0f
+            // The chevron points into the page: right in English, left in Arabic, and down when
+            // the season is open, so a closed season reads as opening toward its episodes.
+            val rtl = binding.root.resources.configuration.layoutDirection ==
+                View.LAYOUT_DIRECTION_RTL
+            val closed = if (rtl) 180f else 0f
+            binding.chevron.rotation = if (row.open) 90f else closed
             binding.root.contentDescription = context.getString(
                 if (row.open) R.string.season_collapse else R.string.season_expand,
                 context.getString(R.string.season_header, num(row.season)),
