@@ -212,3 +212,23 @@ Icon legibility is a shape problem, not an opacity problem: a software shadow la
 on a hardware canvas, so the outline is made by repeating the icon in a dark tint around itself. A
 numeral inside an open ring needs its own ground, which is why the skip interval sits on a slate
 disc rather than straight on the picture.
+
+Channel stepping no longer depends on the screen that opened the channel. The player loads the
+lineup itself, from the phone's cache and then from the panel, because a channel can be opened from
+the home card, the guide or a resume row and zapping has to work from all of them. In live both
+chevrons stay on screen and go dim rather than disappear: a control that vanishes reads as a broken
+screen, while a dimmed one reads as "nothing there".
+
+The channel list is a panel from the end edge, not a sheet from the bottom. In landscape a bottom
+sheet leaves a strip of picture and he cannot see what he is watching, which is the whole point of
+picking another channel without leaving the stream. It takes 42% of the width and opens from the
+same edge as the row it was opened from: right in English, left in Arabic, resolved from the layout
+direction rather than from a guess about which language is running.
+
+The crash report is an allowlist, never a dump. It carries the app version, the Android version, the
+device model, the exception type and up to eight code locations, and it cannot carry the exception
+message, a URL, the provider's host or name, an account or a log, because an IPTV address contains
+all of those. The handler writes the report and starts the crash screen in its own process, so the
+screen that explains a crash does not need the process that just died, and every step of the handler
+is guarded so it cannot fail while failing. Nothing is uploaded: the report leaves the phone only
+when he shares it.
