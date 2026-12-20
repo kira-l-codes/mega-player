@@ -34,6 +34,8 @@ import com.kiralcodes.megaplayer.data.CatalogueStore
 import com.kiralcodes.megaplayer.data.Category
 import com.kiralcodes.megaplayer.data.LiveChannel
 import com.kiralcodes.megaplayer.data.Recent
+import com.kiralcodes.megaplayer.data.TrendSource
+import com.kiralcodes.megaplayer.data.TrendStore
 import com.kiralcodes.megaplayer.data.UserDataStore
 import coil.load
 import com.kiralcodes.megaplayer.data.PlayerSettings
@@ -93,6 +95,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var account: Account
     private lateinit var api: XtreamApi
     private lateinit var userData: UserDataStore
+    private lateinit var trendStore: TrendStore
+
+    /** The chart, filtered to this catalogue, split by kind. Empty until it has been read. */
+    private var movieTrends: List<TrendCard> = emptyList()
+    private var seriesTrends: List<TrendCard> = emptyList()
+    private var trendsAsked = false
     private lateinit var catalogue: CatalogueStore
     private lateinit var playerSettings: PlayerSettings
     private lateinit var homeAdapter: HomeAdapter
@@ -130,6 +138,7 @@ class MainActivity : AppCompatActivity() {
         account = active
         api = XtreamApi(account.server, account.username, account.password)
         userData = UserDataStore(this, account.id)
+        trendStore = TrendStore(this, account.id)
         catalogue = CatalogueStore(this)
         accountKey = catalogue.accountKey(account.server, account.username)
 
@@ -141,7 +150,10 @@ class MainActivity : AppCompatActivity() {
 
         homeAdapter = HomeAdapter(
             onChannel = { channel -> openChannel(channel) },
-            onPoster = { poster -> openPoster(poster) },
+            onPoster = { poster ->
+                val trend = (movieTrends + seriesTrends).firstOrNull { it.poster.id == poster.id }
+                if (trend != null) openTrend(trend) else openPoster(poster)
+            },
             onResume = { card -> openWide(card) },
             onSeeAll = { key -> seeAll = key; render() },
             onBack = { seeAll = null; render() },
@@ -306,6 +318,35 @@ class MainActivity : AppCompatActivity() {
             channel.icon,
             categoryNameOf(channel)
         )
+    }
+
+    /** A chart poster is not a title yet: it may answer to several entries in the catalogue. */
+    private fun openTrend(card: TrendCard) {
+        val matches = card.matches
+        if (matches.isEmpty()) return
+        val labels = matches.map { item ->
+            val category = posterCategoryName(item.categoryId)
+            val year = item.subtitle?.takeIf { it.isNotBlank() }
+            listOfNotNull(item.title, year, category)
+                .distinct()
+                .joinToString(" · ")
+        }.toTypedArray()
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(getString(R.string.trend_choose, matches.size))
+            .setItems(labels) { _, which ->
+                matches.getOrNull(which)?.let { openPoster(it) }
+            }
+            .setNegativeButton(getString(R.string.close), null)
+            .show()
+    }
+
+    /** The category's own name, for the line under a title in the chooser. */
+    private fun posterCategoryName(id: String): String? {
+        if (id.isBlank()) return null
+        val categories = tabs[if (section == Section.SERIES) Section.SERIES else Section.MOVIES]
+            ?.categories
+            .orEmpty()
+        return categories.firstOrNull { it.id == id }?.name
     }
 
     private fun openPoster(poster: PosterItem) {
@@ -721,6 +762,10 @@ class MainActivity : AppCompatActivity() {
                     if (silent) saveScroll()
                     render()
                 }
+                // Both catalogues on hand means the chart can be filtered against them.
+                if (tabs[Section.MOVIES]?.loaded == true && tabs[Section.SERIES]?.loaded == true) {
+                    loadTrends()
+                }
             }.onFailure { error ->
                 if (error is AuthException) {
                     goToLogin(signedOut = true)
@@ -897,6 +942,21 @@ class MainActivity : AppCompatActivity() {
         return list.sortedByDescending { it.rating }.take(cap)
     }
 
+    /** Top rated first when there is enough of it, then the panel's own categories in its order. */
+    private fun shelves(tab: Tab): List<Pair<String, List<PosterItem>>> {
+        val out = ArrayList<Pair<String, List<PosterItem>>>()
+        val top = topRated(tab, Int.MAX_VALUE)
+        if (top.size >= SHELF_MIN) out.add(getString(R.string.top_rated) to top)
+        for (category in tab.categories) {
+            if (out.size >= MAX_SHELVES) break
+            if (category.id == ALL) continue
+            val items = tab.posterGroups[category.id].orEmpty()
+            if (items.size < SHELF_MIN) continue
+            out.add(category.name to items)
+        }
+        return out
+    }
+
     private fun liveRecentlyAdded(tab: Tab, cap: Int = ROW_CAP): List<WideCard> {
         val list = channelsOf(tab).filter { (it.added ?: 0L) > 0L }
         if (list.size < 2) return emptyList()
@@ -971,6 +1031,14 @@ class MainActivity : AppCompatActivity() {
             out.add(HomeItem.Resumes(continueRow))
         }
 
+        if (section != Section.LIVE) {
+            val trends = if (section == Section.SERIES) seriesTrends else movieTrends
+            if (trends.isNotEmpty()) {
+                out.add(HomeItem.Header(getString(R.string.trend_now), null))
+                out.add(HomeItem.PosterRow(trends.take(TREND_CAP).map { it.poster }))
+            }
+        }
+
         if (section == Section.LIVE) {
             val recent = liveRecentlyAdded(tab)
             if (recent.isNotEmpty()) {
@@ -990,6 +1058,16 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        // Browsing without a category picked reads as shelves, one per category, each with the
+        // count beside it: the same idea as the drawer, laid out where the posters are.
+        if (section != Section.LIVE && (tab.selected ?: ALL) == ALL) {
+            shelves(tab).forEach { (name, items) ->
+                out.add(HomeItem.Header(name, null, items.size))
+                out.add(HomeItem.PosterRow(items.take(SHELF_CAP)))
+            }
+            return out
+        }
+
         out.add(HomeItem.Header(currentTitle(tab), null))
         if (section == Section.LIVE) {
             channelsOf(tab).take(shown).forEach { out.add(HomeItem.ChannelLine(it)) }
@@ -997,6 +1075,43 @@ class MainActivity : AppCompatActivity() {
             sortedPosters(tab).take(shown).forEach { out.add(HomeItem.PosterCell(it)) }
         }
         return out
+    }
+
+    /**
+     * The chart is read once a day, off the main thread, and only once the catalogue is loaded: the
+     * row appears when it is ready rather than holding the home up for the network.
+     */
+    private fun loadTrends() {
+        if (trendsAsked) return
+        trendsAsked = true
+        val movies = tabs[Section.MOVIES] ?: return
+        val series = tabs[Section.SERIES] ?: return
+        movieTrends = trendCards(trendStore.entries(isSeries = false), sortedPosters(movies))
+        seriesTrends = trendCards(trendStore.entries(isSeries = true), sortedPosters(series))
+        if (!trendStore.isStale(false) && !trendStore.isStale(true)) {
+            render()
+            return
+        }
+        lifecycleScope.launch {
+            val fetched = withContext(Dispatchers.IO) {
+                runCatching {
+                    val movieChart = TrendSource.parse(
+                        api.chart(TrendSource.url(isSeries = false)),
+                        isSeries = false
+                    )
+                    val seriesChart = TrendSource.parse(
+                        api.chart(TrendSource.url(isSeries = true)),
+                        isSeries = true
+                    )
+                    movieChart to seriesChart
+                }.getOrNull()
+            } ?: return@launch
+            trendStore.save(isSeries = false, fetched.first)
+            trendStore.save(isSeries = true, fetched.second)
+            movieTrends = trendCards(fetched.first, sortedPosters(movies))
+            seriesTrends = trendCards(fetched.second, sortedPosters(series))
+            render()
+        }
     }
 
     private fun render() {
@@ -1555,6 +1670,11 @@ class MainActivity : AppCompatActivity() {
         const val DRAWER_WIDTH = 0.86f
         const val ROW_CAP = 12
         const val ROW_CONTINUE = "continue"
+        const val ROW_TREND = "trend"
+        private const val TREND_CAP = 20
+        private const val SHELF_CAP = 20
+        private const val SHELF_MIN = 4
+        private const val MAX_SHELVES = 12
         const val ROW_RECENT = "recent"
         const val ROW_TOP = "top"
 

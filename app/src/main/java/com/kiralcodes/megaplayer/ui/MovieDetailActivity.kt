@@ -13,6 +13,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import coil.load
 import com.kiralcodes.megaplayer.R
 import com.kiralcodes.megaplayer.data.AccountStore
+import com.kiralcodes.megaplayer.data.TmdbIndex
 import com.kiralcodes.megaplayer.data.CatalogueStore
 import com.kiralcodes.megaplayer.data.UserDataStore
 import com.kiralcodes.megaplayer.data.XtreamApi
@@ -56,6 +57,7 @@ class MovieDetailActivity : AppCompatActivity() {
         extension = intent.getStringExtra(EXTRA_EXT)?.takeIf { it.isNotBlank() }
 
         val account = AccountStore(this).active()
+        accountId = account?.id.orEmpty()
         if (account == null) {
             finish()
             return
@@ -111,11 +113,16 @@ class MovieDetailActivity : AppCompatActivity() {
         )
     }
 
+    private var accountId: String = ""
+
     private fun loadInfo(api: XtreamApi) {
         lifecycleScope.launch {
             val info = withContext(Dispatchers.IO) {
                 runCatching { api.vodInfo(movieId) }.getOrNull()
             }
+            // The panel names this title by id here; keep it, so matching stops being a name guess.
+            TmdbIndex(this@MovieDetailActivity, accountId)
+                .put("movie:$movieId", info?.tmdbId)
             binding.progress.visibility = View.GONE
             if (info == null) {
                 binding.plotText.visibility = View.GONE

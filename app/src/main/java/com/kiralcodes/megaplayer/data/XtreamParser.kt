@@ -209,7 +209,8 @@ object XtreamParser {
             genre = info?.text("genre"),
             duration = info?.text("duration") ?: info?.text("episode_run_time"),
             releaseDate = info?.text("releasedate") ?: info?.text("releaseDate"),
-            rating = info?.text("rating")
+            rating = info?.text("rating"),
+            tmdbId = info?.text("tmdb_id") ?: info?.text("tmdb")
         )
     }
 
@@ -253,7 +254,8 @@ object XtreamParser {
             genre = info?.text("genre"),
             year = info?.text("releaseDate")?.take(4),
             rating = info?.text("rating")?.takeIf { it != "0" && it != "0.0" },
-            episodes = episodes
+            episodes = episodes,
+            tmdbId = info?.text("tmdb_id") ?: info?.text("tmdb")
         )
     }
 }

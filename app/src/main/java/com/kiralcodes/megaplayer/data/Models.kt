@@ -55,7 +55,9 @@ data class VodInfo(
     val genre: String? = null,
     val duration: String? = null,
     val releaseDate: String? = null,
-    val rating: String? = null
+    val rating: String? = null,
+    /** The panel's own TMDB id, when it sends one: an exact key instead of a name guess. */
+    val tmdbId: String? = null
 )
 
 data class Episode(
@@ -75,7 +77,8 @@ data class SeriesDetail(
     val genre: String?,
     val year: String?,
     val rating: String?,
-    val episodes: List<Episode>
+    val episodes: List<Episode>,
+    val tmdbId: String? = null
 )
 
 /** One programme in a channel's EPG. Titles and descriptions arrive base64 encoded. */

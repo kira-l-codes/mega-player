@@ -20,6 +20,8 @@
 
     <string name="all_categories">All</string>
     <string name="menu">Menu</string>
+    <string name="trend_now">Trending on Apple TV</string>
+    <string name="trend_choose">Choose which one to open · %1$s</string>
     <string name="close">Close</string>
     <string name="search_categories">Search categories…</string>
     <string name="refresh">Refresh the lists</string>

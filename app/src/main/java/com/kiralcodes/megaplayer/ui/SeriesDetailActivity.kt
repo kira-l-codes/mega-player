@@ -14,6 +14,7 @@ import com.kiralcodes.megaplayer.R
 import com.kiralcodes.megaplayer.data.AccountStore
 import com.kiralcodes.megaplayer.data.Episode
 import com.kiralcodes.megaplayer.data.EpisodeTitle
+import com.kiralcodes.megaplayer.data.TmdbIndex
 import com.kiralcodes.megaplayer.data.UserDataStore
 import com.kiralcodes.megaplayer.data.XtreamApi
 import com.kiralcodes.megaplayer.databinding.ActivitySeriesDetailBinding
@@ -30,6 +31,7 @@ class SeriesDetailActivity : AppCompatActivity() {
     private var cover: String? = null
     private var episodes: List<Episode> = emptyList()
     private var userData: UserDataStore? = null
+    private var accountId: String = ""
 
     /** The seasons he has opened. The one holding his episode starts open; the rest start closed. */
     private val openSeasons = linkedSetOf<Int>()
@@ -50,6 +52,7 @@ class SeriesDetailActivity : AppCompatActivity() {
             return
         }
         api = XtreamApi(account.server, account.username, account.password)
+        accountId = account.id
         userData = UserDataStore(this, account.id)
         seriesId = intent.getStringExtra(EXTRA_ID).orEmpty()
         seriesName = intent.getStringExtra(EXTRA_NAME).orEmpty()
@@ -74,6 +77,8 @@ class SeriesDetailActivity : AppCompatActivity() {
             val result = withContext(Dispatchers.IO) { runCatching { api.seriesDetail(seriesId) } }
             binding.progress.visibility = View.GONE
             result.onSuccess { detail ->
+                TmdbIndex(this@SeriesDetailActivity, accountId)
+                    .put("series:$seriesId", detail.tmdbId)
                 val context = this@SeriesDetailActivity
                 if (!detail.plot.isNullOrBlank()) {
                     binding.plotText.text = detail.plot

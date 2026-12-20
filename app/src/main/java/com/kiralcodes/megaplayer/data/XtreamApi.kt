@@ -80,6 +80,10 @@ class XtreamApi(server: String, private val username: String, private val passwo
         }
     }
 
+    /** A public feed outside the panel: same client, same timeout, no account involved. */
+    fun chart(url: String): String =
+        get(url.toHttpUrlOrNull() ?: throw IOException("Bad chart address"))
+
     fun authenticate(): AccountInfo =
         XtreamParser.parseAccount(get(apiUrl(null))) ?: throw AuthException("Login refused")
 

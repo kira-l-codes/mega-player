@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.7.7 — 2026-12-21
+
+- Trending on Apple TV: a row at the top of Movies and Series, filled from Apple's public storefront
+  chart and showing only the titles his own catalogue holds. Nothing is padded: a chart title with no
+  entry in the catalogue never appears. The row is labelled with its source because that is what it
+  is - what people buy and rent on Apple TV in that storefront - and it is read once a day and kept
+  on the phone.
+- A chart title often answers to several entries in a panel ("Shelter", "Take Shelter", "Gimme
+  Shelter", "Shelter in Place HD"). Tapping the poster lists every match with its category and he
+  picks; nothing is chosen for him. Matching cleans the panel's decoration off a title (parentheses,
+  "مترجم", quality tags, years) and uses the year to order the matches.
+- The chart request carries nothing about him: no account, no server, no catalogue terms, only the
+  storefront. Filtering happens on the phone against the active account's catalogue, and each account
+  keeps its own copy, so a title that exists only in one account never appears in another's row.
+- Browsing Movies or Series now reads as shelves: Top rated, then one row per category with its
+  count beside the name, instead of one long grid. Picking a category from the drawer still gives the
+  full grid for it.
+- The panel's TMDB id is read and kept wherever the panel supplies one, so matching can become exact
+  instead of name-based once a keyed source is added.
+- Arabic: a closed season's chevron now mirrors and points left, into the page.
+
 ## 0.7.6 — 2026-12-20
 
 - One number system in the Arabic UI. Android formats "%d" with Arabic-Indic digits under an Arabic

@@ -1215,6 +1215,91 @@ class ScreenshotTest {
         seriesScreen("69-series-episodes-ar")
     }
 
+    /** The Movies home as it reads now: the chart row, then one shelf per category with its count. */
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-xhdpi")
+    fun homeTrendShelves() {
+        trendShelves("71-home-trend")
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w360dp-h800dp-xhdpi")
+    fun homeTrendShelvesArabic() {
+        trendShelves("72-home-trend-ar")
+    }
+
+    private fun trendShelves(name: String) {
+        val activity = host()
+        val binding = ActivityMainBinding.inflate(activity.layoutInflater)
+        activity.setContentView(binding.root)
+        binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
+        binding.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
+        simulateBars(binding.root)
+        binding.accountChip.text = "kira20262"
+        binding.progress.visibility = View.GONE
+        binding.countText.visibility = View.GONE
+        binding.bottomNav.selectedItemId = R.id.tab_movies
+        artworkHero(binding, "حريم السلطان - مترجم", "2011 · دراما، حركة ومغامرة")
+
+        val adapter = HomeAdapter(
+            onChannel = {},
+            onPoster = {},
+            onResume = {},
+            onSeeAll = {},
+            onBack = {},
+            isFavourite = { false },
+            onFavourite = {}
+        )
+        binding.contentRecycler.layoutManager = LinearLayoutManager(activity)
+        binding.contentRecycler.adapter = adapter
+
+        // The chart's own posters, filtered to titles this catalogue holds.
+        val chart = listOf(
+            com.kiralcodes.megaplayer.ui.TrendCard(
+                "Shelter", 2026, null, false,
+                listOf(PosterItem("1", "Shelter (2026)", null, "2026", false, "box"))
+            ),
+            com.kiralcodes.megaplayer.ui.TrendCard(
+                "The Rainmaker", 1997, null, false,
+                listOf(PosterItem("2", "The Rainmaker", null, "1997", false, "drama"))
+            ),
+            com.kiralcodes.megaplayer.ui.TrendCard(
+                "Dune", 2021, null, false,
+                listOf(PosterItem("3", "Dune", null, "2021", false, "box"))
+            ),
+            com.kiralcodes.megaplayer.ui.TrendCard(
+                "Home Alone", 1990, null, false,
+                listOf(PosterItem("4", "Home Alone", null, "1990", false, "cartoon"))
+            )
+        )
+        adapter.submit(
+            listOf(
+                HomeItem.Header(activity.getString(R.string.trend_now), null),
+                HomeItem.PosterRow(chart.map { it.poster }),
+                HomeItem.Header("Top rated", null, 24),
+                HomeItem.PosterRow(posters(6, series = false)),
+                HomeItem.Header("BOX OFFICE MOVIES", null, 701),
+                HomeItem.PosterRow(posters(6, series = false)),
+                HomeItem.Header("MARVEL CINEMA", null, 72),
+                HomeItem.PosterRow(posters(6, series = false))
+            )
+        )
+        flush()
+        val art = artwork()
+        for (i in 0 until binding.contentRecycler.childCount) {
+            val row = binding.contentRecycler.getChildAt(i)
+            val list = row.findViewById<RecyclerView>(R.id.rowRecycler) ?: continue
+            for (j in 0 until list.childCount) {
+                val cell = list.getChildAt(j)
+                (cell.findViewById<android.widget.ImageView>(R.id.image)
+                    ?: cell.findViewById<android.widget.ImageView>(R.id.poster))
+                    ?.setImageBitmap(art)
+            }
+        }
+        flush()
+        capture(name, binding.root)
+    }
+
     /** The Series tab: the Continue watching card opens the show, so it carries no play badge. */
     @Test
     @Config(qualifiers = "w360dp-h800dp-xhdpi")
