@@ -100,6 +100,35 @@ class CrashReportTest {
         assertFalse(report.contains("com.example.Evil"))
     }
 
+    /**
+     * Kira's own crash: a framework stack thirty frames deep before it reaches our code. The old
+     * cap filled up on ViewRootImpl frames and the report never named a single file of ours.
+     */
+    @Test
+    fun aDeepFrameworkStackStillNamesOurOwnFrames() {
+        val error = IllegalStateException("boom")
+        val framework = (1..30).map { i ->
+            StackTraceElement("android.view.ViewRootImpl", "requestLayout", "ViewRootImpl.java", 2600 + i)
+        }
+        val ours = listOf(
+            StackTraceElement("com.kiralcodes.megaplayer.ui.PlayerActivity", "setupChannelStepping", "PlayerActivity.kt", 1010),
+            StackTraceElement("com.kiralcodes.megaplayer.ui.PlayerActivity", "applyLineup", "PlayerActivity.kt", 990),
+            StackTraceElement("com.kiralcodes.megaplayer.ui.MpvEngine", "event", "MpvEngine.kt", 40)
+        )
+        error.stackTrace = (framework + ours).toTypedArray()
+
+        val report = CrashReport.now(RuntimeEnvironment.getApplication(), error).toText()
+        println("--- deep stack report ---\n$report\n--- end ---")
+
+        assertTrue(report.contains("PlayerActivity.setupChannelStepping"))
+        assertTrue(report.contains("PlayerActivity.applyLineup"))
+        assertTrue(report.contains("MpvEngine.event"))
+        assertTrue(
+            "the report grew past its cap",
+            report.lines().count { it.startsWith("  ") } <= CrashReport.MAX_LOCATIONS
+        )
+    }
+
     @Test
     fun aReportWithNoCrashIsStillAllowlisted() {
         val report = CrashReport.now(RuntimeEnvironment.getApplication(), null).toText()

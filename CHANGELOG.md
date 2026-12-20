@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.3 — 2026-12-20
+
+- Fixed a crash on live channels: `CalledFromWrongThreadException`, a view touched off the main
+  thread. libmpv reports its events from its own thread, and the player's engine callbacks changed
+  views straight from them. Every engine callback, the playing-state change and the live lineup's
+  landing now go through one main-thread hop, and a test fails if a callback is wired around it.
+- The crash report keeps the app's own frames. A framework stack can be thirty frames deep before
+  it reaches our code, and the old cap filled up on `ViewRootImpl` frames, so the report named
+  nothing of ours. Frames under `com.kiralcodes` are now kept whole, the rest fill what is left, and
+  the cap rose from eight to twenty-four.
+
 ## 0.7.2 — 2026-12-20
 
 - The seek knob is a whole circle at every position. It was drawn centred 1px above the bottom of

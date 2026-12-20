@@ -37,8 +37,14 @@ data class CrashReport(
     }.trimEnd()
 
     companion object {
-        /** Enough to find the place, few enough to stay readable. */
-        const val MAX_LOCATIONS = 8
+        /** The package whose frames are the point of the report: they say where to look. */
+        const val APP_PACKAGE = "com.kiralcodes"
+
+        /** Room for our own frames plus the framework context around them. */
+        const val MAX_LOCATIONS = 24
+
+        /** Our own frames are kept first, however deep the stack put them. */
+        const val MAX_APP_LOCATIONS = 14
 
         private const val HEADING = "Mega Player crash report"
 
@@ -81,18 +87,25 @@ data class CrashReport(
          */
         private fun locationsOf(error: Throwable?): List<String> {
             if (error == null) return emptyList()
-            val out = ArrayList<String>()
             val frames = runCatching { error.stackTrace }.getOrNull().orEmpty()
-            for (element in frames) {
-                if (out.size >= MAX_LOCATIONS) break
+            val usable = ArrayList<Pair<Int, String>>(frames.size)
+            frames.forEachIndexed { index, element ->
                 val type = element.className
                 val method = element.methodName
                 val file = element.fileName
-                if (type == null || method == null || file == null) continue
-                if (!SAFE_NAME.matches(type) || !SAFE_NAME.matches(method) || !SAFE_FILE.matches(file)) continue
-                out.add("$type.$method ($file:${element.lineNumber})")
+                if (type == null || method == null || file == null) return@forEachIndexed
+                if (!SAFE_NAME.matches(type) || !SAFE_NAME.matches(method) || !SAFE_FILE.matches(file)) {
+                    return@forEachIndexed
+                }
+                usable.add(index to "$type.$method ($file:${element.lineNumber})")
             }
-            return out
+            // A framework stack can be thirty frames deep before it reaches our code, and eight of
+            // those told Kira nothing. Our own frames are kept whole; the rest fill what is left,
+            // innermost first, and the report keeps the stack's own order.
+            val app = usable.filter { it.second.startsWith(APP_PACKAGE) }.take(MAX_APP_LOCATIONS)
+            val other = usable.filterNot { it.second.startsWith(APP_PACKAGE) }
+                .take((MAX_LOCATIONS - app.size).coerceAtLeast(0))
+            return (app + other).sortedBy { it.first }.map { it.second }
         }
     }
 }

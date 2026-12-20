@@ -1154,15 +1154,21 @@ class ScreenshotTest {
         val reportText = listOf(
             "Mega Player crash report",
             "",
-            "When: 2026-12-20 07:41:12 UTC",
-            "App: 0.7.2 (22)",
-            "Android: Android 14 (API 34)",
-            "Device: Samsung SM-A536B",
-            "Error: java.lang.IllegalStateException",
+            "When: 2026-12-20 08:19:46 UTC",
+            "App: 0.7.3 (23)",
+            "Android: Android 15 (API 35)",
+            "Device: TECNO TECNO KM7k",
+            "Error: android.view.ViewRootImpl\$CalledFromWrongThreadException",
             "Where:",
-            "  com.kiralcodes.megaplayer.ui.PlayerActivity.startExo (PlayerActivity.kt:297)",
-            "  com.kiralcodes.megaplayer.data.XtreamApi.liveUrl (XtreamApi.kt:41)",
-            "  okhttp3.RealCall.execute (RealCall.kt:150)"
+            "  android.view.ViewRootImpl.checkThread (ViewRootImpl.java:11592)",
+            "  android.view.ViewRootImpl.requestLayout (ViewRootImpl.java:2653)",
+            "  android.view.View.requestLayout (View.java:28226)",
+            "  android.view.View.requestLayout (View.java:28226)",
+            "  com.kiralcodes.megaplayer.ui.PlayerActivity.setupChannelStepping (PlayerActivity.kt:1012)",
+            "  com.kiralcodes.megaplayer.ui.PlayerActivity.applyLineup (PlayerActivity.kt:988)",
+            "  com.kiralcodes.megaplayer.ui.PlayerActivity.access\$applyLineup (PlayerActivity.kt:120)",
+            "  com.kiralcodes.megaplayer.ui.PlayerActivity\$loadChannelLineup\$1.invokeSuspend (PlayerActivity.kt:975)",
+            "  com.kiralcodes.megaplayer.ui.MpvEngine\$observer\$1.event (MpvEngine.kt:40)"
         ).joinToString("\n")
         val metrics = activity.resources.displayMetrics
         val indent = (14 * metrics.density).toInt()

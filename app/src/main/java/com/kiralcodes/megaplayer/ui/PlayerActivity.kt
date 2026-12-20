@@ -289,8 +289,8 @@ class PlayerActivity : AppCompatActivity() {
         binding.mpvSurface.visibility = View.GONE
         mpv?.stop()
         val engine = exo ?: ExoEngine(
-            onError = { error -> onExoError(error) },
-            onEnded = { onEnded() }
+            onError = { error -> MainThread.post { onExoError(error) } },
+            onEnded = { MainThread.post { onEnded() } }
         ).also { exo = it }
         active = engine
         // The built-in engine is the quiet default; the chip only appears when the fallback
@@ -314,7 +314,7 @@ class PlayerActivity : AppCompatActivity() {
             context = this,
             surfaceView = binding.mpvSurface,
             settings = settings,
-            onFailure = { reason -> onMpvFailure(reason) }
+            onFailure = { reason -> MainThread.post { onMpvFailure(reason) } }
         ).also { mpv = it }
         active = engine
         binding.engineChip.text = "MPV"
@@ -362,7 +362,7 @@ class PlayerActivity : AppCompatActivity() {
             context = this,
             surfaceView = binding.mpvSurface,
             settings = settings,
-            onFailure = { reason -> onMpvFailure(reason) }
+            onFailure = { reason -> MainThread.post { onMpvFailure(reason) } }
         ).also { mpv = it }
         val handoff = EngineHandoff(primary, fallback)
         handoff.current = item
@@ -969,8 +969,11 @@ class PlayerActivity : AppCompatActivity() {
                 if (fresh.isNotEmpty()) lineup = fresh
             }
             if (isFinishing || isDestroyed) return@launch
-            liveLineup = lineup
-            applyLineup(opened)
+            // The list arrived from a background dispatcher; the views it feeds are on main.
+            MainThread.post {
+                liveLineup = lineup
+                applyLineup(opened)
+            }
         }
     }
 
@@ -1426,8 +1429,10 @@ class PlayerActivity : AppCompatActivity() {
                 }
 
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
-                    controls.onPlayingChanged(isPlaying)
-                    updatePlayButton(isPlaying)
+                    MainThread.post {
+                        controls.onPlayingChanged(isPlaying)
+                        updatePlayButton(isPlaying)
+                    }
                 }
             })
         }

@@ -35,7 +35,11 @@ internal class MpvEngine(
         override fun event(eventId: Int) {
             when (eventId) {
                 MPVLib.MPV_EVENT_FILE_LOADED -> loaded = true
-                MPVLib.MPV_EVENT_END_FILE -> if (!loaded) onFailure(context.getString(R.string.player_mpv_failed))
+                // libmpv runs this observer on its own handler thread: the callback touches views,
+                // so it goes to the main thread first.
+                MPVLib.MPV_EVENT_END_FILE -> if (!loaded) {
+                    MainThread.post { onFailure(context.getString(R.string.player_mpv_failed)) }
+                }
             }
         }
     }
