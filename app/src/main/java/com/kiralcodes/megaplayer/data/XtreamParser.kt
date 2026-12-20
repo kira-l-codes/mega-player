@@ -238,7 +238,8 @@ object XtreamParser {
                             season = season,
                             number = number,
                             containerExtension = item.text("container_extension") ?: "mp4",
-                            plot = epInfo?.text("plot")
+                            plot = epInfo?.text("plot"),
+                            duration = epInfo?.text("duration")
                         )
                     )
                 }

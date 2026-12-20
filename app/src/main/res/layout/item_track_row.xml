@@ -16,7 +16,9 @@
         android:layout_weight="1"
         android:ellipsize="end"
         android:maxLines="1"
+        android:textAlignment="viewStart"
         android:textColor="@color/text"
+        android:textDirection="locale"
         android:textSize="14sp" />
 
     <ImageView

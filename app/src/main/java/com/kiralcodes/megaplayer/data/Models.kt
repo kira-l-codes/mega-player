@@ -64,7 +64,9 @@ data class Episode(
     val season: Int,
     val number: Int,
     val containerExtension: String,
-    val plot: String?
+    val plot: String?,
+    /** The panel's own running time, when it sends one: "00:48:00", "48:00" or "48". */
+    val duration: String? = null
 )
 
 data class SeriesDetail(

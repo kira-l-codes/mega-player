@@ -325,6 +325,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openWide(card: WideCard) {
+        // Continue watching is a way back into a title, not a play button: a film or an episode
+        // opens its own page, where he reads what it is and decides to play. A live channel has no
+        // such page, so it still starts straight away.
+        if (startWideTap(this, wideTap(card, ::seriesIdFor))) return
         val url = when (card.type) {
             "live" -> api.liveUrl(card.id)
             "movie" -> api.movieUrl(card.id, card.ext)
@@ -339,11 +343,27 @@ class MainActivity : AppCompatActivity() {
                 title = card.title,
                 // The card's line already carries a time left; storing it again would double it
                 // on the next visit to the row.
-                subtitle = withoutTimeLeft(card.subtitle),
+                subtitle = withoutTimeLeft(this, card.subtitle),
                 image = card.image,
                 url = url
             )
         )
+    }
+
+    /**
+     * The show behind an episode card. Newer cards carry the id; a card saved before it was
+     * stored is matched by the show's name in the catalogue that is already loaded.
+     */
+    private fun seriesIdFor(name: String): String? {
+        val wanted = name.trim()
+        if (wanted.isEmpty()) return null
+        val lists = listOfNotNull(
+            tabs[Section.SERIES]?.posterGroups?.values?.flatten(),
+            searchSeries
+        )
+        return lists.asSequence().flatten()
+            .firstOrNull { it.isSeries && it.title.equals(wanted, ignoreCase = true) }
+            ?.id
     }
 
     private fun openSettings() {
@@ -846,7 +866,8 @@ class MainActivity : AppCompatActivity() {
                     subtitle = subtitleFor(recent),
                     image = recent.image,
                     progress = recent.progress,
-                    showProgress = section != Section.LIVE
+                    showProgress = section != Section.LIVE,
+                    seriesId = recent.seriesId
                 )
             }
     }
@@ -858,24 +879,10 @@ class MainActivity : AppCompatActivity() {
         } else {
             null
         }
-        return listOfNotNull(withoutTimeLeft(recent.subtitle), left)
+        return listOfNotNull(withoutTimeLeft(this, recent.subtitle), left)
             .distinct()
             .joinToString(" · ")
             .ifBlank { null }
-    }
-
-    /**
-     * A resumed title stores the line it was opened with, and that line already carried a time
-     * left; appending another one made cards read "★ 4 · 87 min left · 86 min left".
-     */
-    private fun withoutTimeLeft(text: String?): String? {
-        if (text.isNullOrBlank()) return null
-        val template = getString(R.string.minutes_left, 0)
-        val pattern = Regex(
-            "^" + Regex.escape(template).replace("0", "\\E\\d+\\Q") + "$"
-        )
-        val kept = text.split(" · ").filterNot { pattern.matches(it.trim()) }
-        return kept.joinToString(" · ").ifBlank { null }
     }
 
     private fun recentlyAdded(tab: Tab, cap: Int = ROW_CAP): List<PosterItem> {

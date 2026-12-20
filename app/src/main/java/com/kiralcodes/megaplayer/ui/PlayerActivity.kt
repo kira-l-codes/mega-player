@@ -504,7 +504,8 @@ class PlayerActivity : AppCompatActivity() {
                 ext = opened.ext,
                 positionMs = if (live) 0L else engine.positionMs(),
                 durationMs = if (live) 0L else engine.durationMs(),
-                updatedAt = System.currentTimeMillis()
+                updatedAt = System.currentTimeMillis(),
+                seriesId = if (opened.type == "episode") seriesId else null
             )
         )
     }
@@ -670,14 +671,8 @@ class PlayerActivity : AppCompatActivity() {
                 run {
                     val view = inflater.inflate(R.layout.item_track_row, list, false)
                     val rowItem = row as EpisodeRow.Item
-                    val left = rowItem.progress?.let { progress ->
-                        val minutes =
-                            ((progress.durationMs - progress.positionMs + 59_999L) / 60_000L)
-                                .coerceAtLeast(0L).toInt()
-                        " · " + getString(R.string.minutes_left, minutes)
-                    }.orEmpty()
                     view.findViewById<TextView>(R.id.trackName).text =
-                        episodeLine(this@PlayerActivity, rowItem.label) + left
+                        episodeSheetLine(this@PlayerActivity, rowItem)
                     view.findViewById<View>(R.id.trackCheck).visibility =
                         if (episode.id == item.id) View.VISIBLE else View.INVISIBLE
                     view.setOnClickListener {

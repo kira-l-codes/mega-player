@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.7.5 — 2026-12-20
+
+- Continue watching is a way back into a title, not a play button. A card for a film or an episode
+  now opens that title's own page - artwork, synopsis, the episode list - and he decides there
+  whether to play; playback no longer starts from the row. Live channels have no such page, so they
+  still start straight away, and only they keep the play badge on the card.
+- The show's page was rebuilt around getting back in one tap. The season he stopped in opens by
+  itself and the rest start closed; a tap on a season header opens or closes it, and each header
+  says how many episodes it holds. Episode rows carry the number, the name and the running time,
+  and the episode he stopped in keeps its amber number, a bold name, a progress line and how much is
+  left, so it is visible without opening anything.
+- A Continue button sits directly under the artwork, reading for example "Continue S1 E3 - 29 min
+  left", and starts that episode from his saved second. It only appears when there is a position to
+  continue.
+- Arabic: the sheet and list rows now mirror their text, so an Arabic row reads from the right like
+  the header above it.
+- The episode marker also parses when a panel writes it with Arabic-Indic digits.
+
 ## 0.7.4 — 2026-12-20
 
 - The episode list was rebuilt. The provider's title is taken apart instead of printed raw: the show

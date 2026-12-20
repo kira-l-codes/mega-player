@@ -21,7 +21,7 @@ object EpisodeTitle {
     private val EDGES = charArrayOf('-', ':', '|', '.', '–', '—', '_', ' ')
 
     fun label(raw: String, season: Int, number: Int): EpisodeLabel {
-        val text = raw.trim()
+        val text = digits(raw.trim())
         val marker = MARKER.find(text)
         var foundSeason = season
         var foundNumber = number
@@ -33,5 +33,24 @@ object EpisodeTitle {
         }
         val name = rest.trim(*EDGES).trim().takeIf { it.isNotEmpty() && !PLACEHOLDER.matches(it) }
         return EpisodeLabel(foundSeason, foundNumber, name?.take(80))
+    }
+
+    /**
+     * Some panels write the marker with Arabic-Indic digits ("S٠١E٠١"). The pattern reads ASCII, so
+     * the digits are folded first; the title itself is otherwise untouched.
+     */
+    private fun digits(text: String): String {
+        if (text.none { it in '\u0660'..'\u0669' || it in '\u06F0'..'\u06F9' }) return text
+        val out = StringBuilder(text.length)
+        for (c in text) {
+            out.append(
+                when (c) {
+                    in '\u0660'..'\u0669' -> '0' + (c - '\u0660')
+                    in '\u06F0'..'\u06F9' -> '0' + (c - '\u06F0')
+                    else -> c
+                }
+            )
+        }
+        return out.toString()
     }
 }

@@ -255,3 +255,14 @@ already there; the show's page and the player's sheet now show how much is left 
 episode within a minute of its end counts as finished rather than something to continue. Resume is
 the prominent action and Start over is a visible control beside it, because a hidden gesture is not
 a choice.
+
+A card in Continue watching opens the title, not the player. Tapping it used to start playback, which
+made the row a set of play buttons and skipped the page that says what the title is. The card now
+opens the film's or the show's own page and he chooses to play there; a live channel has no page, so
+it still starts on tap, and the play badge stays only on cards that play.
+
+A season opens and closes, and the one he stopped in starts open. The page is a way back in, so the
+season holding his episode is already showing and the rest are folded away with their episode counts
+in view. The Continue button under the artwork exists for the same reason: one tap from the top of
+the page to the second he stopped at, instead of scrolling a list to find the row.
+

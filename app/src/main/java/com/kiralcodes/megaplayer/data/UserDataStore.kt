@@ -15,7 +15,9 @@ data class Recent(
     val ext: String,
     val positionMs: Long,
     val durationMs: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    /** For an episode, the show it belongs to, so a tap can open the show before it plays. */
+    val seriesId: String? = null
 ) {
     /** 0 when the item never started, 1 when it is finished. */
     val progress: Float
@@ -75,7 +77,8 @@ class UserDataStore(context: Context, accountId: String) {
                     ext = item.optString("ext").ifBlank { "mp4" },
                     positionMs = item.optLong("pos", 0L),
                     durationMs = item.optLong("dur", 0L),
-                    updatedAt = item.optLong("at", 0L)
+                    updatedAt = item.optLong("at", 0L),
+                    seriesId = item.optString("series").ifBlank { null }
                 )
             )
         }
@@ -123,6 +126,7 @@ class UserDataStore(context: Context, accountId: String) {
                     .put("pos", item.positionMs)
                     .put("dur", item.durationMs)
                     .put("at", item.updatedAt)
+                    .put("series", item.seriesId ?: "")
             )
         }
         prefs.edit().putString(KEY_RECENTS, array.toString()).apply()

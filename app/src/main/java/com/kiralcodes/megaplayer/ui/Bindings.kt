@@ -98,7 +98,9 @@ internal fun bindResumeCard(
     val title: TextView = view.findViewById(R.id.title)
     val subtitle: TextView = view.findViewById(R.id.subtitle)
     val bar: ProgressBar = view.findViewById(R.id.progressBar)
+    val play: View = view.findViewById(R.id.playIcon)
 
+    play.visibility = if (card.playsOnTap) View.VISIBLE else View.GONE
     title.text = card.title
     if (card.subtitle.isNullOrBlank()) {
         subtitle.visibility = View.GONE

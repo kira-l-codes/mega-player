@@ -13,6 +13,8 @@ import coil.load
 import com.kiralcodes.megaplayer.R
 import com.kiralcodes.megaplayer.data.AccountStore
 import com.kiralcodes.megaplayer.data.Episode
+import com.kiralcodes.megaplayer.data.EpisodeTitle
+import com.kiralcodes.megaplayer.data.UserDataStore
 import com.kiralcodes.megaplayer.data.XtreamApi
 import com.kiralcodes.megaplayer.databinding.ActivitySeriesDetailBinding
 import kotlinx.coroutines.Dispatchers
@@ -27,8 +29,14 @@ class SeriesDetailActivity : AppCompatActivity() {
     private var seriesName: String = ""
     private var cover: String? = null
     private var episodes: List<Episode> = emptyList()
-    private var userData: com.kiralcodes.megaplayer.data.UserDataStore? = null
-    private val episodeAdapter = EpisodeAdapter { episode -> openEpisode(episode) }
+    private var userData: UserDataStore? = null
+
+    /** The seasons he has opened. The one holding his episode starts open; the rest start closed. */
+    private val openSeasons = linkedSetOf<Int>()
+    private val episodeAdapter = EpisodeAdapter(
+        onClick = { episode -> openEpisode(episode) },
+        onToggleSeason = { season -> toggleSeason(season) }
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -42,7 +50,7 @@ class SeriesDetailActivity : AppCompatActivity() {
             return
         }
         api = XtreamApi(account.server, account.username, account.password)
-        userData = com.kiralcodes.megaplayer.data.UserDataStore(this, account.id)
+        userData = UserDataStore(this, account.id)
         seriesId = intent.getStringExtra(EXTRA_ID).orEmpty()
         seriesName = intent.getStringExtra(EXTRA_NAME).orEmpty()
         cover = intent.getStringExtra(EXTRA_COVER)
@@ -92,11 +100,13 @@ class SeriesDetailActivity : AppCompatActivity() {
                 }
 
                 episodes = detail.episodes
-                episodeAdapter.submitList(
-                    episodeRows(detail.episodes) { episode ->
-                        userData?.progress("episode:" + episode.id)
-                    }
-                )
+                if (openSeasons.isEmpty()) {
+                    val resume = resumeTarget()
+                    val season = resume?.first?.season ?: detail.episodes.firstOrNull()?.season
+                    if (season != null) openSeasons.add(season)
+                }
+                renderEpisodes()
+                renderResume()
                 if (detail.episodes.isEmpty()) {
                     binding.emptyText.text = context.getString(R.string.no_episodes)
                     binding.emptyText.visibility = View.VISIBLE
@@ -106,6 +116,55 @@ class SeriesDetailActivity : AppCompatActivity() {
                 binding.emptyText.visibility = View.VISIBLE
             }
         }
+    }
+
+    private fun renderEpisodes() {
+        episodeAdapter.submitList(
+            episodeRows(episodes, openSeasons) { episode ->
+                userData?.progress("episode:" + episode.id)
+            }
+        )
+    }
+
+    private fun toggleSeason(season: Int) {
+        if (!openSeasons.remove(season)) openSeasons.add(season)
+        renderEpisodes()
+    }
+
+    /**
+     * The one control at the top of the page: the episode he stopped in, with how much is left, so
+     * getting back takes one tap instead of hunting for the row. Nothing shows when he has not
+     * started the show yet.
+     */
+    private fun renderResume() {
+        val target = resumeTarget()
+        if (target == null) {
+            binding.resumeButton.visibility = View.GONE
+            return
+        }
+        val (episode, progress) = target
+        val label = EpisodeTitle.label(episode.title, episode.season, episode.number)
+        binding.resumeButton.text = getString(
+            R.string.resume_episode,
+            getString(R.string.season_episode, label.season, label.number),
+            getString(R.string.minutes_left, minutesLeft(progress))
+        )
+        binding.resumeButton.setOnClickListener { openEpisode(episode) }
+        binding.resumeButton.visibility = View.VISIBLE
+    }
+
+    /** The episode of this show he watched last and has not finished, with where he stopped. */
+    private fun resumeTarget(): Pair<Episode, UserDataStore.Progress>? {
+        val store = userData ?: return null
+        val watched = store.recents()
+            .filter { it.type == "episode" }
+            .sortedByDescending { it.updatedAt }
+        for (recent in watched) {
+            val episode = episodes.firstOrNull { it.id == recent.id } ?: continue
+            val progress = store.progress("episode:" + episode.id) ?: continue
+            return episode to progress
+        }
+        return null
     }
 
     private fun openEpisode(episode: Episode) {
@@ -119,7 +178,7 @@ class SeriesDetailActivity : AppCompatActivity() {
         id = episode.id,
         ext = episode.containerExtension,
         title = seriesName.ifBlank { episode.title },
-        subtitle = com.kiralcodes.megaplayer.data.EpisodeTitle
+        subtitle = EpisodeTitle
             .label(episode.title, episode.season, episode.number)
             .let { getString(R.string.season_episode, it.season, it.number) },
         image = cover,

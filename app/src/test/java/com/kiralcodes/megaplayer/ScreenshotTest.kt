@@ -1152,45 +1152,176 @@ class ScreenshotTest {
         val binding = com.kiralcodes.megaplayer.databinding.ActivitySeriesDetailBinding
             .inflate(activity.layoutInflater)
         activity.setContentView(binding.root)
-        binding.cover.setImageResource(R.drawable.ic_play)
+        binding.cover.setImageBitmap(artwork())
         binding.titleText.text = "Breaking Bad ( عائلي )"
-        binding.metaText.text = "Drama, Crime · 2008 · ★ 9.0 · Episodes: 12"
+        binding.metaText.text = "Drama, Crime · 2008 · ★ 9.0 · Episodes: 7"
         binding.plotText.text = "A chemistry teacher with a quiet life and a modest family " +
             "discovers he is ill, and decides to secure his family's future before his time runs out."
         val episodes = listOf(
-            com.kiralcodes.megaplayer.data.Episode("1", "Breaking Bad ( عائلي ) - S01E01 - Episode 1", 1, 1, "mp4", null),
-            com.kiralcodes.megaplayer.data.Episode("2", "Breaking Bad ( عائلي ) - S01E02 - Cat's in the Bag", 1, 2, "mp4", null),
-            com.kiralcodes.megaplayer.data.Episode("3", "Breaking Bad ( عائلي ) - S01E03 - And the Bag's in the River", 1, 3, "mp4", null),
-            com.kiralcodes.megaplayer.data.Episode("4", "Breaking Bad ( عائلي ) - S01E04 - Cancer Man", 1, 4, "mp4", null),
-            com.kiralcodes.megaplayer.data.Episode("5", "Breaking Bad ( عائلي ) - S01E05 - Gray Matter", 1, 5, "mp4", null),
-            com.kiralcodes.megaplayer.data.Episode("6", "Breaking Bad ( عائلي ) - S01E06 - Crazy Handful of Nothing", 1, 6, "mp4", null),
-            com.kiralcodes.megaplayer.data.Episode("7", "Breaking Bad ( عائلي ) - S01E07 - A No-Rough-Stuff Type Deal", 1, 7, "mp4", null),
-            com.kiralcodes.megaplayer.data.Episode("8", "Breaking Bad ( عائلي ) - S02E01 - Seven Thirty-Seven", 2, 1, "mp4", null),
-            com.kiralcodes.megaplayer.data.Episode("9", "Breaking Bad ( عائلي ) - S02E02 - Grilled", 2, 2, "mp4", null)
+            episode("1", 1, 1, "Episode 1"),
+            episode("2", 1, 2, "Cat's in the Bag"),
+            episode("3", 1, 3, "And the Bag's in the River"),
+            episode("4", 1, 4, "Cancer Man"),
+            episode("5", 2, 1, "Seven Thirty-Seven"),
+            episode("6", 2, 2, "Grilled"),
+            episode("7", 2, 3, "Bit by a Dead Bee")
         )
-        val rows = com.kiralcodes.megaplayer.ui.episodeRows(episodes) { episode ->
+        val progress = { episode: com.kiralcodes.megaplayer.data.Episode ->
             if (episode.id == "3") com.kiralcodes.megaplayer.data.UserDataStore
-                .Progress(1_140_000L, 2_880_000L)
-            else null
+                .Progress(1_140_000L, 2_880_000L) else null
         }
-        val adapter = com.kiralcodes.megaplayer.ui.EpisodeAdapter { }
+        // Season 1 open on the episode he stopped in, season 2 closed: the shape he asked for.
+        val rows = com.kiralcodes.megaplayer.ui.episodeRows(episodes, setOf(1), progress)
+        val adapter = com.kiralcodes.megaplayer.ui.EpisodeAdapter(onClick = { })
         binding.episodesRecycler.layoutManager = LinearLayoutManager(activity)
         binding.episodesRecycler.adapter = adapter
         adapter.submitList(rows)
+        binding.resumeButton.text = activity.getString(
+            R.string.resume_episode,
+            activity.getString(R.string.season_episode, 1, 3),
+            activity.getString(R.string.minutes_left, 29)
+        )
+        binding.resumeButton.visibility = View.VISIBLE
         flush()
         capture(name, binding.root)
     }
 
+    private fun episode(id: String, season: Int, number: Int, title: String) =
+        com.kiralcodes.megaplayer.data.Episode(
+            id = id,
+            title = String.format(
+                java.util.Locale.US,
+                "Breaking Bad ( عائلي ) - S%02dE%02d - %s",
+                season,
+                number,
+                title
+            ),
+            season = season,
+            number = number,
+            containerExtension = "mp4",
+            plot = null,
+            duration = "00:48:00"
+        )
+
     @Test
     @Config(qualifiers = "w360dp-h800dp-xhdpi")
     fun seriesEpisodesEnglish() {
-        seriesScreen("66-series-episodes")
+        seriesScreen("68-series-episodes")
     }
 
     @Test
     @Config(qualifiers = "ar-rSA-ldrtl-w360dp-h800dp-xhdpi")
     fun seriesEpisodesArabic() {
-        seriesScreen("67-series-episodes-ar")
+        seriesScreen("69-series-episodes-ar")
+    }
+
+    /** The Series tab: the Continue watching card opens the show, so it carries no play badge. */
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-xhdpi")
+    fun seriesContinueRow() {
+        val activity = host()
+        val binding = ActivityMainBinding.inflate(activity.layoutInflater)
+        activity.setContentView(binding.root)
+        binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
+        binding.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
+        simulateBars(binding.root)
+        binding.accountChip.text = "kira20262"
+        binding.progress.visibility = View.GONE
+        binding.countText.visibility = View.GONE
+        binding.bottomNav.selectedItemId = R.id.tab_series
+        artworkHero(binding, "حريم السلطان - مترجم", "2011 · دراما، حركة ومغامرة")
+
+        val adapter = HomeAdapter(
+            onChannel = {},
+            onPoster = {},
+            onResume = {},
+            onSeeAll = {},
+            onBack = {},
+            isFavourite = { false },
+            onFavourite = {}
+        )
+        binding.contentRecycler.layoutManager = LinearLayoutManager(activity)
+        binding.contentRecycler.adapter = adapter
+        adapter.submit(
+            listOf(
+                HomeItem.Header("Continue watching", "continue"),
+                HomeItem.Resumes(
+                    listOf(
+                        WideCard(
+                            type = "episode",
+                            id = "3",
+                            ext = "mp4",
+                            title = "Breaking Bad ( عائلي )",
+                            subtitle = "S1 E1 · 40 min left",
+                            image = null,
+                            progress = 0.15f,
+                            showProgress = true,
+                            seriesId = "1396"
+                        )
+                    )
+                ),
+                HomeItem.Header("Recently added", "recent"),
+                HomeItem.PosterRow(posters(6, series = true))
+            )
+        )
+        flush()
+        // The artwork itself is a stand-in; the card's controls are the real ones.
+        val art = artwork()
+        for (i in 0 until binding.contentRecycler.childCount) {
+            binding.contentRecycler.getChildAt(i)
+                .findViewById<android.widget.ImageView>(R.id.image)
+                ?.setImageBitmap(art)
+        }
+        flush()
+        capture("70-continue-row", binding.root)
+    }
+
+    /** The sheet again, in Arabic, with a saved position on the row so the time left is proven. */
+    private fun playerEpisodesSheetWithProgress(name: String) {
+        val binding = playerScreen("55-player-episodes", series = true)
+        val activity = host()
+        val sheetView = activity.layoutInflater.inflate(
+            R.layout.sheet_player, binding.root as android.view.ViewGroup, false
+        )
+        sheetView.findViewById<android.widget.TextView>(R.id.sheetTitle).text =
+            activity.getString(R.string.player_episodes)
+        val list = sheetView.findViewById<android.widget.LinearLayout>(R.id.trackList)
+        val episodes = listOf(
+            com.kiralcodes.megaplayer.data.Episode("1", "Show - S01E01 - The Long Way Round", 1, 1, "mp4", null),
+            com.kiralcodes.megaplayer.data.Episode("2", "Show - S01E02 - Two Kinds of Silence", 1, 2, "mp4", null),
+            com.kiralcodes.megaplayer.data.Episode("3", "Show - S01E03 - Episode 3", 1, 3, "mp4", null),
+            com.kiralcodes.megaplayer.data.Episode("4", "Show - S02E01 - A Door Left Open", 2, 1, "mp4", null)
+        )
+        com.kiralcodes.megaplayer.ui.episodeRows(episodes) { episode ->
+            if (episode.id == "2") com.kiralcodes.megaplayer.data.UserDataStore
+                .Progress(1_140_000L, 2_880_000L)
+            else null
+        }.forEach { episodeRow ->
+            if (episodeRow is com.kiralcodes.megaplayer.ui.EpisodeRow.Season) {
+                val view = activity.layoutInflater.inflate(R.layout.item_sheet_section, list, false)
+                view.findViewById<android.widget.TextView>(R.id.sectionName).text =
+                    activity.getString(R.string.season_header, episodeRow.season)
+                list.addView(view)
+            } else {
+                val item = episodeRow as com.kiralcodes.megaplayer.ui.EpisodeRow.Item
+                val view = activity.layoutInflater.inflate(R.layout.item_track_row, list, false)
+                view.findViewById<android.widget.TextView>(R.id.trackName).text =
+                    com.kiralcodes.megaplayer.ui.episodeSheetLine(activity, item)
+                view.findViewById<View>(R.id.trackCheck).visibility =
+                    if (item.episode.id == "2") View.VISIBLE else View.INVISIBLE
+                list.addView(view)
+            }
+        }
+        (binding.root as android.widget.FrameLayout).addView(
+            sheetView,
+            android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.BOTTOM
+            )
+        )
+        flush()
+        capture(name, binding.root, drawSystemBars = false)
     }
 
     /** The screen Kira sees instead of a silent close, and the report it offers to share. */
@@ -1320,20 +1451,30 @@ class ScreenshotTest {
             view.findViewById<android.widget.TextView>(R.id.sectionName).text = text
             list.addView(view)
         }
-        fun row(label: String, current: Boolean) {
-            val view = activity.layoutInflater.inflate(R.layout.item_track_row, list, false)
-            view.findViewById<android.widget.TextView>(R.id.trackName).text = label
-            view.findViewById<View>(R.id.trackCheck).visibility =
-                if (current) View.VISIBLE else View.INVISIBLE
-            list.addView(view)
+        val episodes = listOf(
+            com.kiralcodes.megaplayer.data.Episode("1", "Show - S01E01 - The Long Way Round", 1, 1, "mp4", null),
+            com.kiralcodes.megaplayer.data.Episode("2", "Show - S01E02 - Two Kinds of Silence", 1, 2, "mp4", null),
+            com.kiralcodes.megaplayer.data.Episode("3", "Show - S01E03 - Episode 3", 1, 3, "mp4", null),
+            com.kiralcodes.megaplayer.data.Episode("4", "Show - S02E01 - A Door Left Open", 2, 1, "mp4", null),
+            com.kiralcodes.megaplayer.data.Episode("5", "Show - S02E02 - Episode 2", 2, 2, "mp4", null)
+        )
+        com.kiralcodes.megaplayer.ui.episodeRows(episodes) { episode ->
+            if (episode.id == "2") com.kiralcodes.megaplayer.data.UserDataStore
+                .Progress(1_140_000L, 2_880_000L)
+            else null
+        }.forEach { episodeRow ->
+            if (episodeRow is com.kiralcodes.megaplayer.ui.EpisodeRow.Season) {
+                section(activity.getString(R.string.season_header, episodeRow.season))
+            } else {
+                val item = episodeRow as com.kiralcodes.megaplayer.ui.EpisodeRow.Item
+                val view = activity.layoutInflater.inflate(R.layout.item_track_row, list, false)
+                view.findViewById<android.widget.TextView>(R.id.trackName).text =
+                    com.kiralcodes.megaplayer.ui.episodeSheetLine(activity, item)
+                view.findViewById<View>(R.id.trackCheck).visibility =
+                    if (item.episode.id == "2") View.VISIBLE else View.INVISIBLE
+                list.addView(view)
+            }
         }
-        section("Season 1")
-        row("1 · The Long Way Round", false)
-        row("2 · Two Kinds of Silence", true)
-        row("3 · Episode 3", false)
-        section("Season 2")
-        row("1 · A Door Left Open", false)
-        row("2 · Episode 2", false)
         (binding.root as android.widget.FrameLayout).addView(
             sheetView,
             android.widget.FrameLayout.LayoutParams(

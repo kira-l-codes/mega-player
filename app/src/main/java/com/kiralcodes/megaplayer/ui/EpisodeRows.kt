@@ -9,7 +9,8 @@ import com.kiralcodes.megaplayer.data.UserDataStore
 
 /** A season header, then its episodes: one list, so a header scrolls with the season it names. */
 sealed class EpisodeRow {
-    data class Season(val season: Int) : EpisodeRow()
+    /** A season that opens and closes, and says how many episodes it holds. */
+    data class Season(val season: Int, val count: Int, val open: Boolean) : EpisodeRow()
 
     data class Item(
         val episode: Episode,
@@ -18,9 +19,15 @@ sealed class EpisodeRow {
     ) : EpisodeRow()
 }
 
-/** The provider's episode list, grouped by the season the title itself says. */
+/**
+ * The provider's episode list, grouped by the season the title itself says. A season whose number
+ * is in [open] shows its episodes; [open] null means every season is open, which is what the
+ * player's sheet wants. The header is always there, with its count, so a closed season still says
+ * what it holds.
+ */
 fun episodeRows(
     episodes: List<Episode>,
+    open: Set<Int>? = null,
     progress: (Episode) -> UserDataStore.Progress? = { null }
 ): List<EpisodeRow> {
     val labelled = episodes.map { it to EpisodeTitle.label(it.title, it.season, it.number) }
@@ -28,12 +35,35 @@ fun episodeRows(
     labelled.groupBy { it.second.season }
         .toSortedMap()
         .forEach { (season, group) ->
-            out.add(EpisodeRow.Season(season))
+            val expanded = open == null || open.contains(season)
+            out.add(EpisodeRow.Season(season, group.size, expanded))
+            if (!expanded) return@forEach
             group.sortedBy { it.second.number }.forEach { (episode, label) ->
                 out.add(EpisodeRow.Item(episode, label, progress(episode)))
             }
         }
     return out
+}
+
+/**
+ * How long the episode runs, in whole minutes, from the panel's own field. Null when the panel sent
+ * nothing usable, because a made-up length is worse than no length.
+ */
+fun episodeLength(context: Context, raw: String?): String? {
+    val text = raw?.trim().orEmpty()
+    if (text.isEmpty()) return null
+    val minutes = if (text.contains(":")) {
+        val parts = text.split(":").mapNotNull { it.trim().toIntOrNull() }
+        when (parts.size) {
+            3 -> parts[0] * 60 + parts[1]
+            2 -> parts[0]
+            else -> null
+        }
+    } else {
+        Regex("\\d+").find(text)?.value?.toIntOrNull()
+    }
+    if (minutes == null || minutes <= 0) return null
+    return context.getString(R.string.minutes_length, minutes)
 }
 
 /**
@@ -46,3 +76,19 @@ fun episodeName(context: Context, label: EpisodeLabel): String =
 /** The same words inside the player, where the number and the name share one line. */
 fun episodeLine(context: Context, label: EpisodeLabel): String =
     context.getString(R.string.episode_line, label.number, episodeName(context, label))
+
+/** How much of the episode is left, in whole minutes, the way the home row says it. */
+fun minutesLeft(progress: UserDataStore.Progress): Int {
+    val left = (progress.durationMs - progress.positionMs).coerceAtLeast(0L)
+    return ((left + 59_999L) / 60_000L).toInt()
+}
+
+/**
+ * The player sheet's line for one episode: the number, the name, and how much is left when there is
+ * a saved position. One builder, used by the player and by the capture that proves it.
+ */
+fun episodeSheetLine(context: Context, row: EpisodeRow.Item): String {
+    val line = episodeLine(context, row.label)
+    val progress = row.progress ?: return line
+    return line + " · " + context.getString(R.string.minutes_left, minutesLeft(progress))
+}

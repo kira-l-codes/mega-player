@@ -14,11 +14,15 @@ import com.kiralcodes.megaplayer.databinding.ItemEpisodeBinding
 import com.kiralcodes.megaplayer.databinding.ItemSeasonHeaderBinding
 
 /**
- * The episode list: a header per season, then one short line per episode with its number and its
- * name. The show's name is the page title, so it never repeats on a row.
+ * The episode list: a header per season that opens and closes, and one short line per episode with
+ * its number, its name and its running time. The show's name is the page title, so it never repeats
+ * on a row. The episode he stopped in keeps its amber number and says how much is left, so the
+ * place he left is visible without opening anything.
  */
-class EpisodeAdapter(private val onClick: (Episode) -> Unit) :
-    ListAdapter<EpisodeRow, RecyclerView.ViewHolder>(Diff) {
+class EpisodeAdapter(
+    private val onClick: (Episode) -> Unit,
+    private val onToggleSeason: (Int) -> Unit = {}
+) : ListAdapter<EpisodeRow, RecyclerView.ViewHolder>(Diff) {
 
     override fun getItemViewType(position: Int): Int = when (getItem(position)) {
         is EpisodeRow.Season -> TYPE_SEASON
@@ -28,7 +32,7 @@ class EpisodeAdapter(private val onClick: (Episode) -> Unit) :
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inflater = LayoutInflater.from(parent.context)
         return if (viewType == TYPE_SEASON) {
-            SeasonHolder(ItemSeasonHeaderBinding.inflate(inflater, parent, false))
+            SeasonHolder(ItemSeasonHeaderBinding.inflate(inflater, parent, false), onToggleSeason)
         } else {
             EpisodeHolder(ItemEpisodeBinding.inflate(inflater, parent, false), onClick)
         }
@@ -36,15 +40,26 @@ class EpisodeAdapter(private val onClick: (Episode) -> Unit) :
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val row = getItem(position)) {
-            is EpisodeRow.Season -> (holder as SeasonHolder).bind(row.season)
+            is EpisodeRow.Season -> (holder as SeasonHolder).bind(row)
             is EpisodeRow.Item -> (holder as EpisodeHolder).bind(row.label, row.episode, row.progress)
         }
     }
 
-    class SeasonHolder(private val binding: ItemSeasonHeaderBinding) :
-        RecyclerView.ViewHolder(binding.root) {
-        fun bind(season: Int) {
-            binding.seasonName.text = binding.root.context.getString(R.string.season_header, season)
+    class SeasonHolder(
+        private val binding: ItemSeasonHeaderBinding,
+        private val onToggle: (Int) -> Unit
+    ) : RecyclerView.ViewHolder(binding.root) {
+        fun bind(row: EpisodeRow.Season) {
+            val context = binding.root.context
+            binding.seasonName.text = context.getString(R.string.season_header, row.season)
+            binding.seasonCount.text = context.getString(R.string.season_count, row.count)
+            binding.chevron.rotation = if (row.open) 90f else 0f
+            binding.root.contentDescription = context.getString(
+                if (row.open) R.string.season_collapse else R.string.season_expand,
+                context.getString(R.string.season_header, row.season),
+                row.count
+            )
+            binding.root.setOnClickListener { onToggle(row.season) }
         }
     }
 
@@ -55,24 +70,40 @@ class EpisodeAdapter(private val onClick: (Episode) -> Unit) :
         fun bind(label: EpisodeLabel, episode: Episode, progress: UserDataStore.Progress?) {
             val context = binding.root.context
             val name = episodeName(context, label)
+            val current = progress != null
             binding.number.text = label.number.toString()
+            binding.number.setBackgroundResource(
+                if (current) R.drawable.bg_number_badge_current else R.drawable.bg_number_badge
+            )
+            binding.number.setTextColor(
+                context.getColor(if (current) R.color.on_accent else R.color.accent)
+            )
             binding.title.text = name
-            binding.progress.visibility = if (progress == null) View.GONE else View.VISIBLE
-            binding.watched.visibility = if (progress == null) View.GONE else View.VISIBLE
-            if (progress != null) {
-                binding.progress.progress = (progress.fraction * 1000).toInt()
-                binding.watched.text = watchedLabel(progress)
+            binding.title.setTextColor(context.getColor(R.color.text))
+            binding.title.setTypeface(
+                null,
+                if (current) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL
+            )
+            binding.progress.visibility = if (current) View.VISIBLE else View.GONE
+            if (progress != null) binding.progress.progress = (progress.fraction * 1000).toInt()
+
+            // One trailing line: how much is left when he stopped in it, otherwise how long it runs.
+            val trailing = if (progress != null) {
+                context.getString(R.string.minutes_left, minutesLeft(progress))
+            } else {
+                episodeLength(context, episode.duration)
+            }
+            if (trailing.isNullOrBlank()) {
+                binding.watched.visibility = View.GONE
+            } else {
+                binding.watched.text = trailing
+                binding.watched.setTextColor(
+                    context.getColor(if (current) R.color.accent else R.color.text_dim)
+                )
+                binding.watched.visibility = View.VISIBLE
             }
             binding.root.contentDescription = context.getString(R.string.episode_line, label.number, name)
             binding.root.setOnClickListener { onClick(episode) }
-        }
-
-        /** "34 min left", the same words the home row uses, so the two never disagree. */
-        private fun watchedLabel(progress: UserDataStore.Progress): String {
-            val context = binding.root.context
-            val leftMs = (progress.durationMs - progress.positionMs).coerceAtLeast(0L)
-            val minutes = ((leftMs + 59_999L) / 60_000L).toInt()
-            return context.getString(R.string.minutes_left, minutes)
         }
     }
 
