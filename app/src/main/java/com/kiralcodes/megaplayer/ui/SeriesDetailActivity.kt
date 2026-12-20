@@ -146,8 +146,8 @@ class SeriesDetailActivity : AppCompatActivity() {
         val label = EpisodeTitle.label(episode.title, episode.season, episode.number)
         binding.resumeButton.text = getString(
             R.string.resume_episode,
-            getString(R.string.season_episode, label.season, label.number),
-            getString(R.string.minutes_left, minutesLeft(progress))
+            getString(R.string.season_episode, num(label.season), num(label.number)),
+            getString(R.string.minutes_left, num(minutesLeft(progress)))
         )
         binding.resumeButton.setOnClickListener { openEpisode(episode) }
         binding.resumeButton.visibility = View.VISIBLE
@@ -180,7 +180,7 @@ class SeriesDetailActivity : AppCompatActivity() {
         title = seriesName.ifBlank { episode.title },
         subtitle = EpisodeTitle
             .label(episode.title, episode.season, episode.number)
-            .let { getString(R.string.season_episode, it.season, it.number) },
+            .let { getString(R.string.season_episode, num(it.season), num(it.number)) },
         image = cover,
         url = api.episodeUrl(episode.id, episode.containerExtension)
     )

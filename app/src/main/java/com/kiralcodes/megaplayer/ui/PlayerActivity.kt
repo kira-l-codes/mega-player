@@ -664,7 +664,7 @@ class PlayerActivity : AppCompatActivity() {
                 userData?.progress("episode:" + episode.id)
             }.forEach { row ->
                 if (row is EpisodeRow.Season) {
-                    section(getString(R.string.season_header, row.season))
+                    section(getString(R.string.season_header, num(row.season)))
                     return@forEach
                 }
                 val episode = (row as EpisodeRow.Item).episode

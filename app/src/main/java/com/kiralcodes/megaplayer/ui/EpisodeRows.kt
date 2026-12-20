@@ -63,7 +63,7 @@ fun episodeLength(context: Context, raw: String?): String? {
         Regex("\\d+").find(text)?.value?.toIntOrNull()
     }
     if (minutes == null || minutes <= 0) return null
-    return context.getString(R.string.minutes_length, minutes)
+    return context.getString(R.string.minutes_length, num(minutes))
 }
 
 /**
@@ -71,11 +71,11 @@ fun episodeLength(context: Context, raw: String?): String? {
  * number in the reader's language. Never an invented name.
  */
 fun episodeName(context: Context, label: EpisodeLabel): String =
-    label.name ?: context.getString(R.string.episode_fallback, label.number)
+    label.name ?: context.getString(R.string.episode_fallback, num(label.number))
 
 /** The same words inside the player, where the number and the name share one line. */
 fun episodeLine(context: Context, label: EpisodeLabel): String =
-    context.getString(R.string.episode_line, label.number, episodeName(context, label))
+    context.getString(R.string.episode_line, num(label.number), episodeName(context, label))
 
 /** How much of the episode is left, in whole minutes, the way the home row says it. */
 fun minutesLeft(progress: UserDataStore.Progress): Int {
@@ -90,5 +90,5 @@ fun minutesLeft(progress: UserDataStore.Progress): Int {
 fun episodeSheetLine(context: Context, row: EpisodeRow.Item): String {
     val line = episodeLine(context, row.label)
     val progress = row.progress ?: return line
-    return line + " · " + context.getString(R.string.minutes_left, minutesLeft(progress))
+    return line + " · " + context.getString(R.string.minutes_left, num(minutesLeft(progress)))
 }

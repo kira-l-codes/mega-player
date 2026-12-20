@@ -875,7 +875,7 @@ class MainActivity : AppCompatActivity() {
     private fun subtitleFor(recent: Recent): String? {
         val minutes = ((recent.durationMs - recent.positionMs) / 60_000L).toInt()
         val left = if (recent.durationMs > 0L && minutes > 0) {
-            getString(R.string.minutes_left, minutes)
+            getString(R.string.minutes_left, num(minutes))
         } else {
             null
         }

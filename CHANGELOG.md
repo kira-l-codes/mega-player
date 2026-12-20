@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.6 — 2026-12-20
+
+- One number system in the Arabic UI. Android formats "%d" with Arabic-Indic digits under an Arabic
+  locale, so the Arabic show page read "بقي ٢٩ دقيقة" on a row whose badge said "3", two systems a
+  few pixels apart. Every count the app formats now uses Western digits in every language: the time
+  left, the running time, the season and episode numbers and the episode counts.
+
 ## 0.7.5 — 2026-12-20
 
 - Continue watching is a way back into a title, not a play button. A card for a film or an episode

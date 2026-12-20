@@ -1178,8 +1178,8 @@ class ScreenshotTest {
         adapter.submitList(rows)
         binding.resumeButton.text = activity.getString(
             R.string.resume_episode,
-            activity.getString(R.string.season_episode, 1, 3),
-            activity.getString(R.string.minutes_left, 29)
+            activity.getString(R.string.season_episode, "1", "3"),
+            activity.getString(R.string.minutes_left, "29")
         )
         binding.resumeButton.visibility = View.VISIBLE
         flush()
@@ -1300,7 +1300,7 @@ class ScreenshotTest {
             if (episodeRow is com.kiralcodes.megaplayer.ui.EpisodeRow.Season) {
                 val view = activity.layoutInflater.inflate(R.layout.item_sheet_section, list, false)
                 view.findViewById<android.widget.TextView>(R.id.sectionName).text =
-                    activity.getString(R.string.season_header, episodeRow.season)
+                    activity.getString(R.string.season_header, com.kiralcodes.megaplayer.ui.num(episodeRow.season))
                 list.addView(view)
             } else {
                 val item = episodeRow as com.kiralcodes.megaplayer.ui.EpisodeRow.Item
@@ -1464,7 +1464,7 @@ class ScreenshotTest {
             else null
         }.forEach { episodeRow ->
             if (episodeRow is com.kiralcodes.megaplayer.ui.EpisodeRow.Season) {
-                section(activity.getString(R.string.season_header, episodeRow.season))
+                section(activity.getString(R.string.season_header, com.kiralcodes.megaplayer.ui.num(episodeRow.season)))
             } else {
                 val item = episodeRow as com.kiralcodes.megaplayer.ui.EpisodeRow.Item
                 val view = activity.layoutInflater.inflate(R.layout.item_track_row, list, false)

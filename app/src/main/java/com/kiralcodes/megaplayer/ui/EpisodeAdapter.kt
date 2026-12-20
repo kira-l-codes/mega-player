@@ -51,13 +51,13 @@ class EpisodeAdapter(
     ) : RecyclerView.ViewHolder(binding.root) {
         fun bind(row: EpisodeRow.Season) {
             val context = binding.root.context
-            binding.seasonName.text = context.getString(R.string.season_header, row.season)
-            binding.seasonCount.text = context.getString(R.string.season_count, row.count)
+            binding.seasonName.text = context.getString(R.string.season_header, num(row.season))
+            binding.seasonCount.text = context.getString(R.string.season_count, num(row.count))
             binding.chevron.rotation = if (row.open) 90f else 0f
             binding.root.contentDescription = context.getString(
                 if (row.open) R.string.season_collapse else R.string.season_expand,
-                context.getString(R.string.season_header, row.season),
-                row.count
+                context.getString(R.string.season_header, num(row.season)),
+                num(row.count)
             )
             binding.root.setOnClickListener { onToggle(row.season) }
         }
@@ -89,7 +89,7 @@ class EpisodeAdapter(
 
             // One trailing line: how much is left when he stopped in it, otherwise how long it runs.
             val trailing = if (progress != null) {
-                context.getString(R.string.minutes_left, minutesLeft(progress))
+                context.getString(R.string.minutes_left, num(minutesLeft(progress)))
             } else {
                 episodeLength(context, episode.duration)
             }
@@ -102,7 +102,8 @@ class EpisodeAdapter(
                 )
                 binding.watched.visibility = View.VISIBLE
             }
-            binding.root.contentDescription = context.getString(R.string.episode_line, label.number, name)
+            binding.root.contentDescription =
+                context.getString(R.string.episode_line, num(label.number), name)
             binding.root.setOnClickListener { onClick(episode) }
         }
     }
