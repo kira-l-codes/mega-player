@@ -6,7 +6,7 @@ movies and series on your phone.
 Mega Player ships no content and is not affiliated with any provider. You need your own
 subscription: the app asks for the server address, username and password you were given.
 
-## What works today (0.7.0)
+## What works today (0.7.2)
 
 - Several Xtream accounts on one phone: add them with a connection test, switch from the profile
   menu, edit or remove them. Each account keeps its own catalogue, favourites and resume positions.
@@ -37,13 +37,25 @@ subscription: the app asks for the server address, username and password you wer
   or the system back returns to the home exactly as it was. Sort on Movies and Series (provider
   order, name, top rated, recently added).
 - Favourites: a heart on channel rows, and on a movie's or series' own screen.
-- The player is one overlay: a back arrow, the live dot with the channel name and what is on, the
-  engine chip, fullscreen; brightness and volume on the left; and one row of buttons at the bottom,
-  Lock, Audio & Subtitles, TV Guide and Info, all the same height in a slate pill with a hairline
-  border so they read over the black bars and the picture alike. A tap brings the overlay up, it
+- The player is one overlay: a back arrow, the live dot with the channel name and what is on,
+  fullscreen; brightness and volume on the left; and one row of buttons at the bottom, Lock,
+  Audio & Subtitles, Channels, TV Guide and Info, all the same height in a slate pill with a
+  hairline border so they read over the black bars and the picture alike. The engine chip appears
+  only when MPV has taken over, because that is the one case worth knowing about mid-film. A tap brings the overlay up, it
   goes away after three and a half seconds, and it stays while the stream is paused or a sheet is
   open. Lock leaves one button on the screen; TV Guide reads the provider's EPG for the channel that
   is playing.
+- Live zapping: both chevrons beside play/pause step through the channels in the category the
+  channel was opened from, whichever screen opened it, and they stay on screen dimmed rather than
+  disappearing when there is no neighbour. The Channels pill opens the channel list as a panel in
+  from the end edge, over the picture and beside it: numbered rows, the channel playing marked, a
+  search field that matches a name or a number, and one tap to switch without leaving the stream.
+  It comes in from the right in English and the left in Arabic.
+- A crash shows a screen instead of a silent close: what broke and where, a preview of the exact
+  report, and Copy or Share. Nothing is uploaded. The report is an allowlist, app version, Android
+  version, device model, exception type and up to eight code locations, and never carries the
+  exception message, a URL, the provider's host or name, an account or a log. Settings opens the
+  same screen without waiting for a crash.
 - Playback with two engines: Media3 ExoPlayer (every extractor, FFmpeg audio decoders for AC3/EAC3/DTS)
   as the default, and MPV automatically when ExoPlayer cannot open a stream. The handoff keeps the
   position, the audio language and the subtitle language.
