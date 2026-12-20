@@ -1151,7 +1151,7 @@ class ScreenshotTest {
         val binding = com.kiralcodes.megaplayer.databinding.ActivityCrashBinding
             .inflate(activity.layoutInflater)
         activity.setContentView(binding.root)
-        binding.reportText.text = listOf(
+        val reportText = listOf(
             "Mega Player crash report",
             "",
             "When: 2026-12-20 07:41:12 UTC",
@@ -1164,7 +1164,21 @@ class ScreenshotTest {
             "  com.kiralcodes.megaplayer.data.XtreamApi.liveUrl (XtreamApi.kt:41)",
             "  okhttp3.RealCall.execute (RealCall.kt:150)"
         ).joinToString("\n")
+        val metrics = activity.resources.displayMetrics
+        val indent = (14 * metrics.density).toInt()
+        binding.reportText.text =
+            com.kiralcodes.megaplayer.crash.CrashScreen.withHangingIndent(reportText, indent)
         binding.crashNote.visibility = View.GONE
+        binding.root.measure(
+            View.MeasureSpec.makeMeasureSpec(metrics.widthPixels, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(metrics.heightPixels, View.MeasureSpec.EXACTLY)
+        )
+        binding.root.layout(0, 0, metrics.widthPixels, metrics.heightPixels)
+        com.kiralcodes.megaplayer.crash.CrashScreen.fit(
+            binding.reportScroll,
+            binding.reportText,
+            (metrics.heightPixels * com.kiralcodes.megaplayer.crash.CrashScreen.MAX_HEIGHT_FRACTION).toInt()
+        )
         flush()
         capture("65-crash-screen", binding.root)
     }

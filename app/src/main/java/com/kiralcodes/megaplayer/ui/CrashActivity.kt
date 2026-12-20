@@ -9,6 +9,7 @@ import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import com.kiralcodes.megaplayer.R
 import com.kiralcodes.megaplayer.crash.CrashReport
+import com.kiralcodes.megaplayer.crash.CrashScreen
 import com.kiralcodes.megaplayer.crash.CrashStore
 import com.kiralcodes.megaplayer.databinding.ActivityCrashBinding
 
@@ -33,7 +34,15 @@ class CrashActivity : AppCompatActivity() {
         binding.crashTitle.setText(
             if (stored == null) R.string.crash_diagnostic_title else R.string.crash_title
         )
-        binding.reportText.text = report
+        val indent = (14 * resources.displayMetrics.density).toInt()
+        binding.reportText.text = CrashScreen.withHangingIndent(report, indent)
+        binding.reportScroll.post {
+            CrashScreen.fit(
+                binding.reportScroll,
+                binding.reportText,
+                (resources.displayMetrics.heightPixels * CrashScreen.MAX_HEIGHT_FRACTION).toInt()
+            )
+        }
         binding.crashNote.visibility = if (stored == null) View.VISIBLE else View.GONE
 
         binding.copyButton.setOnClickListener {
