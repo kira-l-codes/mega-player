@@ -203,6 +203,11 @@
     <string name="player_timeline">التقديم، %1$s من %2$s</string>
     <string name="player_brightness_percent">السطوع، %1$d بالمئة</string>
     <string name="player_volume_percent">الصوت، %1$d بالمئة</string>
+    <string name="player_start_over">من البداية</string>
+    <string name="player_from_start">التشغيل من البداية</string>
+    <string name="season_header">الموسم %1$d</string>
+    <string name="episode_fallback">الحلقة %1$d</string>
+    <string name="episode_line">%1$d · %2$s</string>
     <string name="player_episodes">الحلقات</string>
     <string name="player_season">الموسم %1$d</string>
     <string name="player_episode_row">%1$d. %2$s</string>

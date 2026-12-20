@@ -249,13 +249,20 @@ class PlayerActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         binding.channelsButton.setOnClickListener { showChannelSheet() }
+        binding.startOverButton.setOnClickListener { startOver() }
         if (opened.type == "live" && account != null) {
             binding.channelsButton.visibility = View.VISIBLE
             loadChannelLineup(account, opened)
         }
 
-        val start = if (opened.type == "live") 0L else userData?.position(keyOf(opened)) ?: 0L
-        if (start > 5_000L) pendingStartMs = start
+        // Resume is offered when there is something worth continuing: half a minute in, and not
+        // so close to the credits that it is really finished.
+        val saved = if (opened.type == "live") null else userData?.progress(keyOf(opened))
+        val start = saved?.positionMs ?: 0L
+        if (start > 0L) {
+            pendingStartMs = start
+            binding.startOverButton.visibility = View.VISIBLE
+        }
         play(opened)
 
         saver.postDelayed(saveRunnable, SAVE_EVERY_MS)
@@ -391,6 +398,19 @@ class PlayerActivity : AppCompatActivity() {
                 binding.engineNote.visibility = View.GONE
             }.start()
         }, 4_000L)
+    }
+
+    /**
+     * From the top, on purpose. Resume is the default, so the way back to the beginning is a
+     * control he can see rather than a gesture he has to know, and it goes away once used.
+     */
+    private fun startOver() {
+        active?.seekTo(0L)
+        pendingStartMs = 0L
+        binding.startOverButton.visibility = View.GONE
+        refreshTimeline()
+        announce(getString(R.string.player_from_start))
+        controls.show()
     }
 
     private fun onEnded() {
@@ -630,17 +650,27 @@ class PlayerActivity : AppCompatActivity() {
                     id = episode.id,
                     ext = episode.containerExtension,
                     title = item.title,
-                    subtitle = getString(R.string.player_episode_row, episode.number, episode.title),
+                    subtitle = episodeLine(
+                        this@PlayerActivity,
+                        com.kiralcodes.megaplayer.data.EpisodeTitle
+                            .label(episode.title, episode.season, episode.number)
+                    ),
                     image = item.image,
                     url = api.episodeUrl(episode.id, episode.containerExtension)
                 )
 
-            detail.episodes.groupBy { it.season }.toSortedMap().forEach { (season, episodes) ->
-                section(getString(R.string.player_season, season))
-                episodes.sortedBy { it.number }.forEach { episode ->
+            episodeRows(detail.episodes) { episode ->
+                userData?.progress("episode:" + episode.id)
+            }.forEach { row ->
+                if (row is EpisodeRow.Season) {
+                    section(getString(R.string.season_header, row.season))
+                    return@forEach
+                }
+                val episode = (row as EpisodeRow.Item).episode
+                run {
                     val view = inflater.inflate(R.layout.item_track_row, list, false)
                     view.findViewById<TextView>(R.id.trackName).text =
-                        getString(R.string.player_episode_row, episode.number, episode.title)
+                        episodeLine(this@PlayerActivity, (row as EpisodeRow.Item).label)
                     view.findViewById<View>(R.id.trackCheck).visibility =
                         if (episode.id == item.id) View.VISIBLE else View.INVISIBLE
                     view.setOnClickListener {

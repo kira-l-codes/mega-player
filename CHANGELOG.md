@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.7.4 — 2026-12-20
+
+- The episode list was rebuilt. The provider's title is taken apart instead of printed raw: the show
+  name came off every row, the season and episode come from the SxxExx markers in the title itself,
+  and one line per episode carries its number and its name. When the provider only sends a
+  placeholder like "Episode 1", the row says "Episode 1" in English and "الحلقة 1" in Arabic rather
+  than inventing a name.
+- Seasons are grouped under a header each, so the numbering that restarts makes sense, and the rows
+  are 52dp so more than eight episodes fit on a screen. The player's Episodes sheet parses and groups
+  the same way.
+- Where he stopped is visible on the show's page: the episode he was in shows a thin amber progress
+  line and "29 min left", and one tap continues from that second. The same line appears in the
+  player's Episodes sheet. An episode within a minute of its end is finished, not something to
+  continue, so it does not come back as Continue at the credits.
+- The player offers Start over beside Info when it resumes, so the way back to the beginning is a
+  control he can see. Resume itself is unchanged: per episode, per account, saved every five
+  seconds and on pause, background and leaving, on the phone only.
+
 ## 0.7.3 — 2026-12-20
 
 - Fixed a crash on live channels: `CalledFromWrongThreadException`, a view touched off the main

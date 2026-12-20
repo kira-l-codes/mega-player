@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One header per season: the numbering below it restarts, and this says why. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/seasonName"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingStart="16dp"
+    android:paddingTop="16dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="6dp"
+    android:textColor="@color/text_dim"
+    android:textSize="12sp"
+    android:textStyle="bold" />

@@ -27,6 +27,7 @@ class SeriesDetailActivity : AppCompatActivity() {
     private var seriesName: String = ""
     private var cover: String? = null
     private var episodes: List<Episode> = emptyList()
+    private var userData: com.kiralcodes.megaplayer.data.UserDataStore? = null
     private val episodeAdapter = EpisodeAdapter { episode -> openEpisode(episode) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -41,6 +42,7 @@ class SeriesDetailActivity : AppCompatActivity() {
             return
         }
         api = XtreamApi(account.server, account.username, account.password)
+        userData = com.kiralcodes.megaplayer.data.UserDataStore(this, account.id)
         seriesId = intent.getStringExtra(EXTRA_ID).orEmpty()
         seriesName = intent.getStringExtra(EXTRA_NAME).orEmpty()
         cover = intent.getStringExtra(EXTRA_COVER)
@@ -90,7 +92,11 @@ class SeriesDetailActivity : AppCompatActivity() {
                 }
 
                 episodes = detail.episodes
-                episodeAdapter.submitList(detail.episodes)
+                episodeAdapter.submitList(
+                    episodeRows(detail.episodes) { episode ->
+                        userData?.progress("episode:" + episode.id)
+                    }
+                )
                 if (detail.episodes.isEmpty()) {
                     binding.emptyText.text = context.getString(R.string.no_episodes)
                     binding.emptyText.visibility = View.VISIBLE
@@ -113,7 +119,9 @@ class SeriesDetailActivity : AppCompatActivity() {
         id = episode.id,
         ext = episode.containerExtension,
         title = seriesName.ifBlank { episode.title },
-        subtitle = getString(R.string.season_episode, episode.season, episode.number),
+        subtitle = com.kiralcodes.megaplayer.data.EpisodeTitle
+            .label(episode.title, episode.season, episode.number)
+            .let { getString(R.string.season_episode, it.season, it.number) },
         image = cover,
         url = api.episodeUrl(episode.id, episode.containerExtension)
     )

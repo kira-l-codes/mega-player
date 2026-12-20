@@ -1143,6 +1143,56 @@ class ScreenshotTest {
         playerScreen("60-thumb-end", seekAt = "end")
     }
 
+    /**
+     * The series screen with the provider's real title format: one header per season, one line per
+     * episode, and the episode he stopped in marked with how far he got.
+     */
+    private fun seriesScreen(name: String) {
+        val activity = host()
+        val binding = com.kiralcodes.megaplayer.databinding.ActivitySeriesDetailBinding
+            .inflate(activity.layoutInflater)
+        activity.setContentView(binding.root)
+        binding.cover.setImageResource(R.drawable.ic_play)
+        binding.titleText.text = "Breaking Bad ( عائلي )"
+        binding.metaText.text = "Drama, Crime · 2008 · ★ 9.0 · Episodes: 12"
+        binding.plotText.text = "A chemistry teacher with a quiet life and a modest family " +
+            "discovers he is ill, and decides to secure his family's future before his time runs out."
+        val episodes = listOf(
+            com.kiralcodes.megaplayer.data.Episode("1", "Breaking Bad ( عائلي ) - S01E01 - Episode 1", 1, 1, "mp4", null),
+            com.kiralcodes.megaplayer.data.Episode("2", "Breaking Bad ( عائلي ) - S01E02 - Cat's in the Bag", 1, 2, "mp4", null),
+            com.kiralcodes.megaplayer.data.Episode("3", "Breaking Bad ( عائلي ) - S01E03 - And the Bag's in the River", 1, 3, "mp4", null),
+            com.kiralcodes.megaplayer.data.Episode("4", "Breaking Bad ( عائلي ) - S01E04 - Cancer Man", 1, 4, "mp4", null),
+            com.kiralcodes.megaplayer.data.Episode("5", "Breaking Bad ( عائلي ) - S01E05 - Gray Matter", 1, 5, "mp4", null),
+            com.kiralcodes.megaplayer.data.Episode("6", "Breaking Bad ( عائلي ) - S01E06 - Crazy Handful of Nothing", 1, 6, "mp4", null),
+            com.kiralcodes.megaplayer.data.Episode("7", "Breaking Bad ( عائلي ) - S01E07 - A No-Rough-Stuff Type Deal", 1, 7, "mp4", null),
+            com.kiralcodes.megaplayer.data.Episode("8", "Breaking Bad ( عائلي ) - S02E01 - Seven Thirty-Seven", 2, 1, "mp4", null),
+            com.kiralcodes.megaplayer.data.Episode("9", "Breaking Bad ( عائلي ) - S02E02 - Grilled", 2, 2, "mp4", null)
+        )
+        val rows = com.kiralcodes.megaplayer.ui.episodeRows(episodes) { episode ->
+            if (episode.id == "3") com.kiralcodes.megaplayer.data.UserDataStore
+                .Progress(1_140_000L, 2_880_000L)
+            else null
+        }
+        val adapter = com.kiralcodes.megaplayer.ui.EpisodeAdapter { }
+        binding.episodesRecycler.layoutManager = LinearLayoutManager(activity)
+        binding.episodesRecycler.adapter = adapter
+        adapter.submitList(rows)
+        flush()
+        capture(name, binding.root)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-xhdpi")
+    fun seriesEpisodesEnglish() {
+        seriesScreen("66-series-episodes")
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w360dp-h800dp-xhdpi")
+    fun seriesEpisodesArabic() {
+        seriesScreen("67-series-episodes-ar")
+    }
+
     /** The screen Kira sees instead of a silent close, and the report it offers to share. */
     @Test
     @Config(qualifiers = "w360dp-h800dp-xhdpi")
@@ -1278,12 +1328,12 @@ class ScreenshotTest {
             list.addView(view)
         }
         section("Season 1")
-        row("1. The Long Way Round", false)
-        row("2. Two Kinds of Silence", true)
-        row("3. What the River Keeps", false)
+        row("1 · The Long Way Round", false)
+        row("2 · Two Kinds of Silence", true)
+        row("3 · Episode 3", false)
         section("Season 2")
-        row("1. A Door Left Open", false)
-        row("2. The Quiet Part", false)
+        row("1 · A Door Left Open", false)
+        row("2 · Episode 2", false)
         (binding.root as android.widget.FrameLayout).addView(
             sheetView,
             android.widget.FrameLayout.LayoutParams(

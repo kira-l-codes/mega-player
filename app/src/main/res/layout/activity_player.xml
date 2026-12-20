@@ -514,6 +514,14 @@
                 app:icon="@drawable/ic_chevron" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/startOverButton"
+                style="@style/PlayerActionButton"
+                android:layout_marginStart="8dp"
+                android:text="@string/player_start_over"
+                android:visibility="gone"
+                app:icon="@drawable/ic_replay" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/infoButton"
                 style="@style/PlayerActionButton"
                 android:layout_marginStart="8dp"

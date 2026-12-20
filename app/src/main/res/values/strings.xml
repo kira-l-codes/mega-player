@@ -191,6 +191,11 @@
     <string name="player_timeline">Seek, %1$s of %2$s</string>
     <string name="player_brightness_percent">Brightness, %1$d percent</string>
     <string name="player_volume_percent">Volume, %1$d percent</string>
+    <string name="player_start_over">Start over</string>
+    <string name="player_from_start">Playing from the start</string>
+    <string name="season_header">Season %1$d</string>
+    <string name="episode_fallback">Episode %1$d</string>
+    <string name="episode_line">%1$d · %2$s</string>
     <string name="player_episodes">Episodes</string>
     <string name="player_season">Season %1$d</string>
     <string name="player_episode_row">%1$d. %2$s</string>
