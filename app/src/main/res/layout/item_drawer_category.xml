@@ -27,7 +27,9 @@
             android:maxLines="2"
             android:paddingStart="17dp"
             android:paddingEnd="8dp"
+            android:textAlignment="viewStart"
             android:textColor="@color/text"
+            android:textDirection="locale"
             android:textSize="15sp" />
 
         <TextView

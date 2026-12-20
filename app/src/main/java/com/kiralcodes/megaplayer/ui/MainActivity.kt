@@ -322,22 +322,17 @@ class MainActivity : AppCompatActivity() {
 
     /** A chart poster is not a title yet: it may answer to several entries in the catalogue. */
     private fun openTrend(card: TrendCard) {
-        val matches = card.matches
-        if (matches.isEmpty()) return
-        val labels = matches.map { item ->
-            val category = posterCategoryName(item.categoryId)
-            val year = item.subtitle?.takeIf { it.isNotBlank() }
-            listOfNotNull(item.title, year, category)
-                .distinct()
-                .joinToString(" · ")
-        }.toTypedArray()
-        androidx.appcompat.app.AlertDialog.Builder(this, R.style.MegaDialog)
-            .setTitle(getString(R.string.trend_choose, matches.size))
-            .setItems(labels) { _, which ->
-                matches.getOrNull(which)?.let { openPoster(it) }
-            }
-            .setNegativeButton(getString(R.string.close), null)
-            .show()
+        if (card.matches.isEmpty()) return
+        val choices = card.matches.map { item ->
+            TrendChoice(
+                title = listOfNotNull(item.title, item.subtitle?.takeIf { it.isNotBlank() })
+                    .joinToString(" · "),
+                category = posterCategoryName(item.categoryId)
+            )
+        }
+        trendChooser(this, choices.size, choices) { which ->
+            card.matches.getOrNull(which)?.let { openPoster(it) }
+        }
     }
 
     /** The category's own name, for the line under a title in the chooser. */

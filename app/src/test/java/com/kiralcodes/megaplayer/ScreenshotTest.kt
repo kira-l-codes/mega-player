@@ -1351,21 +1351,16 @@ class ScreenshotTest {
         )
         flush()
 
-        // The real dialog, built the way the screen builds it, listing what the catalogue holds.
-        val rows = arrayOf(
-            "Shelter (2026) · BOX OFFICE MOVIES",
-            "Take Shelter · 2011 · ENGLISH 2001-2016",
-            "Gimme Shelter · 2013 · MOVIES DRAMA",
-            "Shelter in Place 2021 · HORROR MOVIES",
-            "Shelter in Place SD · HORROR MOVIES",
-            "Shelter in Place HD · HORROR MOVIES"
+        // The app's own chooser, built by the same function the screen calls.
+        val choices = listOf(
+            com.kiralcodes.megaplayer.ui.TrendChoice("Shelter (2026)", "BOX OFFICE MOVIES"),
+            com.kiralcodes.megaplayer.ui.TrendChoice("Take Shelter · 2011", "ENGLISH 2001-2016"),
+            com.kiralcodes.megaplayer.ui.TrendChoice("Gimme Shelter · 2013", "MOVIES DRAMA"),
+            com.kiralcodes.megaplayer.ui.TrendChoice("Shelter in Place 2021", "HORROR MOVIES"),
+            com.kiralcodes.megaplayer.ui.TrendChoice("Shelter in Place SD", "HORROR MOVIES"),
+            com.kiralcodes.megaplayer.ui.TrendChoice("Shelter in Place HD", "HORROR MOVIES")
         )
-        val dialog = androidx.appcompat.app.AlertDialog.Builder(activity, R.style.MegaDialog)
-            .setTitle(activity.getString(R.string.trend_choose, "6"))
-            .setItems(rows, null)
-            .setNegativeButton(activity.getString(R.string.close), null)
-            .create()
-        dialog.show()
+        val dialog = com.kiralcodes.megaplayer.ui.trendChooser(activity, choices.size, choices) { }
 
         val metrics = activity.resources.displayMetrics
         val width = metrics.widthPixels

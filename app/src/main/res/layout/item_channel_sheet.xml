@@ -31,7 +31,9 @@
         android:ellipsize="end"
         android:includeFontPadding="false"
         android:maxLines="1"
+        android:textAlignment="viewStart"
         android:textColor="@color/text"
+        android:textDirection="locale"
         android:textSize="15sp" />
 
     <TextView

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.9 — 2026-12-21
+
+- The chooser's rows mirror in Arabic. Each row is now the app's own two-line row - the entry, then
+  the category under it - aligned to the reading edge of the layout, so in Arabic the text sits on
+  the right like the title above it, instead of against the left edge as it did.
+- The channel panel's rows and the category drawer's rows were checked the same way and now state
+  their alignment and text direction explicitly, so no list in the app depends on a default that
+  happens to be right.
+
 ## 0.7.8 — 2026-12-21
 
 - The chooser is in the app's own colours: a dark panel with amber actions instead of the grey
