@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.8 — 2026-12-21
+
+- The chooser is in the app's own colours: a dark panel with amber actions instead of the grey
+  Material dialog, so it reads as part of Mega Player rather than a system prompt.
+- Nothing else changed. "Top rated" and every other label this work touched already had an Arabic
+  resource; the English label in the earlier capture came from the capture's own fixture, which now
+  reads the app's string too.
+
 ## 0.7.7 — 2026-12-21
 
 - Trending on Apple TV: a row at the top of Movies and Series, filled from Apple's public storefront

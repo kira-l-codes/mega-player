@@ -331,7 +331,7 @@ class MainActivity : AppCompatActivity() {
                 .distinct()
                 .joinToString(" · ")
         }.toTypedArray()
-        androidx.appcompat.app.AlertDialog.Builder(this)
+        androidx.appcompat.app.AlertDialog.Builder(this, R.style.MegaDialog)
             .setTitle(getString(R.string.trend_choose, matches.size))
             .setItems(labels) { _, which ->
                 matches.getOrNull(which)?.let { openPoster(it) }

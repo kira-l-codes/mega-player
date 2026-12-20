@@ -1276,7 +1276,7 @@ class ScreenshotTest {
             listOf(
                 HomeItem.Header(activity.getString(R.string.trend_now), null),
                 HomeItem.PosterRow(chart.map { it.poster }),
-                HomeItem.Header("Top rated", null, 24),
+                HomeItem.Header(activity.getString(R.string.top_rated), null, 24),
                 HomeItem.PosterRow(posters(6, series = false)),
                 HomeItem.Header("BOX OFFICE MOVIES", null, 701),
                 HomeItem.PosterRow(posters(6, series = false)),
@@ -1298,6 +1298,116 @@ class ScreenshotTest {
         }
         flush()
         capture(name, binding.root)
+    }
+
+    /** The chooser: one chart title, every catalogue entry that answers to it, with its category. */
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-xhdpi")
+    fun trendChooserEnglish() {
+        chooser("73-trend-chooser")
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w360dp-h800dp-xhdpi")
+    fun trendChooserArabic() {
+        chooser("74-trend-chooser-ar")
+    }
+
+    private fun chooser(name: String) {
+        val activity = host()
+        val binding = ActivityMainBinding.inflate(activity.layoutInflater)
+        activity.setContentView(binding.root)
+        binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
+        binding.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
+        simulateBars(binding.root)
+        binding.accountChip.text = "kira20262"
+        binding.progress.visibility = View.GONE
+        binding.countText.visibility = View.GONE
+        artworkHero(binding, "حريم السلطان - مترجم", "2011 · دراما، حركة ومغامرة")
+
+        val adapter = HomeAdapter(
+            onChannel = {},
+            onPoster = {},
+            onResume = {},
+            onSeeAll = {},
+            onBack = {},
+            isFavourite = { false },
+            onFavourite = {}
+        )
+        binding.contentRecycler.layoutManager = LinearLayoutManager(activity)
+        binding.contentRecycler.adapter = adapter
+        adapter.submit(
+            listOf(
+                HomeItem.Header(activity.getString(R.string.trend_now), null),
+                HomeItem.PosterRow(
+                    listOf(
+                        com.kiralcodes.megaplayer.ui.TrendCard(
+                            "Shelter", 2026, null, false,
+                            listOf(PosterItem("1", "Shelter (2026)", null, "2026", false, "box"))
+                        ).poster
+                    )
+                )
+            )
+        )
+        flush()
+
+        // The real dialog, built the way the screen builds it, listing what the catalogue holds.
+        val rows = arrayOf(
+            "Shelter (2026) · BOX OFFICE MOVIES",
+            "Take Shelter · 2011 · ENGLISH 2001-2016",
+            "Gimme Shelter · 2013 · MOVIES DRAMA",
+            "Shelter in Place 2021 · HORROR MOVIES",
+            "Shelter in Place SD · HORROR MOVIES",
+            "Shelter in Place HD · HORROR MOVIES"
+        )
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(activity, R.style.MegaDialog)
+            .setTitle(activity.getString(R.string.trend_choose, "6"))
+            .setItems(rows, null)
+            .setNegativeButton(activity.getString(R.string.close), null)
+            .create()
+        dialog.show()
+
+        val metrics = activity.resources.displayMetrics
+        val width = metrics.widthPixels
+        val height = metrics.heightPixels
+        binding.root.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+        )
+        binding.root.layout(0, 0, width, height)
+        flush(4)
+
+        val panel = dialog.window!!.decorView
+        // The dialog's list arrives with a height taken from a window it has not been laid out in;
+        // let it wrap its rows so the capture shows every match.
+        panel.findViewById<android.widget.ListView>(android.R.id.list)?.let { list ->
+            list.layoutParams = list.layoutParams.also {
+                it.height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            }
+        }
+        panel.measure(
+            View.MeasureSpec.makeMeasureSpec((width * 0.94f).toInt(), View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec((height * 0.8f).toInt(), View.MeasureSpec.AT_MOST)
+        )
+        panel.layout(0, 0, panel.measuredWidth, panel.measuredHeight)
+        flush(4)
+
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(0xFF0B0D12.toInt())
+        binding.root.draw(canvas)
+        canvas.drawColor(0x99000000.toInt())
+        canvas.save()
+        canvas.translate((width - panel.measuredWidth) / 2f, (height - panel.measuredHeight) / 2.6f)
+        panel.draw(canvas)
+        canvas.restore()
+
+        val dir = File("build/screenshots").apply { mkdirs() }
+        FileOutputStream(File(dir, "$name.png")).use {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        println("SCREENSHOT $name -> ${File(dir, "$name.png").absolutePath}")
+        dialog.dismiss()
     }
 
     /** The Series tab: the Continue watching card opens the show, so it carries no play badge. */

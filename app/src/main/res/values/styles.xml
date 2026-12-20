@@ -37,6 +37,19 @@
         <item name="iconTint">@color/text</item>
     </style>
 
+    <!-- Dialogs in the app's own colours: a grey Material panel on a dark screen reads as a bug. -->
+    <style name="MegaDialog" parent="ThemeOverlay.MaterialComponents.Dialog.Alert">
+        <item name="colorSurface">@color/surface</item>
+        <item name="colorOnSurface">@color/text</item>
+        <item name="colorPrimary">@color/accent</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorSecondary">@color/text_dim</item>
+        <item name="android:windowBackground">@drawable/bg_sheet</item>
+        <item name="android:colorBackground">@color/surface</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="textAllCaps">false</item>
+    </style>
+
     <style name="NavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
         <item name="android:color">@android:color/transparent</item>
     </style>
