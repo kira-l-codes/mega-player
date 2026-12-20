@@ -232,3 +232,14 @@ all of those. The handler writes the report and starts the crash screen in its o
 screen that explains a crash does not need the process that just died, and every step of the handler
 is guarded so it cannot fail while failing. Nothing is uploaded: the report leaves the phone only
 when he shares it.
+
+Engine callbacks are not main-thread callbacks. libmpv reports its events from its own handler
+thread, so every engine callback that can touch a view goes through one hop that runs inline when it
+is already on the main thread and posts when it is not. This was learned the hard way: a live
+channel that ExoPlayer refused and MPV then failed to open crashed the app with
+CalledFromWrongThreadException from deep inside ViewRootImpl.requestLayout, and the report could not
+name our own frame because the framework frames had filled it.
+
+The crash report keeps the app's own frames first. A framework stack can be thirty frames deep before
+it reaches our code, and the innermost frame under com.kiralcodes is the only one that says where to
+look, so our frames are kept whole and the rest fill what is left.
