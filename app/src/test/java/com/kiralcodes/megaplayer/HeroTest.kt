@@ -30,6 +30,8 @@ import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -224,6 +226,28 @@ class HeroTest {
         idle()
     }
 
+    /** Lays the screen out so a child's position on screen is real, then taps it. */
+    private fun tap(activity: MainActivity, view: View) {
+        val root = activity.window.decorView
+        val width = activity.resources.displayMetrics.widthPixels
+        val height = activity.resources.displayMetrics.heightPixels
+        forceAll(root)
+        root.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+        )
+        root.layout(0, 0, width, height)
+        idle()
+        val where = IntArray(2)
+        view.getLocationOnScreen(where)
+        val x = where[0] + view.width / 2f
+        val y = where[1] + view.height / 2f
+        val down = SystemClock.uptimeMillis()
+        root.dispatchTouchEvent(MotionEvent.obtain(down, down, MotionEvent.ACTION_DOWN, x, y, 0))
+        root.dispatchTouchEvent(MotionEvent.obtain(down, down + 60, MotionEvent.ACTION_UP, x, y, 0))
+        idle()
+    }
+
     private fun swipe(activity: MainActivity, towardsEnd: Boolean = true) {
         val hero = activity.findViewById<View>(R.id.hero)
         val down = SystemClock.uptimeMillis()
@@ -401,6 +425,51 @@ class HeroTest {
     }
 
     /** Before and after a real drag through the window: the evidence that a gesture turns it. */
+    /** A tap is not a swipe: Play still reaches the button and opens the player. */
+    @Test
+    fun aTapOnPlayOpensThePlayer() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        openMovies(activity)
+        tap(activity, activity.findViewById(R.id.playButton))
+        val started = shadowOf(activity).nextStartedActivity
+        assertNotNull("a tap on Play opened something", started)
+        assertEquals(
+            "the player opened",
+            com.kiralcodes.megaplayer.ui.PlayerActivity::class.java.name,
+            started.component?.className
+        )
+    }
+
+    /** And a tap on Details still opens the title's own page. */
+    @Test
+    fun aTapOnDetailsOpensTheTitlePage() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        openMovies(activity)
+        tap(activity, activity.findViewById(R.id.detailsButton))
+        val started = shadowOf(activity).nextStartedActivity
+        assertNotNull("a tap on Details opened something", started)
+        assertEquals(
+            "the title's page opened",
+            com.kiralcodes.megaplayer.ui.MovieDetailActivity::class.java.name,
+            started.component?.className
+        )
+    }
+
+    /** A tap on the artwork has no action of its own and must not turn the slide either. */
+    @Test
+    fun aTapOnTheArtworkDoesNothing() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        openMovies(activity)
+        val first = title(activity)
+        val root = activity.window.decorView
+        val down = SystemClock.uptimeMillis()
+        root.dispatchTouchEvent(MotionEvent.obtain(down, down, MotionEvent.ACTION_DOWN, 300f, 200f, 0))
+        root.dispatchTouchEvent(MotionEvent.obtain(down, down + 60, MotionEvent.ACTION_UP, 300f, 200f, 0))
+        idle()
+        assertNull("a tap on the artwork opened nothing", shadowOf(activity).nextStartedActivity)
+        assertEquals("a tap on the artwork left the slide alone", first, title(activity))
+    }
+
     @Test
     fun captureBeforeAndAfterARealSwipe() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
