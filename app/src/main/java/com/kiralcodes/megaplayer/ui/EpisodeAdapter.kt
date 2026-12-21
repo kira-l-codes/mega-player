@@ -41,7 +41,13 @@ class EpisodeAdapter(
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val row = getItem(position)) {
             is EpisodeRow.Season -> (holder as SeasonHolder).bind(row)
-            is EpisodeRow.Item -> (holder as EpisodeHolder).bind(row.label, row.episode, row.progress)
+            is EpisodeRow.Item -> (holder as EpisodeHolder).bind(
+                row.label,
+                row.episode,
+                row.progress,
+                row.finished,
+                row.next
+            )
         }
     }
 
@@ -72,7 +78,13 @@ class EpisodeAdapter(
         private val binding: ItemEpisodeBinding,
         private val onClick: (Episode) -> Unit
     ) : RecyclerView.ViewHolder(binding.root) {
-        fun bind(label: EpisodeLabel, episode: Episode, progress: UserDataStore.Progress?) {
+        fun bind(
+            label: EpisodeLabel,
+            episode: Episode,
+            progress: UserDataStore.Progress?,
+            finished: Boolean = false,
+            next: Boolean = false
+        ) {
             val context = binding.root.context
             val name = episodeName(context, label)
             val current = progress != null
@@ -84,7 +96,9 @@ class EpisodeAdapter(
                 context.getColor(if (current) R.color.on_accent else R.color.accent)
             )
             binding.title.text = name
-            binding.title.setTextColor(context.getColor(R.color.text))
+            binding.title.setTextColor(
+                context.getColor(if (finished && !current) R.color.text_dim else R.color.text)
+            )
             binding.title.setTypeface(
                 null,
                 if (current) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL
@@ -92,8 +106,13 @@ class EpisodeAdapter(
             binding.progress.visibility = if (current) View.VISIBLE else View.GONE
             if (progress != null) binding.progress.progress = (progress.fraction * 1000).toInt()
 
-            // One trailing line: how much is left when he stopped in it, otherwise how long it runs.
-            val trailing = if (progress != null) {
+            // One trailing line: where he stopped in it, then what is next, then what is done,
+            // otherwise how long it runs.
+            val trailing = if (next && progress == null && !finished) {
+                context.getString(R.string.next_episode)
+            } else if (finished && progress == null) {
+                context.getString(R.string.watched)
+            } else if (progress != null) {
                 context.resources.getQuantityString(
                     R.plurals.minutes_left,
                     minutesLeft(progress),
@@ -107,7 +126,13 @@ class EpisodeAdapter(
             } else {
                 binding.watched.text = trailing
                 binding.watched.setTextColor(
-                    context.getColor(if (current) R.color.accent else R.color.text_dim)
+                    context.getColor(
+                        when {
+                            current -> R.color.accent
+                            next -> R.color.accent
+                            else -> R.color.text_dim
+                        }
+                    )
                 )
                 binding.watched.visibility = View.VISIBLE
             }

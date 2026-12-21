@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.13.0 — 2026-12-21
+
+- Continue watching holds one card per show, not one per episode: the episode watched last stands
+  for the show, with its own progress, and the row is still ordered by when you last watched. A film
+  is still one card of its own.
+- Opening a show lands on where you got to: the page opens the season holding your episode, scrolls
+  to it, marks it with its progress, marks the episode straight after it as Next, and marks the ones
+  that ran to the credits as Watched.
+- A show's hero no longer collapses to a bare title. When the panel sends no rating, genre or
+  synopsis for a show, the facts line is filled with what is known: the episode you stopped in, the
+  time left on it, and how many episodes the show has. A show's genre and synopsis are read from the
+  panel once and kept on the phone, the same way a film's are.
+
 ## 0.12.2 — 2026-12-21
 
 - The hero turns by hand again. The drag was being lost before it reached the hero: nothing under

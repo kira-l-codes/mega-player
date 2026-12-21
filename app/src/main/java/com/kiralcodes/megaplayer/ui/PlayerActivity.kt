@@ -660,9 +660,10 @@ class PlayerActivity : AppCompatActivity() {
                     url = api.episodeUrl(episode.id, episode.containerExtension)
                 )
 
-            episodeRows(detail.episodes) { episode ->
-                userData?.progress("episode:" + episode.id)
-            }.forEach { row ->
+            episodeRows(
+                detail.episodes,
+                progress = { episode -> userData?.progress("episode:" + episode.id) }
+            ).forEach { row ->
                 if (row is EpisodeRow.Season) {
                     section(getString(R.string.season_header, num(row.season)))
                     return@forEach

@@ -47,6 +47,9 @@ class HomeAdapter(
 
     private val items = ArrayList<HomeItem>()
 
+    /** What the screen is showing, for the tests that check a row's contents. */
+    internal fun shown(): List<HomeItem> = items.toList()
+
     fun submit(list: List<HomeItem>) {
         items.clear()
         items.addAll(list)

@@ -15,7 +15,11 @@ sealed class EpisodeRow {
     data class Item(
         val episode: Episode,
         val label: EpisodeLabel,
-        val progress: UserDataStore.Progress? = null
+        val progress: UserDataStore.Progress? = null,
+        /** Ran to the credits: done, and the list says so. */
+        val finished: Boolean = false,
+        /** The episode straight after the one he stopped in: where he goes next. */
+        val next: Boolean = false
     ) : EpisodeRow()
 }
 
@@ -28,7 +32,9 @@ sealed class EpisodeRow {
 fun episodeRows(
     episodes: List<Episode>,
     open: Set<Int>? = null,
-    progress: (Episode) -> UserDataStore.Progress? = { null }
+    progress: (Episode) -> UserDataStore.Progress? = { null },
+    finished: (Episode) -> Boolean = { false },
+    next: (Episode) -> Boolean = { false }
 ): List<EpisodeRow> {
     val labelled = episodes.map { it to EpisodeTitle.label(it.title, it.season, it.number) }
     val out = ArrayList<EpisodeRow>(episodes.size + 4)
@@ -39,7 +45,15 @@ fun episodeRows(
             out.add(EpisodeRow.Season(season, group.size, expanded))
             if (!expanded) return@forEach
             group.sortedBy { it.second.number }.forEach { (episode, label) ->
-                out.add(EpisodeRow.Item(episode, label, progress(episode)))
+                out.add(
+                    EpisodeRow.Item(
+                        episode = episode,
+                        label = label,
+                        progress = progress(episode),
+                        finished = finished(episode),
+                        next = next(episode)
+                    )
+                )
             }
         }
     return out

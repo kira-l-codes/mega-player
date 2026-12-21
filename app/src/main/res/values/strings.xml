@@ -235,6 +235,9 @@
     <string name="player_speed">Speed</string>
     <string name="player_live_paused">Paused · Resume live</string>
     <string name="player_next_episode">Next episode</string>
+    <string name="next_episode">Next</string>
+    <string name="watched">Watched</string>
+    <string name="episodes_count">%1$s episodes</string>
     <string name="player_prev_channel">Previous channel</string>
     <string name="player_next_channel">Next channel</string>
     <string name="lock_landscape">Lock the player to landscape</string>

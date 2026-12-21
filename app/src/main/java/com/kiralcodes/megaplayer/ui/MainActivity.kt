@@ -1102,11 +1102,18 @@ class MainActivity : AppCompatActivity() {
             Section.MOVIES -> "movie"
             Section.SERIES -> "episode"
         }
-        return userData.recents()
-            .filter { it.type == type }
-            .filter { section == Section.LIVE || it.resumable }
-            .take(cap)
-            .map { recent ->
+        val seenShows = HashSet<String>()
+        val out = ArrayList<WideCard>(cap)
+        for (recent in userData.recents()) {
+            if (recent.type != type) continue
+            if (section != Section.LIVE && !recent.resumable) continue
+            // A show he is two episodes into is one card, not two: the episode he watched last
+            // stands for the show, with its own progress. A film is always its own card.
+            if (recent.type == "episode") {
+                val show = recent.seriesId?.takeIf { it.isNotBlank() } ?: recent.title
+                if (!seenShows.add(show)) continue
+            }
+            out.add(
                 WideCard(
                     type = recent.type,
                     id = recent.id,
@@ -1118,7 +1125,10 @@ class MainActivity : AppCompatActivity() {
                     showProgress = section != Section.LIVE,
                     seriesId = recent.seriesId
                 )
-            }
+            )
+            if (out.size >= cap) break
+        }
+        return out
     }
 
     private fun subtitleFor(recent: Recent): String? {
@@ -1750,7 +1760,11 @@ class MainActivity : AppCompatActivity() {
                     channel = null,
                     poster = poster,
                     card = card,
-                    facts = factsOf(poster),
+                    facts = if (poster.isSeries) {
+                        seriesFacts(poster, seriesId = card.seriesId)
+                    } else {
+                        factsOf(poster)
+                    },
                     plot = poster.plot,
                     progress = card.progress,
                     resumeMinutes = recent?.let { minutesLeft(it) } ?: 0
@@ -1768,6 +1782,30 @@ class MainActivity : AppCompatActivity() {
         return out
     }
 
+    /**
+     * A show often comes without a rating or a genre, which would leave the hero a bare title. What
+     * is always known is filled in instead: where he stopped in it, how much is left, and how many
+     * episodes the show has.
+     */
+    private fun seriesFacts(poster: PosterItem, seriesId: String? = null): List<String> {
+        val out = ArrayList(factsOf(poster))
+        val show = seriesId?.takeIf { it.isNotBlank() } ?: poster.id
+        val recent = userData.recents()
+            .firstOrNull { it.type == "episode" && it.seriesId == show }
+        if (recent != null) {
+            val where = withoutTimeLeft(this, recent.subtitle)
+            if (!where.isNullOrBlank()) out.add(where)
+            val minutes = minutesLeft(recent)
+            if (minutes > 0) out.add(resumeText(minutes))
+        }
+        val count = seriesCount(show)
+        if (count > 0) out.add(getString(R.string.episodes_count, num(count)))
+        return out
+    }
+
+    private fun seriesCount(id: String): Int =
+        heroInfoPrefs().getString("s:" + id, null)?.split('\u0001')?.getOrNull(2)?.toIntOrNull() ?: 0
+
     private fun featuredOf(poster: PosterItem): Featured {
         val recent = userData.recents().firstOrNull { it.key == poster.key }
         val filled = withHeroInfo(poster)
@@ -1778,7 +1816,7 @@ class MainActivity : AppCompatActivity() {
             isLive = false,
             channel = null,
             poster = filled,
-            facts = factsOf(filled),
+            facts = if (filled.isSeries) seriesFacts(filled) else factsOf(filled),
             plot = filled.plot,
             progress = recent?.progress ?: 0f,
             resumeMinutes = recent?.let { minutesLeft(it) } ?: 0
@@ -1808,7 +1846,15 @@ class MainActivity : AppCompatActivity() {
     private fun heroInfoPrefs() = getSharedPreferences("mega_hero_$accountKey", MODE_PRIVATE)
 
     private fun withHeroInfo(poster: PosterItem): PosterItem {
-        if (poster.isSeries || !poster.genre.isNullOrBlank()) return poster
+        if (poster.isSeries) {
+            val raw = heroInfoPrefs().getString("s:" + poster.id, null) ?: return poster
+            val parts = raw.split('\u0001')
+            return poster.copy(
+                genre = parts.getOrNull(0)?.ifBlank { null } ?: poster.genre,
+                plot = parts.getOrNull(1)?.ifBlank { null } ?: poster.plot
+            )
+        }
+        if (!poster.genre.isNullOrBlank()) return poster
         val raw = heroInfoPrefs().getString(poster.id, null) ?: return poster
         val parts = raw.split('\u0001')
         return poster.copy(
@@ -1828,7 +1874,13 @@ class MainActivity : AppCompatActivity() {
     private fun ensureHeroInfo() {
         if (heroInfoLoading) return
         val wanted = heroItems.mapNotNull { it.poster }
-            .filter { !it.isSeries && it.genre.isNullOrBlank() && heroInfoPrefs().getString(it.id, null) == null }
+            .filter { poster ->
+                if (poster.isSeries) {
+                    heroInfoPrefs().getString("s:" + poster.id, null) == null
+                } else {
+                    poster.genre.isNullOrBlank() && heroInfoPrefs().getString(poster.id, null) == null
+                }
+            }
             .distinctBy { it.id }
         println("HEROINFO wanted=" + wanted.map { it.id })
         if (wanted.isEmpty()) return

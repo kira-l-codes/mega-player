@@ -1482,11 +1482,14 @@ class ScreenshotTest {
             com.kiralcodes.megaplayer.data.Episode("3", "Show - S01E03 - Episode 3", 1, 3, "mp4", null),
             com.kiralcodes.megaplayer.data.Episode("4", "Show - S02E01 - A Door Left Open", 2, 1, "mp4", null)
         )
-        com.kiralcodes.megaplayer.ui.episodeRows(episodes) { episode ->
-            if (episode.id == "2") com.kiralcodes.megaplayer.data.UserDataStore
-                .Progress(1_140_000L, 2_880_000L)
-            else null
-        }.forEach { episodeRow ->
+        com.kiralcodes.megaplayer.ui.episodeRows(
+            episodes,
+            progress = { episode ->
+                if (episode.id == "2") com.kiralcodes.megaplayer.data.UserDataStore
+                    .Progress(1_140_000L, 2_880_000L)
+                else null
+            }
+        ).forEach { episodeRow ->
             if (episodeRow is com.kiralcodes.megaplayer.ui.EpisodeRow.Season) {
                 val view = activity.layoutInflater.inflate(R.layout.item_sheet_section, list, false)
                 view.findViewById<android.widget.TextView>(R.id.sectionName).text =
@@ -1648,11 +1651,14 @@ class ScreenshotTest {
             com.kiralcodes.megaplayer.data.Episode("4", "Show - S02E01 - A Door Left Open", 2, 1, "mp4", null),
             com.kiralcodes.megaplayer.data.Episode("5", "Show - S02E02 - Episode 2", 2, 2, "mp4", null)
         )
-        com.kiralcodes.megaplayer.ui.episodeRows(episodes) { episode ->
-            if (episode.id == "2") com.kiralcodes.megaplayer.data.UserDataStore
-                .Progress(1_140_000L, 2_880_000L)
-            else null
-        }.forEach { episodeRow ->
+        com.kiralcodes.megaplayer.ui.episodeRows(
+            episodes,
+            progress = { episode ->
+                if (episode.id == "2") com.kiralcodes.megaplayer.data.UserDataStore
+                    .Progress(1_140_000L, 2_880_000L)
+                else null
+            }
+        ).forEach { episodeRow ->
             if (episodeRow is com.kiralcodes.megaplayer.ui.EpisodeRow.Season) {
                 section(activity.getString(R.string.season_header, com.kiralcodes.megaplayer.ui.num(episodeRow.season)))
             } else {

@@ -6,7 +6,7 @@ movies and series on your phone.
 Mega Player ships no content and is not affiliated with any provider. You need your own
 subscription: the app asks for the server address, username and password you were given.
 
-## What works today (0.12.2)
+## What works today (0.13.0)
 
 - Several Xtream accounts on one phone: add them with a connection test, switch from the profile
   menu, edit or remove them. Each account keeps its own catalogue, favourites and resume positions.
@@ -37,8 +37,8 @@ subscription: the app asks for the server address, username and password you wer
   own four rows (Favorites List, Trend Now, Recently Added, Recently Watched, each with its count)
   and every category with its item count. The header names the category you are in, and every
   category keeps its own scroll position. Arabic rows mirror to the right edge.
-- Home rows on every tab: Continue watching with a progress bar per title that reopens at the saved
-  second, Trending on Apple TV (the storefront chart filtered to the titles the catalogue holds,
+- Home rows on every tab: Continue watching, one card per show with the episode you watched last
+  and its progress, each reopening at the saved second, Trending on Apple TV (the storefront chart filtered to the titles the catalogue holds,
   read once a day and kept on the phone), Recently added and Top rated, each with See All. The
   trending row never disappears: when the chart cannot be read it says so and offers a tap to try
   again.

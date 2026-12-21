@@ -124,11 +124,26 @@ class SeriesDetailActivity : AppCompatActivity() {
     }
 
     private fun renderEpisodes() {
-        episodeAdapter.submitList(
-            episodeRows(episodes, openSeasons) { episode ->
-                userData?.progress("episode:" + episode.id)
-            }
+        val store = userData
+        val resume = resumeTarget()?.first
+        val after = resume?.let { stopped ->
+            episodes.getOrNull(episodes.indexOfFirst { it.id == stopped.id } + 1)
+        }
+        val rows = episodeRows(
+            episodes = episodes,
+            open = openSeasons,
+            progress = { episode -> store?.progress("episode:" + episode.id) },
+            finished = { episode -> store?.isFinished("episode:" + episode.id) == true },
+            next = { episode -> after != null && episode.id == after.id }
         )
+        episodeAdapter.submitList(rows)
+        // Opening the show lands on the episode he stopped in, so he never hunts for it.
+        if (resume != null) {
+            val index = rows.indexOfFirst { it is EpisodeRow.Item && it.episode.id == resume.id }
+            if (index >= 0) {
+                binding.episodesRecycler.post { binding.episodesRecycler.scrollToPosition(index) }
+            }
+        }
     }
 
     private fun toggleSeason(season: Int) {

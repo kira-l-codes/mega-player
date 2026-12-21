@@ -260,6 +260,9 @@
     <string name="player_speed">السرعة</string>
     <string name="player_live_paused">متوقف مؤقتاً · العودة إلى البث</string>
     <string name="player_next_episode">الحلقة التالية</string>
+    <string name="next_episode">التالي</string>
+    <string name="watched">شوهدت</string>
+    <string name="episodes_count">%1$s حلقة</string>
     <string name="player_prev_channel">القناة السابقة</string>
     <string name="player_next_channel">القناة التالية</string>
     <string name="lock_landscape">تثبيت المشغل على الوضع الأفقي</string>
