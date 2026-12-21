@@ -123,7 +123,14 @@
     <string name="recently_added">أُضيف حديثًا</string>
     <string name="top_rated">الأعلى تقييمًا</string>
     <string name="favourite">المفضلة</string>
-    <string name="minutes_left">بقي %1$s دقيقة</string>
+    <plurals name="minutes_left">
+        <item quantity="zero">بقي %1$s دقيقة</item>
+        <item quantity="one">بقيت دقيقة</item>
+        <item quantity="two">بقيت دقيقتان</item>
+        <item quantity="few">بقيت %1$s دقائق</item>
+        <item quantity="many">بقي %1$s دقيقة</item>
+        <item quantity="other">بقي %1$s دقيقة</item>
+    </plurals>
     <string name="search_no_results">لا نتائج لـ \"%1$s\".</string>
 
     <string name="accounts">الحسابات</string>

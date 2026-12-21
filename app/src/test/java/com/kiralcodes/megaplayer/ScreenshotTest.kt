@@ -1179,7 +1179,7 @@ class ScreenshotTest {
         binding.resumeButton.text = activity.getString(
             R.string.resume_episode,
             activity.getString(R.string.season_episode, "1", "3"),
-            activity.getString(R.string.minutes_left, "29")
+            activity.resources.getQuantityString(R.plurals.minutes_left, 29, "29")
         )
         binding.resumeButton.visibility = View.VISIBLE
         flush()

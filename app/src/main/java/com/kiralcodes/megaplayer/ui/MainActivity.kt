@@ -988,7 +988,7 @@ class MainActivity : AppCompatActivity() {
     private fun subtitleFor(recent: Recent): String? {
         val minutes = ((recent.durationMs - recent.positionMs) / 60_000L).toInt()
         val left = if (recent.durationMs > 0L && minutes > 0) {
-            getString(R.string.minutes_left, num(minutes))
+            resources.getQuantityString(R.plurals.minutes_left, minutes, num(minutes))
         } else {
             null
         }
@@ -1199,6 +1199,18 @@ class MainActivity : AppCompatActivity() {
             return out
         }
 
+        // A picked category is the screen: its own titles, from the first one, not the tab's home
+        // rows with the section somewhere below the fold.
+        if ((tab.selected ?: ALL) != ALL) {
+            out.add(HomeItem.Header(currentTitle(tab), null))
+            if (section == Section.LIVE) {
+                channelsOf(tab).take(shown).forEach { out.add(HomeItem.ChannelLine(it)) }
+            } else {
+                sortedPosters(tab).take(shown).forEach { out.add(HomeItem.PosterCell(it)) }
+            }
+            return out
+        }
+
         val key = seeAll
         if (key != null) {
             out.add(HomeItem.Back(rowTitle(key)))
@@ -1363,7 +1375,8 @@ class MainActivity : AppCompatActivity() {
      * heading on the screen.
      */
     private fun applyHeroMode() {
-        val compact = seeAll != null || pinned != null
+        val noArt = featuredPoster?.image.isNullOrBlank() && featuredChannel?.icon.isNullOrBlank()
+        val compact = seeAll != null || pinned != null || noArt
         val height = if (compact) {
             (56 * resources.displayMetrics.density).toInt() + statusBarHeight()
         } else {

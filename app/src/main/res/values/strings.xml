@@ -111,7 +111,10 @@
     <string name="recently_added">Recently added</string>
     <string name="top_rated">Top rated</string>
     <string name="favourite">Favourite</string>
-    <string name="minutes_left">%1$s min left</string>
+    <plurals name="minutes_left">
+        <item quantity="one">%1$s min left</item>
+        <item quantity="other">%1$s min left</item>
+    </plurals>
     <string name="search_no_results">Nothing matches \"%1$s\".</string>
 
     <string name="accounts">Accounts</string>

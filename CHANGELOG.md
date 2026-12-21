@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.1 — 2026-12-21
+
+- A category opened from the strip is that category's own screen: its titles from the first row,
+  instead of the tab's home rows with the section somewhere below the fold.
+- A hero with no artwork folds to the top bar instead of standing at full height as a black block.
+  Every screen now opens on its heading, whatever the featured title's artwork is.
+- Arabic "minutes left" follows the number: "بقيت 9 دقائق" for three to ten, "بقي 12 دقيقة" above
+  that, "بقيت دقيقة" for one. The same plural is used everywhere the time left is printed: the home
+  rows, the show's page, the episode list and the player's sheet.
+
 ## 0.9.0 — 2026-12-21
 
 - A category strip across the top of every browse screen: one line of the drawer's own sections,

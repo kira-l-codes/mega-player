@@ -152,7 +152,11 @@ class SeriesDetailActivity : AppCompatActivity() {
         binding.resumeButton.text = getString(
             R.string.resume_episode,
             getString(R.string.season_episode, num(label.season), num(label.number)),
-            getString(R.string.minutes_left, num(minutesLeft(progress)))
+            resources.getQuantityString(
+                R.plurals.minutes_left,
+                minutesLeft(progress),
+                num(minutesLeft(progress))
+            )
         )
         binding.resumeButton.setOnClickListener { openEpisode(episode) }
         binding.resumeButton.visibility = View.VISIBLE

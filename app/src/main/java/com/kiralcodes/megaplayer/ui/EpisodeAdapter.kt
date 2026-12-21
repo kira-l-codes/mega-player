@@ -94,7 +94,11 @@ class EpisodeAdapter(
 
             // One trailing line: how much is left when he stopped in it, otherwise how long it runs.
             val trailing = if (progress != null) {
-                context.getString(R.string.minutes_left, num(minutesLeft(progress)))
+                context.resources.getQuantityString(
+                    R.plurals.minutes_left,
+                    minutesLeft(progress),
+                    num(minutesLeft(progress))
+                )
             } else {
                 episodeLength(context, episode.duration)
             }

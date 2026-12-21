@@ -90,5 +90,9 @@ fun minutesLeft(progress: UserDataStore.Progress): Int {
 fun episodeSheetLine(context: Context, row: EpisodeRow.Item): String {
     val line = episodeLine(context, row.label)
     val progress = row.progress ?: return line
-    return line + " · " + context.getString(R.string.minutes_left, num(minutesLeft(progress)))
+    return line + " · " + context.resources.getQuantityString(
+        R.plurals.minutes_left,
+        minutesLeft(progress),
+        num(minutesLeft(progress))
+    )
 }

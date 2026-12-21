@@ -63,7 +63,7 @@ fun startWideTap(context: Context, tap: WideTap): Boolean = when (tap) {
  */
 internal fun withoutTimeLeft(context: Context, text: String?): String? {
     if (text.isNullOrBlank()) return null
-    val template = context.getString(R.string.minutes_left, 0)
+    val template = context.resources.getQuantityString(R.plurals.minutes_left, 0, "0")
     val pattern = Regex("^" + Regex.escape(template).replace("0", "\\E\\d+\\Q") + "$")
     val kept = text.split(" · ").filterNot { pattern.matches(it.trim()) }
     return kept.joinToString(" · ").ifBlank { null }
