@@ -265,6 +265,39 @@ class StructureTest {
         assertEquals(3, names.size)
     }
 
+    private fun openContinueList(activity: MainActivity, content: RecyclerView) {
+        waitFor("the continue row") { items(content).any { it is HomeItem.Resumes } }
+        val at = items(content).indexOfFirst { it is HomeItem.Header && it.seeAllKey == "continue" }
+        if (at < 0) fail("no continue header")
+        layout(content)
+        content.findViewHolderForAdapterPosition(at)?.itemView
+            ?.findViewById<TextView>(R.id.seeAll)?.performClick()
+        idle()
+        waitFor("the continue list") { items(content).firstOrNull() is HomeItem.Back }
+        layout(content)
+    }
+
+    @Test
+    fun captureContinueList() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val content = activity.findViewById<RecyclerView>(R.id.contentRecycler)
+        seed(activity)
+        openMoviesHome(activity, content)
+        openContinueList(activity, content)
+        capture(activity, "102-continue-list")
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w360dp-h800dp-xhdpi")
+    fun captureContinueListArabic() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val content = activity.findViewById<RecyclerView>(R.id.contentRecycler)
+        seed(activity)
+        openMoviesHome(activity, content)
+        openContinueList(activity, content)
+        capture(activity, "103-continue-list-ar")
+    }
+
     @Test
     fun captureHome() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()

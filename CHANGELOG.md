@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.1 — 2026-12-21
+
+- A row's own list is the app's own grid, not one giant column. Continue watching, Favorites List,
+  Recently watched and every See All draw the same poster-sized card the home rows use, three across,
+  keeping the progress bar and the time left. No list in the app is a single full-width column any
+  more, so four titles no longer fill the screen with blown-up artwork.
+
 ## 0.10.0 — 2026-12-21
 
 - The structure is the one he agreed: a tab opens its Home, a category is a branch off it, and the

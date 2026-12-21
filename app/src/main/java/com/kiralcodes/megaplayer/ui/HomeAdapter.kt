@@ -54,8 +54,12 @@ class HomeAdapter(
     }
 
     /** Poster cells take one column of the grid; everything else runs the full width. */
-    fun spanSize(position: Int): Int =
-        if (items.getOrNull(position) is HomeItem.PosterCell) 1 else SPAN
+    fun spanSize(position: Int): Int = when (items.getOrNull(position)) {
+        // A resume card is one column of the same grid the posters use, so no list in the app is
+        // the single full-width column that blew the artwork up.
+        is HomeItem.PosterCell, is HomeItem.ResumeCell -> 1
+        else -> SPAN
+    }
 
     fun item(position: Int): HomeItem? = items.getOrNull(position)
 
@@ -170,7 +174,7 @@ class HomeAdapter(
         fun bindPoster(poster: PosterItem) =
             bindPosterCell(itemView, poster, isFavourite, onFavourite, onPoster)
 
-        fun bindResume(card: WideCard) = bindResumeCard(itemView, card, true, onResume)
+        fun bindResume(card: WideCard) = bindResumeCard(itemView, card, false, onResume)
     }
 
     private inner class NoteHolder(view: View) : RecyclerView.ViewHolder(view) {
