@@ -289,3 +289,19 @@ read, Refresh now, and the refresh interval. The interval is one setting for the
 choice is yours: every hour (default), every day, every three days. Picking one closes the menu and
 applies at once, so the fixed one-hour rule is gone. Last-updated time reads in words, with Arabic
 plurals, and the menu sits flush with the header edge on the reading side, clamped inside the screen.
+
+## The hero moves by scrolling with the list, not by being resized (2026-12-21)
+
+Two attempts at a collapsing hero were built and both were wrong on the phone. The first derived the
+collapse from the list's scroll offset and changed the hero's height every frame; the offset moves
+when the hero's room changes, so the state fed itself and the hero never came back on the way up.
+The second kept the height change but made it a handful of steps, and computed the collapse distance
+from the list's own range; the range changed as the hero shrank, so the distance changed with it, the
+screen relaid out on every frame, and the list lost the drag entirely.
+
+The rule from here: a collapsing header is part of the scroll, not a thing that is resized while the
+list scrolls. The hero becomes the first item of the list, so it moves with the content for free and
+nothing in the scroll path measures or lays anything out. Its fade and scale are applied to that one
+item's drawing when it is bound and when the list moves, the sticky bar is driven by the header's own
+top position, and each tab keeps its row and its offset because the list is never rebuilt to make the
+hero collapse. 0.14.12 ships with the hero static; the rebuild follows this rule.
