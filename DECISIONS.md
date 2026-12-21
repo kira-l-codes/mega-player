@@ -282,3 +282,11 @@ The drawer's four rows belong to the account, not to the panel. Favorites, Trend
 and Recently Watched are computed on the phone from what he saved and what he played, so they are
 there before any panel answers and they never depend on a category the provider happens to publish.
 
+
+## Refresh is a menu, and the interval is yours
+
+The header refresh button opens a menu rather than firing a refresh: the last time the catalogue was
+read, Refresh now, and the refresh interval. The interval is one setting for the whole app and the
+choice is his: every hour (default), every day, every three days. Picking one closes the menu and
+applies at once, so the fixed one-hour rule is gone. Last-updated time reads in words, with Arabic
+plurals, and the menu sits flush with the header edge on the reading side, clamped inside the screen.

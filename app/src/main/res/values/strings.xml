@@ -47,6 +47,25 @@
     <string name="close">Close</string>
     <string name="search_categories">Search categories…</string>
     <string name="refresh">Refresh the lists</string>
+    <string name="refresh_now">Refresh now</string>
+    <string name="refresh_every_hour">Every hour</string>
+    <string name="refresh_every_day">Every day</string>
+    <string name="refresh_every_three_days">Every 3 days</string>
+    <string name="updated_never">Not updated yet</string>
+    <string name="updated_just_now">Updated just now</string>
+    <string name="updated_ago">Last updated %1$s</string>
+    <plurals name="minutes_ago">
+        <item quantity="one">%1$s min ago</item>
+        <item quantity="other">%1$s min ago</item>
+    </plurals>
+    <plurals name="hours_ago">
+        <item quantity="one">%1$s hr ago</item>
+        <item quantity="other">%1$s hr ago</item>
+    </plurals>
+    <plurals name="days_ago">
+        <item quantity="one">%1$s day ago</item>
+        <item quantity="other">%1$s days ago</item>
+    </plurals>
     <string name="loading">Loading…</string>
     <string name="empty_live">No channels here yet.</string>
     <string name="empty_movies">No movies here yet.</string>

@@ -41,6 +41,7 @@ import com.kiralcodes.megaplayer.data.TrendStore
 import com.kiralcodes.megaplayer.data.UserDataStore
 import coil.load
 import com.kiralcodes.megaplayer.data.PlayerSettings
+import com.kiralcodes.megaplayer.data.RefreshSettings
 import com.kiralcodes.megaplayer.data.XtreamApi
 import com.kiralcodes.megaplayer.databinding.ActivityMainBinding
 import com.kiralcodes.megaplayer.update.UpdateChecker
@@ -109,6 +110,8 @@ class MainActivity : AppCompatActivity() {
     private val trendsReading = HashSet<Boolean>()
     private lateinit var catalogue: CatalogueStore
     private lateinit var playerSettings: PlayerSettings
+    private lateinit var refreshSettings: RefreshSettings
+    private var refreshMenu: View? = null
     private lateinit var homeAdapter: HomeAdapter
     private var featuredChannel: LiveChannel? = null
     private var featuredPoster: PosterItem? = null
@@ -139,6 +142,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         accounts = AccountStore(this)
         playerSettings = PlayerSettings(this)
+        refreshSettings = RefreshSettings(this)
         val active = accounts.active()
         if (active == null) {
             goToLogin(signedOut = false)
@@ -178,7 +182,8 @@ class MainActivity : AppCompatActivity() {
 
         binding.accountChip.text = account.label
         binding.accountChip.setOnClickListener { showProfile() }
-        binding.refreshButton.setOnClickListener { refresh(section, silent = true) }
+        binding.refreshButton.setOnClickListener { toggleRefreshMenu() }
+        binding.menuScrim.setOnClickListener { closeRefreshMenu() }
         binding.searchButton.setOnClickListener { toggleSearch() }
         binding.playButton.setOnClickListener { playFeatured() }
 
@@ -558,6 +563,129 @@ class MainActivity : AppCompatActivity() {
         loadTab(section)
     }
 
+    // region refresh menu
+
+    /**
+     * The refresh icon opens a small menu instead of refreshing straight away: when the catalogue
+     * was last read, the one primary action, and how often to read it. One setting for the app.
+     */
+    private fun toggleRefreshMenu() {
+        if (refreshMenu != null) {
+            closeRefreshMenu()
+            return
+        }
+        val view = layoutInflater.inflate(R.layout.popup_refresh, binding.menuHost, false)
+        view.layoutDirection = View.LAYOUT_DIRECTION_LOCALE
+        binding.menuHost.removeAllViews()
+        binding.menuHost.addView(view)
+        bindRefreshMenu(view)
+        binding.menuScrim.visibility = View.VISIBLE
+        binding.menuHost.visibility = View.VISIBLE
+        refreshMenu = view
+        placeRefreshMenu(view)
+    }
+
+    private fun closeRefreshMenu() {
+        refreshMenu = null
+        binding.menuHost.removeAllViews()
+        binding.menuHost.visibility = View.GONE
+        binding.menuScrim.visibility = View.GONE
+    }
+
+    /**
+     * Under the refresh icon, on the icon's own side of the screen, and never past the edge in
+     * either direction.
+     */
+    private fun placeRefreshMenu(view: View) {
+        val width = (248 * resources.displayMetrics.density).toInt()
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.UNSPECIFIED
+        )
+        val anchor = binding.refreshButton
+        val screen = resources.displayMetrics.widthPixels
+        val rtl = isRtlLayout()
+        // Flush with the header's own edge on that side, which is where the icon lives, and never
+        // past either edge of the screen.
+        val left = (screen - width - 8).coerceAtLeast(8)
+        val top = anchor.getLocationOnScreen(IntArray(2).also { anchor.getLocationOnScreen(it) })
+            .let { _ ->
+                val y = IntArray(2).also { anchor.getLocationOnScreen(it) }[1]
+                y + anchor.height + (4 * resources.displayMetrics.density).toInt()
+            }
+        val params = binding.menuHost.layoutParams as android.widget.FrameLayout.LayoutParams
+        params.width = width
+        params.height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+        // Absolute gravity, so the margin is the same edge in both reading directions and the
+        // panel cannot be pushed off the screen by the layout mirroring itself.
+        params.gravity = android.view.Gravity.TOP or android.view.Gravity.LEFT
+        params.leftMargin = left
+        params.topMargin = top
+        binding.menuHost.layoutParams = params
+    }
+
+    private fun bindRefreshMenu(view: View) {
+        view.findViewById<TextView>(R.id.lastUpdated).text = lastUpdatedText()
+        view.findViewById<View>(R.id.refreshNow).setOnClickListener {
+            closeRefreshMenu()
+            refresh(section, silent = true)
+        }
+        val rows = listOf(
+            Triple(R.id.intervalHourly, R.id.checkHourly, R.id.labelHourly),
+            Triple(R.id.intervalDaily, R.id.checkDaily, R.id.labelDaily),
+            Triple(R.id.intervalThreeDays, R.id.checkThreeDays, R.id.labelThreeDays)
+        )
+        val values = listOf(
+            RefreshSettings.HOURLY,
+            RefreshSettings.DAILY,
+            RefreshSettings.THREE_DAYS
+        )
+        for ((index, row) in rows.withIndex()) {
+            val chosen = values[index] == refreshSettings.interval
+            val check = view.findViewById<TextView>(row.second)
+            val label = view.findViewById<TextView>(row.third)
+            check.visibility = if (chosen) View.VISIBLE else View.GONE
+            label.setTextColor(getColor(if (chosen) R.color.accent else R.color.text))
+            view.findViewById<View>(row.first).setOnClickListener {
+                refreshSettings.interval = values[index]
+                closeRefreshMenu()
+                val tab = tabs[section]
+                val stale = tab == null || !tab.loaded ||
+                    System.currentTimeMillis() - refreshSettings.lastRefreshAt >
+                    refreshSettings.intervalMs()
+                if (stale) refresh(section, silent = true)
+            }
+        }
+    }
+
+    /** When the catalogue was last read, in words: "Last updated 5 min ago", or never. */
+    private fun lastUpdatedText(): String {
+        val at = refreshSettings.lastRefreshAt
+        if (at <= 0L) return getString(R.string.updated_never)
+        val minutes = (System.currentTimeMillis() - at) / 60_000L
+        if (minutes < 1L) return getString(R.string.updated_just_now)
+        val ago = when {
+            minutes < 60L -> resources.getQuantityString(
+                R.plurals.minutes_ago,
+                minutes.toInt(),
+                num(minutes.toInt())
+            )
+
+            minutes < 24L * 60L -> {
+                val hours = (minutes / 60L).toInt()
+                resources.getQuantityString(R.plurals.hours_ago, hours, num(hours))
+            }
+
+            else -> {
+                val days = (minutes / (24L * 60L)).toInt()
+                resources.getQuantityString(R.plurals.days_ago, days, num(days))
+            }
+        }
+        return getString(R.string.updated_ago, ago)
+    }
+
+    // endregion
+
     // region drawer
 
     private fun openDrawer() {
@@ -728,7 +856,7 @@ class MainActivity : AppCompatActivity() {
                     return@launch
                 }
                 applyCached(target, cached)
-                if (System.currentTimeMillis() - cached.savedAt > STALE_MS) {
+                if (System.currentTimeMillis() - cached.savedAt > refreshSettings.intervalMs()) {
                     refresh(target, silent = true)
                 }
             }
@@ -822,6 +950,7 @@ class MainActivity : AppCompatActivity() {
                     if (silent) saveScroll()
                     render()
                 }
+                refreshSettings.lastRefreshAt = System.currentTimeMillis()
                 // The chart is filtered against this kind's own catalogue, so it is read as soon
                 // as that catalogue is on the phone: the other tab has nothing to do with it.
                 if (target != Section.LIVE) loadTrends(target == Section.SERIES)

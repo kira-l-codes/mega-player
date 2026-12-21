@@ -47,6 +47,34 @@
     <string name="close">إغلاق</string>
     <string name="search_categories">ابحث في الأقسام…</string>
     <string name="refresh">تحديث القوائم</string>
+    <string name="refresh_now">تحديث الآن</string>
+    <string name="refresh_every_hour">كل ساعة</string>
+    <string name="refresh_every_day">كل يوم</string>
+    <string name="refresh_every_three_days">كل 3 أيام</string>
+    <string name="updated_never">لم يتم التحديث بعد</string>
+    <string name="updated_just_now">تم التحديث الآن</string>
+    <string name="updated_ago">آخر تحديث %1$s</string>
+    <plurals name="minutes_ago">
+        <item quantity="one">قبل دقيقة</item>
+        <item quantity="two">قبل دقيقتين</item>
+        <item quantity="few">قبل %1$s دقائق</item>
+        <item quantity="many">قبل %1$s دقيقة</item>
+        <item quantity="other">قبل %1$s دقيقة</item>
+    </plurals>
+    <plurals name="hours_ago">
+        <item quantity="one">قبل ساعة</item>
+        <item quantity="two">قبل ساعتين</item>
+        <item quantity="few">قبل %1$s ساعات</item>
+        <item quantity="many">قبل %1$s ساعة</item>
+        <item quantity="other">قبل %1$s ساعة</item>
+    </plurals>
+    <plurals name="days_ago">
+        <item quantity="one">قبل يوم</item>
+        <item quantity="two">قبل يومين</item>
+        <item quantity="few">قبل %1$s أيام</item>
+        <item quantity="many">قبل %1$s يوم</item>
+        <item quantity="other">قبل %1$s يوم</item>
+    </plurals>
     <string name="loading">جارٍ التحميل…</string>
     <string name="empty_live">ما في قنوات بهذا القسم.</string>
     <string name="empty_movies">ما في أفلام بهذا القسم.</string>

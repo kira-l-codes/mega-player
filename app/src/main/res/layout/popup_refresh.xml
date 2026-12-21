@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The refresh menu: when it last ran, the one primary action, then the intervals. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/refreshMenu"
+    android:layout_width="248dp"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_refresh_menu"
+    android:orientation="vertical"
+    android:paddingTop="6dp"
+    android:paddingBottom="6dp">
+
+    <TextView
+        android:id="@+id/lastUpdated"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="16dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="10dp"
+        android:textAlignment="viewStart"
+        android:textColor="@color/text_dim"
+        android:textDirection="locale"
+        android:textSize="12sp" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/divider" />
+
+    <TextView
+        android:id="@+id/refreshNow"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:background="?attr/selectableItemBackground"
+        android:gravity="center_vertical|start"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:text="@string/refresh_now"
+        android:textColor="@color/accent"
+        android:textDirection="locale"
+        android:textSize="15sp" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/divider" />
+
+    <LinearLayout
+        android:id="@+id/intervalHourly"
+        style="@style/RefreshIntervalRow"
+        android:layoutDirection="locale">
+
+        <TextView
+            android:id="@+id/checkHourly"
+            style="@style/RefreshIntervalCheck" />
+
+        <TextView
+            android:id="@+id/labelHourly"
+            style="@style/RefreshIntervalLabel"
+            android:text="@string/refresh_every_hour" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/intervalDaily"
+        style="@style/RefreshIntervalRow"
+        android:layoutDirection="locale">
+
+        <TextView
+            android:id="@+id/checkDaily"
+            style="@style/RefreshIntervalCheck" />
+
+        <TextView
+            android:id="@+id/labelDaily"
+            style="@style/RefreshIntervalLabel"
+            android:text="@string/refresh_every_day" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/intervalThreeDays"
+        style="@style/RefreshIntervalRow"
+        android:layoutDirection="locale">
+
+        <TextView
+            android:id="@+id/checkThreeDays"
+            style="@style/RefreshIntervalCheck" />
+
+        <TextView
+            android:id="@+id/labelThreeDays"
+            style="@style/RefreshIntervalLabel"
+            android:text="@string/refresh_every_three_days" />
+    </LinearLayout>
+</LinearLayout>

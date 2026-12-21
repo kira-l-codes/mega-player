@@ -23,8 +23,9 @@ subscription: the app asks for the server address, username and password you wer
 - Channel info: what is on now with how far through it is, then the rest of the day's schedule, read
   from the provider's EPG. Long press a channel row to open it; a tap plays.
 - The catalogue is kept on the phone: opening the app shows your channels, movies and series at once,
-  and the lists only refresh in the background once the saved copy is an hour old, or when you tap
-  the refresh button in the header.
+  and the lists only refresh in the background once the saved copy is older than the refresh
+  interval you picked. The refresh button in the header opens a menu: when the catalogue was last
+  read, Refresh now, and the interval, every hour (the default), every day or every three days.
 - One category drawer per tab, from the menu icon in the header: the tab name, a search field, its
   own four rows (Favorites List, Trend Now, Recently Added, Recently Watched, each with its count)
   and every category with its item count. The header names the category you are in, and every

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.11.0 — 2026-12-21
+
+- The refresh control now opens a menu instead of firing a refresh: the last time the catalogue was
+  read, Refresh now, and the refresh interval. It pops under the icon over a light scrim, closed by
+  tapping outside or the icon again.
+- The interval is his choice and one setting for the whole app: every hour, every day or every three
+  days. Picking one closes the menu and takes effect at once; the fixed one-hour rule is gone.
+- The last-updated line reads in words in both languages ("Last updated 5 min ago" / "آخر تحديث قبل
+  5 دقائق"), and says "لم يتم التحديث بعد" when the catalogue has never been read.
+- Arabic menu fixes: the same row heights and padding as English, the chosen interval's check on the
+  leading (right) edge with its label pushed in, no diacritics anywhere, and the menu flush with the
+  header edge on the reading side, clamped inside the screen.
+
 ## 0.10.1 — 2026-12-21
 
 - A row's own list is the app's own grid, not one giant column. Continue watching, Favorites List,
