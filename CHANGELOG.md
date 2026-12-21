@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.14.7 — 2026-12-21
+
+- The section opens from what Home already worked out. Opening it used to read the catalogue off the
+  disk, clean all of it again and ask all eight lists again, which on a large catalogue is seconds
+  spent repeating what the screen behind it had just done. Home now hands its work over in memory,
+  and the section draws at once and only then asks the network for anything stale.
+- The line under a row counts that row's own posters again. A cap of twenty cards meant every list
+  his catalogue held more than twenty of said "20 of 40", whichever list it was. The cap is gone;
+  each row draws every title it counts.
+- The section screen keeps its title clear of the status bar, like the app's other full screens.
+- A rebuilt screen or a tab that comes back to Movies takes the rows that are already worked out
+  instead of starting with an empty section of its own.
+
 ## 0.14.6 — 2026-12-21
 
 - Trending Now no longer takes the app down on a large catalogue. The section used to clean the

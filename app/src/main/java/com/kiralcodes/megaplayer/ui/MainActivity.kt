@@ -1501,6 +1501,16 @@ class MainActivity : AppCompatActivity() {
      * out rather than drawn empty.
      */
     private fun addTrendingRows(out: MutableList<HomeItem>) {
+        // A screen that was rebuilt, or a tab that comes back to this one, takes the rows that are
+        // already worked out instead of starting from an empty gap of its own.
+        if (trendRows.isEmpty()) {
+            val warm = TrendSession.get(TrendSession.key(accountKey, trendingLanguage))
+            if (warm != null && warm.rows.isNotEmpty()) {
+                trendRows.putAll(warm.rows)
+                trendingAsked = true
+                trendingDone = true
+            }
+        }
         if (trendRows.isEmpty()) {
             if (!trendingAsked) loadTrending()
             // While the index and the day's lists are being read, the section says it is reading
@@ -1558,15 +1568,21 @@ class MainActivity : AppCompatActivity() {
         if (trendingAsked) return
         trendingAsked = true
         lifecycleScope.launch {
-            val index = withContext(Dispatchers.Default) {
+            val built = withContext(Dispatchers.Default) {
                 TrendIndex(TrendingFeed.catalogue(this@MainActivity, accountKey))
             }
+            // The section screen opens from this work rather than repeating it: same shelf, same
+            // rows, handed over in memory.
+            val sessionKey = TrendSession.key(accountKey, trendingLanguage)
+            val snapshot = TrendSession.get(sessionKey)
+                ?: TrendSnapshot(sessionKey, built).also { TrendSession.put(it) }
+            val index = snapshot.index
             for (provider in TREND_PROVIDERS) {
                 val saved = trendingStore.entries(provider.key, trendingLanguage)
                 if (saved.isNotEmpty()) {
-                    trendRows[provider.key] = withContext(Dispatchers.Default) {
-                        index.match(saved)
-                    }
+                    val row = withContext(Dispatchers.Default) { index.match(saved) }
+                    trendRows[provider.key] = row
+                    snapshot.rows[provider.key] = row
                 }
             }
             render()
@@ -1575,9 +1591,9 @@ class MainActivity : AppCompatActivity() {
                     val result = TrendingFeed.rowResult(trendingStore, provider, trendingLanguage)
                     val titles = result.getOrDefault(emptyList())
                     if (titles.isEmpty() && result.isFailure) trendingFailed++
-                    trendRows[provider.key] = withContext(Dispatchers.Default) {
-                        index.match(titles)
-                    }
+                    val row = withContext(Dispatchers.Default) { index.match(titles) }
+                    trendRows[provider.key] = row
+                    snapshot.rows[provider.key] = row
                     trendingDone = true
                     render()
                 }

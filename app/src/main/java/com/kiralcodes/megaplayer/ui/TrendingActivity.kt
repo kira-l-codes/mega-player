@@ -46,6 +46,7 @@ class TrendingActivity : AppCompatActivity() {
             .accountKey(account.server, account.username)
     }
     private val language: String by lazy { TrendingFeed.language(this) }
+    private val sessionKey: String by lazy { TrendSession.key(accountKey, language) }
     private val rows = LinkedHashMap<String, TrendRow>()
     private val lists = LinkedHashMap<String, List<WatchTitle>>()
     private var catalogue: List<PosterItem> = emptyList()
@@ -71,9 +72,23 @@ class TrendingActivity : AppCompatActivity() {
             onFavourite = { key -> userData.toggleFavourite(key); render() },
             onNote = {}
         )
+        binding.root.applySystemBarInsets(includeTop = true, includeBottom = true)
         binding.contentRecycler.layoutManager = LinearLayoutManager(this)
         binding.contentRecycler.adapter = adapter
         binding.backButton.setOnClickListener { finish() }
+
+        // Home has usually just built all of this. Taking its work is the difference between the
+        // section opening at once and it redoing the catalogue and eight lists first.
+        val warm = TrendSession.get(sessionKey)
+        if (warm != null) {
+            index = warm.index
+            rows.putAll(warm.rows)
+            loaded = true
+            binding.progress.visibility = View.GONE
+            render()
+            refresh()
+            return
+        }
 
         binding.progress.visibility = View.VISIBLE
         lifecycleScope.launch {
@@ -81,7 +96,9 @@ class TrendingActivity : AppCompatActivity() {
                 TrendingFeed.catalogue(this@TrendingActivity, accountKey)
             }
             // One cleaned shelf for all eight rows: cleaning it per row is what a phone cannot do.
-            index = withContext(Dispatchers.Default) { TrendIndex(catalogue) }
+            val built = withContext(Dispatchers.Default) { TrendIndex(catalogue) }
+            index = built
+            TrendSession.put(TrendSnapshot(sessionKey, built))
             // What was read yesterday draws at once; today's lists replace it as they arrive.
             val saved = TREND_PROVIDERS.associate { provider ->
                 provider.key to store.entries(provider.key, language)
@@ -101,9 +118,11 @@ class TrendingActivity : AppCompatActivity() {
                 val titles = result.getOrDefault(emptyList())
                 if (titles.isEmpty() && result.isFailure) failed++
                 lists[provider.key] = titles
-                rows[provider.key] = withContext(Dispatchers.Default) {
+                val row = withContext(Dispatchers.Default) {
                     index?.match(titles) ?: TrendRow(titles.size, emptyList())
                 }
+                rows[provider.key] = row
+                TrendSession.get(sessionKey)?.rows?.put(provider.key, row)
                 render()
             }
         }

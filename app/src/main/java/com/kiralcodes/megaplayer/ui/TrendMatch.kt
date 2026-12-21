@@ -46,7 +46,6 @@ class TrendIndex(catalogue: List<PosterItem>) {
         val out = ArrayList<PosterItem>()
         val taken = HashSet<String>()
         for (title in titles) {
-            if (out.size >= MAX_CARDS) break
             val wanted = ArrayList<Keys>(2)
             wanted.add(keys(title.title))
             title.originalTitle?.let { wanted.add(keys(it)) }
@@ -88,7 +87,6 @@ class TrendIndex(catalogue: List<PosterItem>) {
 fun matchTrends(titles: List<WatchTitle>, catalogue: List<PosterItem>): TrendRow =
     TrendIndex(catalogue).match(titles)
 
-private const val MAX_CARDS = 20
 
 internal data class Keys(val latin: String, val any: String)
 
