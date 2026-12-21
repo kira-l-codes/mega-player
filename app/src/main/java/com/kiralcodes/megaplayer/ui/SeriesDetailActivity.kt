@@ -33,6 +33,7 @@ class SeriesDetailActivity : AppCompatActivity() {
     private var episodes: List<Episode> = emptyList()
     private var userData: UserDataStore? = null
     private var accountId: String = ""
+    private var trailerId: String? = null
     private val castAdapter = CastAdapter()
 
     /** The seasons he has opened. The one holding his episode starts open; the rest start closed. */
@@ -73,23 +74,6 @@ class SeriesDetailActivity : AppCompatActivity() {
                 store.toggleFavourite("series:$seriesId")
                 paintFavourite(store.isFavourite("series:$seriesId"))
             }
-        }
-        binding.root.setOnLongClickListener {
-            lifecycleScope.launch {
-                val raw = withContext(Dispatchers.IO) {
-                    runCatching { api.seriesRaw(seriesId) }.getOrNull()
-                }
-                if (raw.isNullOrBlank()) {
-                    android.widget.Toast.makeText(
-                        this@SeriesDetailActivity,
-                        getString(R.string.panel_answer_failed),
-                        android.widget.Toast.LENGTH_LONG
-                    ).show()
-                } else {
-                    exportPanelAnswer(this@SeriesDetailActivity, raw)
-                }
-            }
-            true
         }
         binding.episodesRecycler.layoutManager = LinearLayoutManager(this)
         binding.castRecycler.layoutManager =
@@ -139,14 +123,32 @@ class SeriesDetailActivity : AppCompatActivity() {
                     binding.ratingChip.visibility = View.VISIBLE
                 }
                 fillFacts(detail.genre, detail.year, detail.rating)
+                trailerId = detail.youtubeTrailer
                 if (seriesName.isNotBlank()) {
                     binding.trailerButton.visibility = View.VISIBLE
                     binding.trailerButton.setOnClickListener {
-                        openTrailer(this@SeriesDetailActivity, seriesName, detail.year)
+                        openTrailer(this@SeriesDetailActivity, seriesName, detail.year, trailerId)
                     }
+                }
+                // The panel sends the show's own cast: show it, no outside source needed.
+                val panelCast = detail.cast.orEmpty()
+                if (panelCast.isNotBlank() && castAdapter.itemCount == 0) {
+                    binding.castTitle.visibility = View.VISIBLE
+                    binding.castRecycler.visibility = View.VISIBLE
+                    castAdapter.submit(
+                        panelCast.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+                            .map { CastPerson(it, null) }
+                    )
                 }
                 fillFromOmdb()
                 episodes = detail.episodes
+                fillFacts(
+                    genre = detail.genre,
+                    year = detail.year,
+                    rating = detail.rating,
+                    director = detail.director,
+                    writer = null
+                )
                 if (openSeasons.isEmpty()) {
                     val resume = resumeTarget()
                     val season = resume?.first?.season ?: detail.episodes.firstOrNull()?.season
@@ -154,6 +156,7 @@ class SeriesDetailActivity : AppCompatActivity() {
                 }
                 renderEpisodes()
                 renderResume()
+                fillEpisodesFromOmdb(detail)
                 if (detail.episodes.isEmpty()) {
                     binding.emptyText.text = context.getString(R.string.no_episodes)
                     binding.emptyText.visibility = View.VISIBLE
@@ -162,6 +165,29 @@ class SeriesDetailActivity : AppCompatActivity() {
                 binding.emptyText.text = getString(R.string.load_failed)
                 binding.emptyText.visibility = View.VISIBLE
             }
+        }
+    }
+
+    /**
+     * His panel sends no episode titles, air dates or plots, so they come from OMDb: the show's
+     * IMDb id from a title and year, then one query per episode with the panel's own numbers.
+     * With no key nothing happens, and the rows keep their code, length and backdrop.
+     */
+    private fun fillEpisodesFromOmdb(detail: com.kiralcodes.megaplayer.data.SeriesDetail) {
+        val omdb = OmdbClient(this)
+        if (!omdb.enabled || seriesName.isBlank() || detail.episodes.isEmpty()) return
+        lifecycleScope.launch {
+            val show = withContext(Dispatchers.IO) { omdb.info("series", seriesName, detail.year) }
+                ?: return@launch
+            val found = LinkedHashMap<String, com.kiralcodes.megaplayer.data.OmdbEpisode>()
+            for (episode in detail.episodes.take(30)) {
+                val one = withContext(Dispatchers.IO) {
+                    omdb.episode(show.imdbId, episode.season, episode.number)
+                } ?: continue
+                found[episode.id] = one
+                if (found.size % 4 == 0) episodeAdapter.resolved = HashMap(found)
+            }
+            if (found.isNotEmpty()) episodeAdapter.resolved = found
         }
     }
 

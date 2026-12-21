@@ -210,7 +210,9 @@ object XtreamParser {
             duration = info?.text("duration") ?: info?.text("episode_run_time"),
             releaseDate = info?.text("releasedate") ?: info?.text("releaseDate"),
             rating = info?.text("rating"),
-            tmdbId = info?.text("tmdb_id") ?: info?.text("tmdb")
+            tmdbId = info?.text("tmdb_id") ?: info?.text("tmdb"),
+            youtubeTrailer = info?.text("youtube_trailer"),
+            director = info?.text("director")
         )
     }
 
@@ -261,7 +263,10 @@ object XtreamParser {
             year = info?.text("releaseDate")?.take(4),
             rating = info?.text("rating")?.takeIf { it != "0" && it != "0.0" },
             episodes = episodes,
-            tmdbId = info?.text("tmdb_id") ?: info?.text("tmdb")
+            tmdbId = info?.text("tmdb_id") ?: info?.text("tmdb"),
+            cast = info?.text("cast"),
+            director = info?.text("director"),
+            youtubeTrailer = info?.text("youtube_trailer")
         )
     }
 }

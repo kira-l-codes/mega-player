@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.14.2 — 2026-12-21
+
+- Built against the panel's real answer. His panel names episodes only by code ("McMafia S01E01"),
+  and the code disagrees with its own numbering (episode 5 titled S01E06), so a row shows the code
+  from the panel's season and episode numbers and never the panel's title when that title is only a
+  code. A real title still shows.
+- Episode titles, air dates, plots and scores come from OMDb: the show's IMDb id from its title and
+  year, then one query per episode with the panel's own numbers. With no key the rows keep their
+  code, running time and the show's backdrop, exactly as before.
+- The Trailer button opens the panel's own video when it sends a YouTube id, in the YouTube app when
+  it is installed, and falls back to the search only for titles with no id.
+- A show's own cast and director from the panel are shown, and the details table carries the
+  director and the episode count.
+- The diagnostic long-press export is gone entirely: no toast, no copy, nothing to trigger by
+  accident.
+- Arabic lengths use Arabic units again ("2س 46د"), held in order by bidi isolation, and Play and
+  Continue look the same: no glyph on either.
+
 ## 0.14.1 — 2026-12-21
 
 - Opening the full Continue watching list no longer crashes. The list was pre-sized with an

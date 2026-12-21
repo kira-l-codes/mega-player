@@ -28,8 +28,17 @@ class EpisodeTitleTest {
     }
 
     @Test
-    fun theSeasonAndNumberComeFromTheTitleNotTheFields() {
-        val label = EpisodeTitle.label("Some Show S03E07 The Long Way Round", 0, 0)
+    fun theNumberComesFromThePanelNotFromTheTitle() {
+        // His panel titles episode 5 "McMafia S01E06": the fields are what count.
+        val label = EpisodeTitle.label("McMafia S01E06", 1, 5)
+        assertEquals(1, label.season)
+        assertEquals(5, label.number)
+        assertNull(label.name)
+    }
+
+    @Test
+    fun aCodeWithARealTitleKeepsTheTitle() {
+        val label = EpisodeTitle.label("Some Show S03E07 The Long Way Round", 3, 7)
         assertEquals(3, label.season)
         assertEquals(7, label.number)
         assertEquals("The Long Way Round", label.name)
@@ -37,12 +46,12 @@ class EpisodeTitleTest {
 
     @Test
     fun otherSeparatorsWork() {
-        val a = EpisodeTitle.label("Show s1e2: Pilot", 1, 1)
+        val a = EpisodeTitle.label("Show s1e2: Pilot", 1, 2)
         assertEquals(1, a.season)
         assertEquals(2, a.number)
         assertEquals("Pilot", a.name)
 
-        val b = EpisodeTitle.label("Show S01.E09 - Home", 1, 1)
+        val b = EpisodeTitle.label("Show S01.E09 - Home", 1, 9)
         assertEquals(9, b.number)
         assertEquals("Home", b.name)
     }

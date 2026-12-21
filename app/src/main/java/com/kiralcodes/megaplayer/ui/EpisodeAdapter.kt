@@ -25,6 +25,13 @@ class EpisodeAdapter(
     private val onToggleSeason: (Int) -> Unit = {}
 ) : ListAdapter<EpisodeRow, RecyclerView.ViewHolder>(Diff) {
 
+    /** OMDb's answer per episode id: the real title, air date, plot and score. */
+    var resolved: Map<String, com.kiralcodes.megaplayer.data.OmdbEpisode> = emptyMap()
+        set(value) {
+            field = value
+            notifyDataSetChanged()
+        }
+
     /** The show's backdrop, used for an episode the panel sent no still for. */
     var fallbackCover: String? = null
         set(value) {
@@ -55,7 +62,8 @@ class EpisodeAdapter(
                 row.progress,
                 row.finished,
                 row.next,
-                fallbackCover
+                fallbackCover,
+                resolved[row.episode.id]
             )
         }
     }
@@ -93,10 +101,11 @@ class EpisodeAdapter(
             progress: UserDataStore.Progress?,
             finished: Boolean = false,
             next: Boolean = false,
-            fallback: String? = null
+            fallback: String? = null,
+            omdb: com.kiralcodes.megaplayer.data.OmdbEpisode? = null
         ) {
             val context = binding.root.context
-            val name = episodeName(context, label)
+            val name = omdb?.title?.takeIf { it.isNotBlank() } ?: episodeName(context, label)
             val current = progress != null
             binding.number.text = label.number.toString()
             binding.number.setBackgroundResource(
@@ -123,8 +132,12 @@ class EpisodeAdapter(
             }
 
             // When it aired, in numbers, beside how long it runs.
-            // The date only: the running time has its own place at the end of the row.
-            val meta = numericDate(episode.airDate).orEmpty()
+            // When it aired and its score, when either is known. The running time has its own place
+            // at the end of the row, so it is not repeated here.
+            val meta = listOfNotNull(
+                numericDate(omdb?.released ?: episode.airDate),
+                omdb?.rating?.let { String.format(java.util.Locale.US, "%.1f", it) }
+            ).joinToString(" · ")
             if (meta.isBlank()) {
                 binding.airDate.visibility = View.GONE
             } else {
@@ -133,7 +146,7 @@ class EpisodeAdapter(
             }
 
             // Two lines of what it is about, when the panel sent any.
-            val about = episode.plot?.trim().orEmpty()
+            val about = (omdb?.plot ?: episode.plot)?.trim().orEmpty()
             if (about.isBlank()) {
                 binding.plot.visibility = View.GONE
             } else {

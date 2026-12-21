@@ -8,6 +8,14 @@ import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.TimeUnit
 
+/** What OMDb knows about one episode: its real title, when it aired, what it is about, its score. */
+data class OmdbEpisode(
+    val title: String?,
+    val released: String?,
+    val plot: String?,
+    val rating: Double?
+)
+
 /** What OMDb knows about a title, in the words the app shows. */
 data class OmdbInfo(
     val imdbId: String,
@@ -59,6 +67,72 @@ class OmdbClient(context: Context) {
         val info = lookUp(type, wanted, year) ?: return null
         save(cacheKey, info)
         return info
+    }
+
+    /**
+     * One episode of a show, by the show's IMDb id and the panel's own season and episode numbers.
+     * This is where a show's episode titles, air dates and plots come from: his panel sends none.
+     */
+    fun episode(seriesImdbId: String, season: Int, number: Int): OmdbEpisode? {
+        testEpisodeAnswer?.let { return it(seriesImdbId, season, number) }
+        if (!enabled || seriesImdbId.isBlank() || season <= 0 || number <= 0) return null
+        val cacheKey = "e:" + seriesImdbId + ":" + season + ":" + number
+        val file = cacheFile(cacheKey)
+        if (file != null && file.isFile &&
+            System.currentTimeMillis() - file.lastModified() <= KEEP_MS
+        ) {
+            runCatching { JSONObject(file.readText()) }.getOrNull()?.let { saved ->
+                return OmdbEpisode(
+                    title = saved.optString("title").ifBlank { null },
+                    released = saved.optString("released").ifBlank { null },
+                    plot = saved.optString("plot").ifBlank { null },
+                    rating = saved.optDouble("rating", 0.0).takeIf { it > 0.0 }
+                )
+            }
+        }
+        val body = raw(
+            mapOf(
+                "i" to seriesImdbId,
+                "Season" to season.toString(),
+                "Episode" to number.toString()
+            )
+        ) ?: return null
+        val found = OmdbEpisode(
+            title = body.optString("Title").takeIf { it.isNotBlank() && it != "N/A" },
+            released = body.optString("Released").takeIf { it.isNotBlank() && it != "N/A" },
+            plot = body.optString("Plot").takeIf { it.isNotBlank() && it != "N/A" },
+            rating = body.optString("imdbRating").toDoubleOrNull()?.takeIf { it > 0.0 }
+        )
+        if (file != null) {
+            runCatching {
+                file.parentFile?.mkdirs()
+                file.writeText(
+                    JSONObject().apply {
+                        put("title", found.title.orEmpty())
+                        put("released", found.released.orEmpty())
+                        put("plot", found.plot.orEmpty())
+                        put("rating", found.rating ?: 0.0)
+                    }.toString()
+                )
+            }
+        }
+        return found
+    }
+
+    private fun raw(params: Map<String, String>): JSONObject? {
+        val url = runCatching {
+            val builder = "https://www.omdbapi.com/".toHttpUrl().newBuilder()
+            params.forEach { (key, value) -> builder.addQueryParameter(key, value) }
+            builder.addQueryParameter("plot", "full")
+            builder.addQueryParameter("apikey", key)
+            builder.build()
+        }.getOrNull() ?: return null
+        return runCatching {
+            client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+                if (!response.isSuccessful) return null
+                JSONObject(response.body?.string().orEmpty())
+            }
+        }.getOrNull()?.takeIf { !it.optString("Response").equals("False", true) }
     }
 
     private fun lookUp(type: String, title: String, year: String?): OmdbInfo? {
@@ -183,6 +257,10 @@ class OmdbClient(context: Context) {
         /** Set only by tests so the fill can be drawn without the network; null in the app. */
         @Volatile
         var testAnswer: ((String, String?, String?) -> OmdbInfo?)? = null
+
+        /** Set only by tests: what an episode lookup should answer. */
+        @Volatile
+        var testEpisodeAnswer: ((String, Int, Int) -> OmdbEpisode?)? = null
 
         private const val KEEP_MS = 12 * 60 * 60 * 1000L
 

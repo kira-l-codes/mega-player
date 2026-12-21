@@ -70,7 +70,15 @@ fun episodeLength(context: Context, raw: String?): String? = runtimeLabel(contex
  * number in the reader's language. Never an invented name.
  */
 fun episodeName(context: Context, label: EpisodeLabel): String =
-    label.name ?: context.getString(R.string.episode_fallback, num(label.number))
+    label.name ?: code(label)
+
+/** S01E05, from the panel's own season and episode numbers, never from its title. */
+fun code(label: EpisodeLabel): String = String.format(
+    java.util.Locale.US,
+    "S%02dE%02d",
+    label.season,
+    label.number
+)
 
 /** The same words inside the player, where the number and the name share one line. */
 fun episodeLine(context: Context, label: EpisodeLabel): String =

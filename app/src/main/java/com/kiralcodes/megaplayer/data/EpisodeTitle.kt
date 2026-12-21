@@ -27,8 +27,8 @@ object EpisodeTitle {
         var foundNumber = number
         var rest = text
         if (marker != null) {
-            foundSeason = marker.groupValues[1].toIntOrNull() ?: season
-            foundNumber = marker.groupValues[2].toIntOrNull() ?: number
+            // The marker is stripped from the name only. Numbering is the panel's own episode_num,
+            // because the two disagree: episode 5 can be titled S01E06.
             rest = text.substring(marker.range.last + 1)
         }
         val name = rest.trim(*EDGES).trim().takeIf { it.isNotEmpty() && !PLACEHOLDER.matches(it) }

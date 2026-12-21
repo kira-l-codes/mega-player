@@ -89,24 +89,6 @@ class MovieDetailActivity : AppCompatActivity() {
         binding.castRecycler.adapter = castAdapter
         showTrailer()
 
-        // A long press copies the panel's own answer, scrubbed of the server and the account.
-        binding.detailRoot.setOnLongClickListener {
-            lifecycleScope.launch {
-                val raw = withContext(Dispatchers.IO) {
-                    runCatching { api.vodInfoRaw(movieId) }.getOrNull()
-                }
-                if (raw.isNullOrBlank()) {
-                    android.widget.Toast.makeText(
-                        this@MovieDetailActivity,
-                        getString(R.string.panel_answer_failed),
-                        android.widget.Toast.LENGTH_LONG
-                    ).show()
-                } else {
-                    exportPanelAnswer(this@MovieDetailActivity, raw)
-                }
-            }
-            true
-        }
 
         loadInfo(api)
         loadMore(account)
@@ -242,7 +224,7 @@ class MovieDetailActivity : AppCompatActivity() {
         }
         binding.trailerButton.visibility = View.VISIBLE
         binding.trailerButton.setOnClickListener {
-            openTrailer(this, movieTitle, movieMeta?.take(4))
+            openTrailer(this, movieTitle, movieMeta?.take(4), trailerId)
         }
     }
 
@@ -274,6 +256,7 @@ class MovieDetailActivity : AppCompatActivity() {
 
     private var accountId: String = ""
     private var omdbInfo: OmdbInfo? = null
+    private var trailerId: String? = null
     private val castAdapter = CastAdapter()
 
     private fun loadInfo(api: XtreamApi) {
@@ -293,6 +276,8 @@ class MovieDetailActivity : AppCompatActivity() {
             if (extension.isNullOrBlank()) {
                 extension = info.containerExtension?.takeIf { it.isNotBlank() }
             }
+            trailerId = info.youtubeTrailer
+            showTrailer()
             val plot = info.plot.orEmpty()
             binding.plotText.text = plot
             binding.plotText.visibility = if (plot.isBlank()) View.GONE else View.VISIBLE

@@ -142,11 +142,7 @@
         android:visibility="gone"
         app:backgroundTint="@color/accent"
         app:cornerRadius="12dp"
-        app:icon="@drawable/ic_play_solid"
-        app:iconGravity="textStart"
-        app:iconPadding="8dp"
-        app:iconSize="18dp"
-        app:iconTint="@color/on_accent" />
+ />
 
     <LinearLayout
         android:id="@+id/seriesActions"

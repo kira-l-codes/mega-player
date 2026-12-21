@@ -192,8 +192,6 @@
     <string name="fact_director">Director</string>
     <string name="fact_writer">Writer</string>
     <string name="director_label">Director: %1$s</string>
-    <string name="panel_answer_copied">The panel answer is copied, with the server and the account taken out</string>
-    <string name="panel_answer_failed">The panel did not answer</string>
     <string name="cast">Cast</string>
     <string name="trailer">Trailer</string>
     <string name="continue_play">Continue</string>

@@ -217,13 +217,11 @@
     <string name="fact_director">المخرج</string>
     <string name="fact_writer">الكاتب</string>
     <string name="director_label">المخرج: %1$s</string>
-    <string name="panel_answer_copied">تم نسخ جواب البانل بعد حذف السيرفر والحساب</string>
-    <string name="panel_answer_failed">البانل ما جاوب</string>
     <string name="cast">طاقم التمثيل</string>
     <string name="trailer">الإعلان</string>
     <string name="continue_play">متابعة</string>
-    <string name="runtime_hours_minutes">%1$sh %2$sm</string>
-    <string name="runtime_minutes">%1$sm</string>
+    <string name="runtime_hours_minutes">&#8296;%1$sس %2$sد&#8297;</string>
+    <string name="runtime_minutes">&#8296;%1$sد&#8297;</string>
     <string name="settings_switch_account">تبديل الحساب</string>
     <string name="settings_appearance">المظهر واللغة</string>
     <string name="settings_storage">التخزين</string>

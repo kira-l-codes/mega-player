@@ -56,20 +56,24 @@ class DetailScreensTest {
             {"info":{"plot":"$panelPlot",
                      "cast":"Timothée Chalamet, Zendaya, Rebecca Ferguson, Javier Bardem, Josh Brolin",
                      "genre":"Sci-Fi, Adventure",
-                     "duration":"2h 46m","releasedate":"2024-02-27","rating":"8.5","tmdb_id":"693134"},
+                     "duration":"2h 46m","releasedate":"2024-02-27","rating":"8.5","tmdb_id":"693134","youtube_trailer":"Way9Dexny3w"},
              "movie_data":{"stream_id":1,"name":"Dune: Part Two","container_extension":"mp4"}}
         """.trimIndent()
 
         "get_series_info" -> """
-            {"info":{"plot":"In Japan in the year 1600, Lord Yoshii Toranaga fights for his life as his enemies unite against him.",
-                     "cover":"","genre":"Drama, History","releaseDate":"2024-02-27","rating":"8.7","tmdb_id":"126308"},
+            {"info":{"name":"McMafia","cover":"BACKDROP",
+                     "plot":"Alex Godman has spent his life trying to escape the shadow of his family's criminal past, but when it catches up with him he is drawn into a world he cannot control.",
+                     "cast":"James Norton, Juliet Rylance, Faye Marsay, Kirill Pirogov",
+                     "director":"James H. Watkins","genre":"Crime / Drama","releaseDate":"2018-01-01",
+                     "rating":"7","rating_5based":"3.5","youtube_trailer":"OfU0a-b6Iqs",
+                     "episode_run_time":"55","category_id":"20"},
              "episodes":{"1":[
-               {"id":"101","title":"Anjin","episode_num":1,"season":1,"container_extension":"mp4","info":{"duration":"1h 10m","releasedate":"2024-02-27","plot":"A ship washes ashore near a fishing village, and its lone survivor is taken prisoner by the local lord.","movie_image":"STILL"}},
-               {"id":"102","title":"Servants of Two Masters","episode_num":2,"season":1,"container_extension":"mp4","info":{"duration":"1h 2m","releasedate":"2024-02-27","plot":"Toranaga weighs whether the Englishman can be trusted, while his rivals move against him."}},
-               {"id":"103","title":"Tomorrow Is Tomorrow","episode_num":3,"season":1,"container_extension":"mp4","info":{"duration":"58m","releasedate":"2024-03-05"}},
-               {"id":"104","title":"The Eightfold Fence","episode_num":4,"season":1,"container_extension":"mp4","info":{"duration":"1h 1m"}}
+               {"id":"101","title":"McMafia S01E01","episode_num":1,"season":1,"container_extension":"mp4","info":{"duration":"56:08","duration_secs":"3368"}},
+               {"id":"102","title":"McMafia S01E02","episode_num":2,"season":1,"container_extension":"mp4","info":{"duration":"55:20"}},
+               {"id":"103","title":"McMafia S01E06","episode_num":5,"season":1,"container_extension":"mp4","info":{"duration":"54:02"}},
+               {"id":"104","title":"McMafia S01E04","episode_num":4,"season":1,"container_extension":"mp4","info":{"duration":"58:00"}}
              ]}}
-        """.trimIndent()
+                """.trimIndent()
 
         // A film the panel knows only by name: no plot, no rating, no cast.
         "get_vod_info_empty" -> """
@@ -165,6 +169,7 @@ class DetailScreensTest {
             ApplicationProvider.getApplicationContext()
         ).key = ""
         OmdbClient.testAnswer = null
+        OmdbClient.testEpisodeAnswer = null
         server.shutdown()
     }
 
@@ -276,7 +281,7 @@ class DetailScreensTest {
     fun seriesDetailsEnglish() {
         val intent = Intent(ApplicationProvider.getApplicationContext(), SeriesDetailActivity::class.java)
             .putExtra("series_id", "1")
-            .putExtra("series_name", "Shogun")
+            .putExtra("series_name", "McMafia")
             .putExtra("series_cover", backdropUrl)
         val activity = Robolectric.buildActivity(SeriesDetailActivity::class.java, intent)
             .setup().get()
@@ -285,19 +290,73 @@ class DetailScreensTest {
         capture("142-series-details-en", activity.findViewById(R.id.detailRoot))
     }
 
+    /** The panel's own YouTube id: the Trailer button opens that video, not a search. */
+    @Test
+    fun trailerOpensThePanelsOwnVideo() {
+        val activity = openMovie("1", "Dune: Part Two", "2024 · Sci-Fi · 8.5")
+        activity.findViewById<View>(R.id.trailerButton).performClick()
+        val started = org.robolectric.Shadows.shadowOf(activity).nextStartedActivity
+        assertTrue(
+            "trailer intent was " + started?.data,
+            started?.data.toString().orEmpty().contains("Way9Dexny3w")
+        )
+    }
+
+    /** His panel sends no episode titles, dates or plots: OMDb supplies them, numbering from the panel. */
+    @Test
+    fun episodeWordsComeFromOmdb() {
+        com.kiralcodes.megaplayer.data.OmdbKeyStore(
+            ApplicationProvider.getApplicationContext()
+        ).key = "test-key"
+        OmdbClient.testAnswer = { type, title, _ ->
+            if (type == "series" && title.orEmpty().contains("McMafia", true)) OmdbInfo(
+                imdbId = "tt5747876", title = "McMafia", plot = null, genres = listOf("Crime", "Drama"),
+                year = "2018", released = null, runtime = null, rating = 7.6, votes = null,
+                country = null, director = null, writers = emptyList(), actors = emptyList(),
+                poster = null, awards = null
+            ) else null
+        }
+        OmdbClient.testEpisodeAnswer = { id, season, number ->
+            if (id == "tt5747876" && season == 1) when (number) {
+                1 -> com.kiralcodes.megaplayer.data.OmdbEpisode(
+                    "Awakening", "01 Jan 2018",
+                    "A man is killed in Mumbai and his death reaches Alex Godman in London.", 7.4
+                )
+                2 -> com.kiralcodes.megaplayer.data.OmdbEpisode(
+                    "The Harder They Fall", "02 Jan 2018",
+                    "Alex is drawn into the family business when a deal goes wrong.", 7.1
+                )
+                5 -> com.kiralcodes.megaplayer.data.OmdbEpisode(
+                    "The Sinking Ship", "21 Jan 2018",
+                    "Vadim's plans force Alex to make a choice he cannot undo.", 7.8
+                )
+                else -> null
+            } else null
+        }
+        val intent = Intent(ApplicationProvider.getApplicationContext(), SeriesDetailActivity::class.java)
+            .putExtra("series_id", "1")
+            .putExtra("series_name", "McMafia")
+            .putExtra("series_cover", backdropUrl)
+        val activity = Robolectric.buildActivity(SeriesDetailActivity::class.java, intent)
+            .setup().get()
+        waitFor { activity.findViewById<View>(R.id.progress).visibility == View.GONE }
+        idle(30)
+        capture("145-series-episodes-omdb", activity.findViewById(R.id.detailRoot))
+    }
+
     /** The Continue control still sits above the episode list with the details block in place. */
     @Test
     fun seriesDetailsWithResume() {
         val context: Context = ApplicationProvider.getApplicationContext()
         UserDataStore(context, accountId).touch(
             com.kiralcodes.megaplayer.data.Recent(
-                "episode:102", "episode", "102", "Shogun", "S1 E2", null, "mp4",
+                "episode:102", "episode", "102", "McMafia", "S1 E2", null, "mp4",
                 900_000L, 3_720_000L, System.currentTimeMillis()
             )
         )
         val intent = Intent(context, SeriesDetailActivity::class.java)
             .putExtra("series_id", "1")
-            .putExtra("series_name", "Shogun")
+            .putExtra("series_name", "McMafia")
             .putExtra("series_cover", backdropUrl)
         val activity = Robolectric.buildActivity(SeriesDetailActivity::class.java, intent)
             .setup().get()
