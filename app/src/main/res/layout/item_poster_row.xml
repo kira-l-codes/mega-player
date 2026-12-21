@@ -43,7 +43,9 @@
         android:maxLines="1"
         android:textColor="@color/text"
         android:textSize="11sp"
-        app:layout_constraintEnd_toEndOf="parent"
+        android:textAlignment="viewStart"
+        android:textDirection="locale"
+                app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/card" />
 
@@ -55,7 +57,9 @@
         android:maxLines="1"
         android:textColor="@color/text_dim"
         android:textSize="10sp"
-        app:layout_constraintEnd_toEndOf="parent"
+        android:textAlignment="viewStart"
+        android:textDirection="locale"
+                app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/title" />
 </androidx.constraintlayout.widget.ConstraintLayout>

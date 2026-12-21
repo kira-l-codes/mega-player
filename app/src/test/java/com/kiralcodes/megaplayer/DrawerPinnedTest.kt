@@ -1,5 +1,7 @@
 package com.kiralcodes.megaplayer
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.Looper
 import android.view.View
 import android.widget.TextView
@@ -30,6 +32,8 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.io.File
+import java.io.FileOutputStream
 
 /**
  * The drawer's own four rows on the real browse screen: Favorites List, Trend Now, Recently Added
@@ -160,6 +164,149 @@ class DrawerPinnedTest {
             ?: fail("no drawer row at $position").let { return }
         holder.itemView.performClick()
         idle()
+    }
+
+
+    /** The drawer is laid out while hidden, so every view is forced through a real pass first. */
+    private fun forceAll(view: View) {
+        view.forceLayout()
+        if (view is android.view.ViewGroup) {
+            for (i in 0 until view.childCount) forceAll(view.getChildAt(i))
+        }
+    }
+
+    private fun capture(activity: MainActivity, name: String) {
+        val root = activity.window.decorView
+        val width = activity.resources.displayMetrics.widthPixels
+        val height = activity.resources.displayMetrics.heightPixels
+        forceAll(root)
+        root.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+        )
+        root.layout(0, 0, width, height)
+        idle()
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(0xFF0B0D12.toInt())
+        root.draw(canvas)
+        val dir = File("build/screenshots").apply { mkdirs() }
+        val file = File(dir, name + ".png")
+        FileOutputStream(file).use {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        println("SCREENSHOT " + name + " -> " + file.absolutePath)
+    }
+
+    private fun seed(activity: MainActivity) {
+        val account = AccountStore(ApplicationProvider.getApplicationContext()).active()!!
+        val user = UserDataStore(activity, account.id)
+        user.toggleFavourite("movie:1")
+        user.toggleFavourite("movie:2")
+        user.touch(
+            Recent(
+                key = "movie:3",
+                type = "movie",
+                id = "3",
+                title = "The Rainmaker",
+                subtitle = "2021",
+                image = null,
+                ext = "mp4",
+                positionMs = 120_000,
+                durationMs = 600_000,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+    }
+
+    private fun waitForTrendRow(activity: MainActivity, content: RecyclerView) {
+        waitFor("the movies catalogue") { items(content).any { it is HomeItem.PosterRow } }
+        waitFor("the trend posters") {
+            items(content).any {
+                it is HomeItem.PosterRow && it.items.firstOrNull()?.id?.startsWith("trend:") == true
+            }
+        }
+    }
+
+    private fun showDrawer(activity: MainActivity) {
+        openDrawer(activity)
+        activity.findViewById<View>(R.id.drawerPanel).translationX = 0f
+        activity.findViewById<View>(R.id.drawerScrim).alpha = 1f
+        idle()
+    }
+
+    @Test
+    fun captureDrawer() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val content = activity.findViewById<RecyclerView>(R.id.contentRecycler)
+        seed(activity)
+        activity.findViewById<BottomNavigationView>(R.id.bottomNav).selectedItemId = R.id.tab_movies
+        waitForTrendRow(activity, content)
+        showDrawer(activity)
+        capture(activity, "81-drawer-four-rows")
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w360dp-h800dp-xhdpi")
+    fun captureDrawerArabic() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val content = activity.findViewById<RecyclerView>(R.id.contentRecycler)
+        seed(activity)
+        activity.findViewById<BottomNavigationView>(R.id.bottomNav).selectedItemId = R.id.tab_movies
+        waitForTrendRow(activity, content)
+        showDrawer(activity)
+        capture(activity, "82-drawer-four-rows-ar")
+    }
+
+    @Test
+    fun captureHomeTrendRow() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val content = activity.findViewById<RecyclerView>(R.id.contentRecycler)
+        activity.findViewById<BottomNavigationView>(R.id.bottomNav).selectedItemId = R.id.tab_movies
+        waitForTrendRow(activity, content)
+        capture(activity, "83-home-trend-row")
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w360dp-h800dp-xhdpi")
+    fun captureHomeTrendRowArabic() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val content = activity.findViewById<RecyclerView>(R.id.contentRecycler)
+        activity.findViewById<BottomNavigationView>(R.id.bottomNav).selectedItemId = R.id.tab_movies
+        waitForTrendRow(activity, content)
+        capture(activity, "85-home-trend-row-ar")
+    }
+
+    @Test
+    fun captureTrendFailureLine() {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                if (request.path.orEmpty().contains("/rss/")) {
+                    return MockResponse().setResponseCode(500)
+                }
+                val action = request.requestUrl?.queryParameter("action").orEmpty()
+                val body = when (action) {
+                    "get_vod_categories" -> """[{"category_id":"1","category_name":"Box Office","parent_id":0}]"""
+                    "get_series_categories" -> """[{"category_id":"1","category_name":"Drama","parent_id":0}]"""
+                    "get_vod_streams" -> moviesJson()
+                    "get_series" -> seriesJson()
+                    "get_live_categories" -> """[{"category_id":"1","category_name":"Lebanon","parent_id":0}]"""
+                    "get_live_streams" -> "[]"
+                    else -> "{}"
+                }
+                return MockResponse().setBody(body)
+            }
+        }
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val content = activity.findViewById<RecyclerView>(R.id.contentRecycler)
+        activity.findViewById<BottomNavigationView>(R.id.bottomNav).selectedItemId = R.id.tab_movies
+        val title = activity.getString(R.string.trend_now)
+        waitFor("the failure line") {
+            val list = items(content)
+            val at = list.indexOfFirst { it is HomeItem.Header && it.title == title }
+            at >= 0 && (list.getOrNull(at + 1) as? HomeItem.Note)?.retryKey != null
+        }
+        capture(activity, "84-trend-failure-line")
     }
 
     @Test

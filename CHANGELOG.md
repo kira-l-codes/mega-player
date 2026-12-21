@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.1 — 2026-12-21
+
+- The line under a poster sits on the same edge as the title. In Arabic the title took the reading
+  edge and the year under it stayed against the left edge of the card; both now state their
+  alignment and text direction, in the poster grid and in the home rows alike.
+- Nothing else changed from 0.8.0.
+
 ## 0.8.0 — 2026-12-21
 
 - The trending row is on the screen again, and it can no longer disappear. The row was only built
