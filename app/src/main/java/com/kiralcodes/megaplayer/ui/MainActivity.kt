@@ -1624,7 +1624,9 @@ class MainActivity : AppCompatActivity() {
             if (stored.isNotEmpty()) {
                 for ((providerKey, row) in stored) trendRows[providerKey] = row.toRow()
                 trendingDone = true
-                render()
+                // This is reached from inside a render pass, so the new rows are drawn on the next
+                // one: asking for a render here would be undone by the pass that is already running.
+                binding.contentRecycler.post { render() }
             }
         }
         // Fresh enough: nothing to ask for, and the index is not even built.

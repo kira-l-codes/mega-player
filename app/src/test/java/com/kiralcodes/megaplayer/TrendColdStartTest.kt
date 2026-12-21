@@ -57,6 +57,28 @@ class TrendColdStartTest {
         accounts.setActive(account.id)
         key = CatalogueStore(context).accountKey(account.server, account.username)
 
+        // His catalogue, already on the phone: Home cannot draw without one.
+        CatalogueStore(context).save(
+            key,
+            "MOVIES",
+            listOf(com.kiralcodes.megaplayer.data.Category("1", "Movies")),
+            (1..12).map { index ->
+                CatalogueStore.Item(
+                    id = "c$index",
+                    name = "Catalogue Title $index (2023)",
+                    image = "",
+                    extra = null,
+                    categoryId = "1",
+                    added = 1600000000L,
+                    container = "mp4",
+                    rating = 6.5,
+                    year = "2023",
+                    genre = "Drama",
+                    plot = ""
+                )
+            }
+        )
+
         // The section as the last run left it on the disk.
         val provider = TREND_PROVIDERS.first()
         val posters = (1..5).map { index ->
