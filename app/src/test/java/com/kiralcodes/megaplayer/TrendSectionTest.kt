@@ -50,19 +50,39 @@ class TrendSectionTest {
     /** One provider's list answering 500, so the rest can be watched carrying on without it. */
     @Volatile private var refuse: String? = null
 
-    private fun fixture(): String =
-        javaClass.classLoader!!.getResourceAsStream("justwatch-netflix-lb.json")!!
+    private val providerKeys = listOf("week", "nfx", "prv", "dnp", "sha", "osn", "mxx", "atp")
+
+    /** Each provider has its own recorded answer, so a shared list could never pass for eight. */
+    private fun fixtureFor(key: String): String =
+        javaClass.classLoader!!.getResourceAsStream("justwatch-$key.json")!!
             .bufferedReader().readText()
 
     /**
      * The real answer carries JustWatch's own artwork. A capture has to show a poster where a
      * poster goes, so the same paths are pointed at this server, which answers with a picture.
      */
-    private fun servedFixture(): String {
+    private fun servedFixture(key: String): String {
         val base = server.url("/poster/").toString()
-        return fixture()
+        return fixtureFor(key)
             .replace("\"/poster/", "\"$base")
             .replace("/{profile}/.{format}", ".jpg")
+    }
+
+    /** The first three titles of every recorded list: the shelf the panel will serve. */
+    private fun shelf(): List<Pair<String, String>> {
+        val seen = LinkedHashMap<String, String>()
+        for (key in providerKeys) {
+            val root = JSONObject(fixtureFor(key))
+            val edges = root.getJSONObject("data").getJSONObject("popularTitles")
+                .getJSONArray("edges")
+            for (i in 0 until minOf(3, edges.length())) {
+                val content = edges.getJSONObject(i).getJSONObject("node").getJSONObject("content")
+                val title = content.getString("title")
+                val year = content.optInt("originalReleaseYear").toString()
+                seen.putIfAbsent(title, year)
+            }
+        }
+        return seen.map { it.key to it.value }
     }
 
     /** A dark 60x90 poster, so a capture shows artwork rather than an empty box. */
@@ -77,20 +97,11 @@ class TrendSectionTest {
         return out.toByteArray()
     }
 
-    private fun moviesJson(): String {
-        val shelf = listOf(
-            "FROM (2022)" to "2022",
-            "Percy Jackson and the Olympians (2023)" to "2023",
-            "MobLand (2025)" to "2025",
-            "Friends (1994)" to "1994",
-            "Unaccustomed Earth (2026)" to "2026",
-            "Hide and See! (2026)" to "2026",
-            "Elsewhere (2019)" to "2019"
-        )
-        return shelf.mapIndexed { index, (name, year) ->
-            """{"num":"${index + 1}","name":"$name","stream_type":"movie","stream_id":"${index + 1}","stream_icon":"","rating":"7.1","rating_5based":3.5,"added":"1600000000","category_id":"1","container_extension":"mp4","year":"$year"}"""
+    private fun moviesJson(): String =
+        shelf().mapIndexed { index, (name, year) ->
+            """{"num":"${index + 1}","name":"$name ($year)","stream_type":"movie","stream_id":"${index + 1}","stream_icon":"","rating":"7.1","rating_5based":3.5,"added":"1600000000","category_id":"1","container_extension":"mp4","year":"$year"}"""
         }.joinToString(",", "[", "]")
-    }
+
 
     private fun categoriesJson(kind: String): String =
         """[{"category_id":"1","category_name":"$kind One","parent_id":0}]"""
@@ -110,8 +121,9 @@ class TrendSectionTest {
                     val only = packages?.let { array ->
                         if (array.length() == 1) array.getString(0) else null
                     }
+                    val key = only ?: "week"
                     if (only != null && only == refuse) return MockResponse().setResponseCode(500)
-                    return MockResponse().setBody(servedFixture())
+                    return MockResponse().setBody(servedFixture(key))
                 }
                 if (path.startsWith("/poster/")) {
                     return MockResponse()
@@ -214,12 +226,22 @@ class TrendSectionTest {
             order.take(9)
         )
         // The row under a heading is five posters at most, and the line under it counts.
-        val at = headerIndex(list, activity.getString(R.string.trending_row_netflix))
-        val row = list[at + 1] as HomeItem.PosterStrip
-        val count = (list[at + 2] as HomeItem.Note).text
-        // The row draws every title its own line counts: six of the eight are in this catalogue.
-        assertTrue("the line says how many of how many: $count", count.startsWith("6 of 8"))
-        assertEquals("the row draws what it counted", 6, row.items.size)
+        val netflixAt = headerIndex(list, activity.getString(R.string.trending_row_netflix))
+        val netflix = list[netflixAt + 1] as HomeItem.PosterStrip
+        val netflixCount = (list[netflixAt + 2] as HomeItem.Note).text
+        // The row draws every title its own line counts.
+        assertEquals(
+            "the row draws what it counted: $netflixCount",
+            "${netflix.items.size} of 10 in your catalogue",
+            netflixCount
+        )
+        // And each row is its own list, not one answer shown eight times.
+        val primeAt = headerIndex(list, activity.getString(R.string.trending_row_prime))
+        val prime = list[primeAt + 1] as HomeItem.PosterStrip
+        assertTrue(
+            "Netflix and Prime Video are different lists",
+            netflix.items.first().title != prime.items.first().title
+        )
     }
 
     @Test
@@ -278,22 +300,14 @@ class TrendSectionTest {
         val store = CatalogueStore(context)
         val account = AccountStore(context).active()!!
         val key = store.accountKey(account.server, account.username)
-        val shelf = listOf(
-            "FROM (2022)" to "2022",
-            "Percy Jackson and the Olympians (2023)" to "2023",
-            "MobLand (2025)" to "2025",
-            "Friends (1994)" to "1994",
-            "Unaccustomed Earth (2026)" to "2026",
-            "Hide and See! (2026)" to "2026"
-        )
         store.save(
             key,
             "MOVIES",
             listOf(com.kiralcodes.megaplayer.data.Category("1", "Movie One")),
-            shelf.mapIndexed { index, (name, year) ->
+            shelf().mapIndexed { index, (name, year) ->
                 CatalogueStore.Item(
                     id = "${index + 1}",
-                    name = name,
+                    name = "$name ($year)",
                     image = "",
                     extra = null,
                     categoryId = "1",
