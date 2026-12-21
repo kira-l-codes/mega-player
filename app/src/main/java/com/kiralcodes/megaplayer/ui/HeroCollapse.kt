@@ -15,16 +15,33 @@ object HeroCollapse {
         return (offset / (fullHeightPx * 0.55f)).coerceIn(0f, 1f)
     }
 
-    /** The backdrop's height and fade, and the fade of whatever sits on it. */
+    /**
+     * How many steps the backdrop's own height moves in. Its drawing moves continuously; only the
+     * room it occupies moves in steps, because that is a layout change, and a layout change on every
+     * scroll frame is what stutters on a small phone. Six steps over the whole collapse are
+     * invisible behind the fade and cost six relayouts instead of one per frame.
+     */
+    private const val HEIGHT_STEPS = 6f
+
+    /** The backdrop's room and its drawing, and the fade of whatever sits on it. */
     fun apply(hero: View, fullHeightPx: Int, collapsed: Float, fadeWith: List<View> = emptyList()) {
         if (fullHeightPx <= 0) return
         val c = collapsed.coerceIn(0f, 1f)
-        val remaining = 1f - c
-        val height = (fullHeightPx * remaining * remaining).toInt()
+
+        // The room it takes: in steps, so the rows rise without a relayout per frame.
+        val step = (c * HEIGHT_STEPS).toInt() / HEIGHT_STEPS
+        val height = (fullHeightPx * (1f - step)).toInt()
         if (hero.layoutParams.height != height) {
             hero.layoutParams.height = height
             hero.requestLayout()
         }
+
+        // Everything else is drawing only: these are render properties, so no measure, no layout
+        // and no child is touched however far he scrolls.
+        val scale = 1f - 0.08f * c
+        hero.scaleX = scale
+        hero.scaleY = scale
+        hero.translationY = -fullHeightPx * 0.04f * c
         hero.alpha = (1f - c * 2.4f).coerceIn(0f, 1f)
         for (view in fadeWith) view.alpha = (1f - c * 3f).coerceIn(0f, 1f)
     }

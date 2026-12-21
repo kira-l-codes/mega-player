@@ -41,7 +41,7 @@ class TrendRowStore(context: Context, accountKey: String) {
                         isSeries = item.optBoolean("series"),
                         categoryId = item.optString("category"),
                         added = item.optLong("added").takeIf { it > 0L },
-                        rating = item.optDouble("rating").takeIf { !it.isNaN() },
+                        rating = item.optDouble("rating").takeIf { it.isFinite() },
                         ext = item.optString("ext").ifBlank { "mp4" },
                         year = item.optString("year").ifBlank { null },
                         genre = item.optString("genre").ifBlank { null },
@@ -59,6 +59,12 @@ class TrendRowStore(context: Context, accountKey: String) {
     }
 
     fun save(language: String, rows: Map<String, TrendRowSnapshot>) {
+        // A cache is never worth a crash: whatever arrives, a row that cannot be written costs the
+        // stored copy and nothing else.
+        runCatching { write(language, rows) }
+    }
+
+    private fun write(language: String, rows: Map<String, TrendRowSnapshot>) {
         val array = JSONArray()
         for ((providerKey, row) in rows) {
             if (row.items.isEmpty()) continue
@@ -73,7 +79,11 @@ class TrendRowStore(context: Context, accountKey: String) {
                         .put("series", poster.isSeries)
                         .put("category", poster.categoryId)
                         .put("added", poster.added ?: 0L)
-                        .put("rating", poster.rating ?: Double.NaN)
+                        // JSON refuses NaN and Infinity, and a rating the panel never gave is a
+                        // real case: it is left out rather than written as a number that is not one.
+                        .also { json ->
+                            poster.rating?.takeIf { it.isFinite() }?.let { json.put("rating", it) }
+                        }
                         .put("ext", poster.ext)
                         .put("year", poster.year ?: "")
                         .put("genre", poster.genre ?: "")

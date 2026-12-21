@@ -111,7 +111,7 @@ class OmdbClient(context: Context) {
                         put("title", found.title.orEmpty())
                         put("released", found.released.orEmpty())
                         put("plot", found.plot.orEmpty())
-                        put("rating", found.rating ?: 0.0)
+                        put("rating", found.rating?.takeIf { it.isFinite() } ?: 0.0)
                     }.toString()
                 )
             }
@@ -217,7 +217,7 @@ class OmdbClient(context: Context) {
         put("year", info.year.orEmpty())
         put("released", info.released.orEmpty())
         put("runtime", info.runtime.orEmpty())
-        put("rating", info.rating ?: 0.0)
+        put("rating", info.rating?.takeIf { it.isFinite() } ?: 0.0)
         put("votes", info.votes.orEmpty())
         put("country", info.country.orEmpty())
         put("director", info.director.orEmpty())

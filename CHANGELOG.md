@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.11 — 2026-12-21
+
+- Fixed a crash while the section was being stored: a title with no rating was written as a number
+  that is not a number, and JSON refuses it, which took the app down from inside the save. A rating
+  that is not a real number is now left out of the stored row, and the save itself cannot throw: a
+  row that will not write costs the stored copy, never the app.
+- The same rule is applied where a rating is read from the panel and where one is written for a
+  title from OMDb, so a score that is not a number cannot enter the app in the first place.
+
 ## 0.14.8 — 2026-12-21
 
 - The hero gives its room to the rows as you read down, on Movies and on Series. It shrinks and

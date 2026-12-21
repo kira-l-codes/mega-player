@@ -64,7 +64,7 @@ object TrendingFeed {
         isSeries = series,
         categoryId = categoryId,
         added = added,
-        rating = rating,
+        rating = rating?.takeIf { it.isFinite() },
         ext = container ?: if (series) "mp4" else "mp4",
         year = year,
         genre = genre,

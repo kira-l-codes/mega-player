@@ -164,6 +164,22 @@ class HeroCollapseTest {
 
         activity.applyHeroCollapse(0f)
         assertEquals("and it comes back on the way up", View.GONE, bar.visibility)
-        assertTrue("the hero is whole again", hero.height == fullHeight)
+        assertEquals("the hero is whole again", fullHeight, hero.layoutParams.height)
+
+        // The path he complained about: scroll all the way down, then all the way back to the top.
+        val restAlpha = hero.alpha
+        val restTranslation = hero.translationY
+        activity.heroScrolled(4000)
+        assertEquals("down: the bar is there", View.VISIBLE, bar.visibility)
+        assertTrue("down: the hero gave its room", hero.height < fullHeight / 2)
+        activity.heroScrolled(-4000)
+        activity.heroSettled(atTop = true)
+        capture(root, "183-hero-back-at-top.png")
+        println("HERO backAtTop height=" + hero.height + " alpha=" + hero.alpha +
+            " translation=" + hero.translationY + " bar=" + bar.visibility)
+        assertEquals("up: the hero is whole again", fullHeight, hero.height)
+        assertEquals("up: its drawing is back", restAlpha, hero.alpha, 0.001f)
+        assertEquals("up: it is not moved", restTranslation, hero.translationY, 0.001f)
+        assertEquals("up: the bar is gone", View.GONE, bar.visibility)
     }
 }

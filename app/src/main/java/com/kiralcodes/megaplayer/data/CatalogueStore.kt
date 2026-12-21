@@ -82,7 +82,7 @@ class CatalogueStore(context: Context) {
                                     categoryId = parts[5],
                                     added = parts.getOrNull(6)?.toLongOrNull()?.takeIf { it > 0L },
                                     container = parts.getOrNull(7)?.ifBlank { null },
-                                    rating = parts.getOrNull(8)?.toDoubleOrNull(),
+                                    rating = parts.getOrNull(8)?.toDoubleOrNull()?.takeIf { it.isFinite() },
                                     year = parts.getOrNull(9)?.ifBlank { null },
                                     genre = parts.getOrNull(10)?.ifBlank { null },
                                     plot = parts.getOrNull(11)?.ifBlank { null }
