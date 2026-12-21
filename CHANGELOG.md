@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.1 — 2026-12-21
+
+- A show reached from Continue watching now carries the show's own id, so its hero line gets the
+  episode count as well: "S1 E2 · 26 min · 3 episodes". The count was being asked for and kept
+  under the episode's id, which the card never read back.
+
 ## 0.13.0 — 2026-12-21
 
 - Continue watching holds one card per show, not one per episode: the episode watched last stands

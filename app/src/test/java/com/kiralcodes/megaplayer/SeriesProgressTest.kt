@@ -236,6 +236,15 @@ class SeriesProgressTest {
             val adapter = activity.findViewById<RecyclerView>(R.id.contentRecycler).adapter
             (adapter?.itemCount ?: 0) > 0
         }
+        // The show's own facts are read once from the panel; wait for them so the capture shows
+        // the finished line rather than the first frame.
+        val end = System.currentTimeMillis() + 20_000
+        while (System.currentTimeMillis() < end) {
+            idle()
+            val meta = activity.findViewById<TextView>(R.id.heroMeta).text.toString()
+            if (meta.contains("episode")) break
+            Thread.sleep(20)
+        }
         capture(activity, "130-series-row-one-card")
     }
 

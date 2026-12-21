@@ -1602,7 +1602,9 @@ class MainActivity : AppCompatActivity() {
         val facts: List<String> = emptyList(),
         val plot: String? = null,
         val progress: Float = 0f,
-        val resumeMinutes: Int = 0
+        val resumeMinutes: Int = 0,
+        /** For a show, the show's own id: an episode card carries its episode, not the show. */
+        val seriesKey: String? = null
     )
 
     private var searchMovies: List<PosterItem>? = null
@@ -1767,7 +1769,8 @@ class MainActivity : AppCompatActivity() {
                     },
                     plot = poster.plot,
                     progress = card.progress,
-                    resumeMinutes = recent?.let { minutesLeft(it) } ?: 0
+                    resumeMinutes = recent?.let { minutesLeft(it) } ?: 0,
+                    seriesKey = if (poster.isSeries) card.seriesId ?: poster.id else null
                 )
             )
         }
@@ -1819,7 +1822,8 @@ class MainActivity : AppCompatActivity() {
             facts = if (filled.isSeries) seriesFacts(filled) else factsOf(filled),
             plot = filled.plot,
             progress = recent?.progress ?: 0f,
-            resumeMinutes = recent?.let { minutesLeft(it) } ?: 0
+            resumeMinutes = recent?.let { minutesLeft(it) } ?: 0,
+            seriesKey = if (filled.isSeries) filled.id else null
         )
     }
 
@@ -1873,30 +1877,49 @@ class MainActivity : AppCompatActivity() {
      */
     private fun ensureHeroInfo() {
         if (heroInfoLoading) return
-        val wanted = heroItems.mapNotNull { it.poster }
-            .filter { poster ->
-                if (poster.isSeries) {
-                    heroInfoPrefs().getString("s:" + poster.id, null) == null
+        // A show is asked about by its own id: an episode card carries the episode, not the show.
+        val wanted = heroItems.mapNotNull { item ->
+            val poster = item.poster ?: return@mapNotNull null
+            if (poster.isSeries) {
+                val show = item.seriesKey ?: poster.id
+                if (heroInfoPrefs().getString("s:" + show, null) == null) show to true else null
+            } else {
+                if (poster.genre.isNullOrBlank() && heroInfoPrefs().getString(poster.id, null) == null) {
+                    poster.id to false
                 } else {
-                    poster.genre.isNullOrBlank() && heroInfoPrefs().getString(poster.id, null) == null
+                    null
                 }
             }
-            .distinctBy { it.id }
-        println("HEROINFO wanted=" + wanted.map { it.id })
+        }.distinctBy { it.first }
         if (wanted.isEmpty()) return
         heroInfoLoading = true
         lifecycleScope.launch {
             var learned = false
-            for (poster in wanted) {
-                val attempt = withContext(Dispatchers.IO) { runCatching { api.vodInfo(poster.id) } }
-                println("HEROINFO " + poster.id + " -> " + attempt)
-                val info = attempt.getOrNull() ?: continue
+            for ((id, isShow) in wanted) {
+                if (isShow) {
+                    val detail = withContext(Dispatchers.IO) {
+                        runCatching { api.seriesDetail(id) }.getOrNull()
+                    } ?: continue
+                    val genre = detail.genre?.trim().orEmpty()
+                    val plot = detail.plot?.trim().orEmpty()
+                    val count = detail.episodes.size
+                    if (genre.isBlank() && plot.isBlank() && count == 0) continue
+                    heroInfoPrefs().edit().putString(
+                        "s:" + id,
+                        listOf(genre, plot, count.toString())
+                            .joinToString("\u0001") { it.replace('\u0001', ' ') }
+                    ).apply()
+                    learned = true
+                    continue
+                }
+                val info = withContext(Dispatchers.IO) { runCatching { api.vodInfo(id) }.getOrNull() }
+                    ?: continue
                 val genre = info.genre?.trim().orEmpty()
                 val duration = runtimeText(info.duration).orEmpty()
                 val plot = info.plot?.trim().orEmpty()
                 if (genre.isBlank() && duration.isBlank() && plot.isBlank()) continue
                 heroInfoPrefs().edit().putString(
-                    poster.id,
+                    id,
                     listOf(genre, duration, plot).joinToString("\u0001") { it.replace('\u0001', ' ') }
                 ).apply()
                 learned = true
@@ -1905,9 +1928,17 @@ class MainActivity : AppCompatActivity() {
             if (learned && !isFinishing) {
                 heroItems = heroItems.map { item ->
                     val poster = item.poster
-                    if (poster == null || poster.isSeries) item else {
+                    if (poster == null) item else {
                         val filled = withHeroInfo(poster)
-                        item.copy(poster = filled, facts = factsOf(filled), plot = filled.plot)
+                        item.copy(
+                            poster = filled,
+                            facts = if (filled.isSeries) {
+                                seriesFacts(filled, seriesId = item.seriesKey)
+                            } else {
+                                factsOf(filled)
+                            },
+                            plot = filled.plot
+                        )
                     }
                 }
                 showHero(animate = false)
