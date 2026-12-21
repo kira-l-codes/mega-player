@@ -13,6 +13,7 @@ import coil.load
 import com.kiralcodes.megaplayer.R
 import com.kiralcodes.megaplayer.data.AccountStore
 import com.kiralcodes.megaplayer.data.Episode
+import com.kiralcodes.megaplayer.data.OmdbClient
 import com.kiralcodes.megaplayer.data.EpisodeTitle
 import com.kiralcodes.megaplayer.data.TmdbIndex
 import com.kiralcodes.megaplayer.data.UserDataStore
@@ -32,6 +33,7 @@ class SeriesDetailActivity : AppCompatActivity() {
     private var episodes: List<Episode> = emptyList()
     private var userData: UserDataStore? = null
     private var accountId: String = ""
+    private val castAdapter = CastAdapter()
 
     /** The seasons he has opened. The one holding his episode starts open; the rest start closed. */
     private val openSeasons = linkedSetOf<Int>()
@@ -65,7 +67,34 @@ class SeriesDetailActivity : AppCompatActivity() {
 
         binding.titleText.text = seriesName
         binding.backButton.setOnClickListener { finish() }
+        userData?.let { store ->
+            paintFavourite(store.isFavourite("series:$seriesId"))
+            binding.favouriteButton.setOnClickListener {
+                store.toggleFavourite("series:$seriesId")
+                paintFavourite(store.isFavourite("series:$seriesId"))
+            }
+        }
+        binding.root.setOnLongClickListener {
+            lifecycleScope.launch {
+                val raw = withContext(Dispatchers.IO) {
+                    runCatching { api.seriesRaw(seriesId) }.getOrNull()
+                }
+                if (raw.isNullOrBlank()) {
+                    android.widget.Toast.makeText(
+                        this@SeriesDetailActivity,
+                        getString(R.string.panel_answer_failed),
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    exportPanelAnswer(this@SeriesDetailActivity, raw)
+                }
+            }
+            true
+        }
         binding.episodesRecycler.layoutManager = LinearLayoutManager(this)
+        binding.castRecycler.layoutManager =
+            LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        binding.castRecycler.adapter = castAdapter
         binding.episodesRecycler.adapter = episodeAdapter
 
         load()
@@ -84,16 +113,17 @@ class SeriesDetailActivity : AppCompatActivity() {
                     binding.plotText.text = detail.plot
                 } else {
                     binding.plotText.visibility = View.GONE
+                    binding.storyTitle.visibility = View.GONE
                 }
                 binding.metaText.text = listOfNotNull(
-                    detail.genre,
                     detail.year,
-                    stars(detail.rating),
+                    detail.genre,
                     detail.episodes.size.takeIf { it > 0 }
-                        ?.let { context.getString(R.string.episodes) + ": $it" }
+                        ?.let { context.getString(R.string.episodes) + ": " + num(it) }
                 ).joinToString(" · ")
 
                 val poster = detail.cover ?: cover
+                episodeAdapter.fallbackCover = poster
                 if (!poster.isNullOrBlank()) {
                     binding.cover.load(poster) {
                         crossfade(true)
@@ -104,6 +134,18 @@ class SeriesDetailActivity : AppCompatActivity() {
                     binding.cover.setImageResource(R.drawable.ic_play)
                 }
 
+                if (!detail.rating.isNullOrBlank()) {
+                    binding.ratingChip.text = detail.rating
+                    binding.ratingChip.visibility = View.VISIBLE
+                }
+                fillFacts(detail.genre, detail.year, detail.rating)
+                if (seriesName.isNotBlank()) {
+                    binding.trailerButton.visibility = View.VISIBLE
+                    binding.trailerButton.setOnClickListener {
+                        openTrailer(this@SeriesDetailActivity, seriesName, detail.year)
+                    }
+                }
+                fillFromOmdb()
                 episodes = detail.episodes
                 if (openSeasons.isEmpty()) {
                     val resume = resumeTarget()
@@ -121,6 +163,91 @@ class SeriesDetailActivity : AppCompatActivity() {
                 binding.emptyText.visibility = View.VISIBLE
             }
         }
+    }
+
+    /** The little table: year, genre, rating, episodes, each only when it is known. */
+    private fun fillFacts(
+        genre: String?,
+        year: String?,
+        rating: String?,
+        director: String? = null,
+        writer: String? = null
+    ) {
+        val rows = listOfNotNull(
+            numericDate(year)?.let { getString(R.string.fact_released) to it },
+            genre?.takeIf { it.isNotBlank() }?.let { getString(R.string.fact_genre) to it },
+            director?.takeIf { it.isNotBlank() }?.let { getString(R.string.fact_director) to it },
+            writer?.takeIf { it.isNotBlank() }?.let { getString(R.string.fact_writer) to it },
+            rating?.takeIf { it.isNotBlank() && binding.ratingChip.visibility != View.VISIBLE }
+                ?.let { getString(R.string.fact_rating) to it },
+            episodes.size.takeIf { it > 0 }?.let { getString(R.string.episodes) to num(it).toString() }
+        )
+        if (rows.isEmpty()) return
+        binding.factsTitle.visibility = View.VISIBLE
+        binding.factsBox.visibility = View.VISIBLE
+        binding.factsBox.removeAllViews()
+        rows.forEach { (label, value) ->
+            val row = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                layoutDirection = resources.configuration.layoutDirection
+                setPadding(0, dp(5), 0, dp(5))
+            }
+            val name = android.widget.TextView(this).apply {
+                text = label
+                setTextColor(getColor(R.color.text_dim))
+                textSize = 12f
+            }
+            val number = android.widget.TextView(this).apply {
+                text = value
+                setTextColor(getColor(R.color.text))
+                textSize = 12f
+                gravity = android.view.Gravity.END
+            }
+            row.addView(name, android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(number, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT))
+            binding.factsBox.addView(row)
+        }
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    /** OMDb fills the gaps only: the panel's own words and pictures always win. */
+    private fun fillFromOmdb() {
+        val omdb = OmdbClient(this)
+        if (!omdb.enabled || seriesName.isBlank()) return
+        lifecycleScope.launch {
+            val found = withContext(Dispatchers.IO) { omdb.info("series", seriesName, null) }
+                ?: return@launch
+            if (binding.plotText.visibility != View.VISIBLE && !found.plot.isNullOrBlank()) {
+                binding.plotText.text = found.plot
+                binding.plotText.visibility = View.VISIBLE
+            }
+            if (binding.ratingChip.visibility != View.VISIBLE && found.rating != null) {
+                binding.ratingChip.text = String.format(java.util.Locale.US, "%.1f", found.rating)
+                binding.ratingChip.visibility = View.VISIBLE
+            }
+            if (found.actors.isNotEmpty()) {
+                binding.castTitle.visibility = View.VISIBLE
+                binding.castRecycler.visibility = View.VISIBLE
+                castAdapter.submit(found.actors.map { CastPerson(it, null) })
+            }
+            fillFacts(
+                genre = found.genres.joinToString(", ").ifBlank { null },
+                year = found.year,
+                rating = null,
+                director = found.director,
+                writer = found.writers.joinToString(", ").ifBlank { null }
+            )
+        }
+    }
+
+    private fun paintFavourite(on: Boolean) {
+        binding.favouriteButton.setIconResource(
+            if (on) R.drawable.ic_heart_filled else R.drawable.ic_heart
+        )
+        binding.favouriteButton.iconTint = android.content.res.ColorStateList.valueOf(
+            getColor(if (on) R.color.accent else R.color.text)
+        )
     }
 
     private fun renderEpisodes() {

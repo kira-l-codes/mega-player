@@ -12,3 +12,5 @@ captures/
 *.apk
 *.aab
 .DS_Store
+tmdb.properties
+omdb.properties

@@ -240,7 +240,13 @@ object XtreamParser {
                             number = number,
                             containerExtension = item.text("container_extension") ?: "mp4",
                             plot = epInfo?.text("plot"),
-                            duration = epInfo?.text("duration")
+                            duration = epInfo?.text("duration"),
+                            image = epInfo?.text("movie_image")
+                                ?: epInfo?.text("cover")
+                                ?: item.text("movie_image"),
+                            airDate = epInfo?.text("releasedate")
+                                ?: epInfo?.text("airdate")
+                                ?: item.text("airdate")
                         )
                     )
                 }

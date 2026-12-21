@@ -13,6 +13,7 @@ import com.kiralcodes.megaplayer.BuildConfig
 import com.kiralcodes.megaplayer.R
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.kiralcodes.megaplayer.data.AccountStore
+import com.kiralcodes.megaplayer.data.OmdbKeyStore
 import com.kiralcodes.megaplayer.data.PlayerSettings
 import com.kiralcodes.megaplayer.data.TrendRead
 import com.kiralcodes.megaplayer.data.TrendReader
@@ -63,6 +64,7 @@ class SettingsActivity : AppCompatActivity() {
             UpdateChecker.open(this, "https://github.com/kira-l-codes/mega-player")
         }
 
+        setUpOutsideData()
         setUpLanguage()
         setUpPlayback()
         setUpCache()
@@ -104,6 +106,20 @@ class SettingsActivity : AppCompatActivity() {
             store.save(account.copy(expiresAt = info.expiresAt))
             showStoredExpiry()
         }
+    }
+
+    /** The one optional field: an OMDb key, empty until the owner pastes one. */
+    private fun setUpOutsideData() {
+        val keys = OmdbKeyStore(this)
+        binding.omdbKeyField.setText(keys.key)
+        binding.omdbKeyField.addTextChangedListener(object :
+            android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun afterTextChanged(s: android.text.Editable?) {
+                keys.key = s?.toString().orEmpty()
+            }
+        })
     }
 
     /** The Playback section: the engine, and the switches the player reads when it opens a stream. */

@@ -68,7 +68,11 @@ data class Episode(
     val containerExtension: String,
     val plot: String?,
     /** The panel's own running time, when it sends one: "00:48:00", "48:00" or "48". */
-    val duration: String? = null
+    val duration: String? = null,
+    /** The episode's own still, when the panel sends one. */
+    val image: String? = null,
+    /** When it first aired, in the panel's own words. */
+    val airDate: String? = null
 )
 
 data class SeriesDetail(

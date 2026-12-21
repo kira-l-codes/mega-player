@@ -3,6 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:layoutDirection="locale"
     android:background="?attr/selectableItemBackground"
     android:padding="5dp">
 
@@ -40,9 +41,9 @@
         android:maxLines="2"
         android:textColor="@color/text"
         android:textSize="11sp"
-        android:textAlignment="viewStart"
+        android:gravity="start"
         android:textDirection="locale"
-                app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/card" />
 
@@ -55,9 +56,9 @@
         android:maxLines="1"
         android:textColor="@color/text_dim"
         android:textSize="10sp"
-        android:textAlignment="viewStart"
+        android:gravity="start"
         android:textDirection="locale"
-                app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/title" />
 </androidx.constraintlayout.widget.ConstraintLayout>

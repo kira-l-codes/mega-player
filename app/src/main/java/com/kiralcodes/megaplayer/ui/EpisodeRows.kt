@@ -63,22 +63,7 @@ fun episodeRows(
  * How long the episode runs, in whole minutes, from the panel's own field. Null when the panel sent
  * nothing usable, because a made-up length is worse than no length.
  */
-fun episodeLength(context: Context, raw: String?): String? {
-    val text = raw?.trim().orEmpty()
-    if (text.isEmpty()) return null
-    val minutes = if (text.contains(":")) {
-        val parts = text.split(":").mapNotNull { it.trim().toIntOrNull() }
-        when (parts.size) {
-            3 -> parts[0] * 60 + parts[1]
-            2 -> parts[0]
-            else -> null
-        }
-    } else {
-        Regex("\\d+").find(text)?.value?.toIntOrNull()
-    }
-    if (minutes == null || minutes <= 0) return null
-    return context.getString(R.string.minutes_length, num(minutes))
-}
+fun episodeLength(context: Context, raw: String?): String? = runtimeLabel(context, raw)
 
 /**
  * What the row says beside the number: the provider's own title when it gave one, and otherwise the

@@ -23,6 +23,8 @@ import com.kiralcodes.megaplayer.ui.DrawerCategoryAdapter
 import com.kiralcodes.megaplayer.ui.ChannelAdapter
 import com.kiralcodes.megaplayer.ui.HomeAdapter
 import com.kiralcodes.megaplayer.ui.HomeItem
+import com.kiralcodes.megaplayer.ui.CastAdapter
+import com.kiralcodes.megaplayer.ui.CastPerson
 import com.kiralcodes.megaplayer.ui.PosterAdapter
 import com.kiralcodes.megaplayer.ui.PosterItem
 import com.kiralcodes.megaplayer.ui.WideCard
@@ -261,8 +263,19 @@ class ScreenshotTest {
                 "against the conspirators who destroyed his family, facing a choice between " +
                 "the love of his life and the fate of the universe."
         binding.castTitle.visibility = View.VISIBLE
-        binding.castText.visibility = View.VISIBLE
-        binding.castText.text = "Timothée Chalamet, Zendaya, Rebecca Ferguson, Javier Bardem"
+        binding.castRecycler.visibility = View.VISIBLE
+        val cast = CastAdapter()
+        binding.castRecycler.layoutManager =
+            LinearLayoutManager(activity, LinearLayoutManager.HORIZONTAL, false)
+        binding.castRecycler.adapter = cast
+        cast.submit(
+            listOf(
+                CastPerson("Timothée Chalamet", "Paul Atreides"),
+                CastPerson("Zendaya", "Chani"),
+                CastPerson("Rebecca Ferguson", "Lady Jessica"),
+                CastPerson("Javier Bardem", "Stilgar")
+            )
+        )
         binding.progress.visibility = View.GONE
         binding.moreTitle.visibility = View.VISIBLE
         binding.moreRecycler.visibility = View.VISIBLE

@@ -119,6 +119,14 @@ class XtreamApi(server: String, private val username: String, private val passwo
     fun series(): List<Series> =
         XtreamParser.parseSeries(get(apiUrl("get_series"), retries = CATALOG_RETRIES))
 
+    /** The panel's own answer for one film, untouched: the diagnostic export sends this back. */
+    fun vodInfoRaw(streamId: String): String =
+        get(apiUrl("get_vod_info", mapOf("vod_id" to streamId)))
+
+    /** The panel's own answer for one show, untouched. */
+    fun seriesRaw(seriesId: String): String =
+        get(apiUrl("get_series_info", mapOf("series_id" to seriesId)))
+
     fun vodInfo(streamId: String): VodInfo =
         XtreamParser.parseVodInfo(get(apiUrl("get_vod_info", mapOf("vod_id" to streamId))))
             ?: throw IOException("No movie info")

@@ -10,6 +10,7 @@ import com.kiralcodes.megaplayer.R
 import com.kiralcodes.megaplayer.data.Episode
 import com.kiralcodes.megaplayer.data.EpisodeLabel
 import com.kiralcodes.megaplayer.data.UserDataStore
+import coil.load
 import com.kiralcodes.megaplayer.databinding.ItemEpisodeBinding
 import com.kiralcodes.megaplayer.databinding.ItemSeasonHeaderBinding
 
@@ -23,6 +24,13 @@ class EpisodeAdapter(
     private val onClick: (Episode) -> Unit,
     private val onToggleSeason: (Int) -> Unit = {}
 ) : ListAdapter<EpisodeRow, RecyclerView.ViewHolder>(Diff) {
+
+    /** The show's backdrop, used for an episode the panel sent no still for. */
+    var fallbackCover: String? = null
+        set(value) {
+            field = value
+            notifyDataSetChanged()
+        }
 
     override fun getItemViewType(position: Int): Int = when (getItem(position)) {
         is EpisodeRow.Season -> TYPE_SEASON
@@ -46,7 +54,8 @@ class EpisodeAdapter(
                 row.episode,
                 row.progress,
                 row.finished,
-                row.next
+                row.next,
+                fallbackCover
             )
         }
     }
@@ -83,7 +92,8 @@ class EpisodeAdapter(
             episode: Episode,
             progress: UserDataStore.Progress?,
             finished: Boolean = false,
-            next: Boolean = false
+            next: Boolean = false,
+            fallback: String? = null
         ) {
             val context = binding.root.context
             val name = episodeName(context, label)
@@ -96,6 +106,40 @@ class EpisodeAdapter(
                 context.getColor(if (current) R.color.on_accent else R.color.accent)
             )
             binding.title.text = name
+
+            // The episode's own still, else the show's backdrop, else a plain card. Never an empty
+            // frame and never a placeholder glyph that reads as an error.
+            val still = episode.image?.takeIf { it.isNotBlank() } ?: fallback
+            if (still.isNullOrBlank()) {
+                // No still and no backdrop: the row closes up rather than showing an empty box.
+                binding.still.setImageDrawable(null)
+                binding.still.visibility = View.GONE
+            } else {
+                binding.still.visibility = View.VISIBLE
+                binding.still.load(still) {
+                    crossfade(true)
+                    error(R.drawable.bg_card)
+                }
+            }
+
+            // When it aired, in numbers, beside how long it runs.
+            // The date only: the running time has its own place at the end of the row.
+            val meta = numericDate(episode.airDate).orEmpty()
+            if (meta.isBlank()) {
+                binding.airDate.visibility = View.GONE
+            } else {
+                binding.airDate.text = meta
+                binding.airDate.visibility = View.VISIBLE
+            }
+
+            // Two lines of what it is about, when the panel sent any.
+            val about = episode.plot?.trim().orEmpty()
+            if (about.isBlank()) {
+                binding.plot.visibility = View.GONE
+            } else {
+                binding.plot.text = about
+                binding.plot.visibility = View.VISIBLE
+            }
             binding.title.setTextColor(
                 context.getColor(if (finished && !current) R.color.text_dim else R.color.text)
             )

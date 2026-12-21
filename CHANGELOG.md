@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.14.0 — 2026-12-21
+
+- Film and show pages carry the full details layout: backdrop, title, rating chip, Play and Trailer,
+  Story, Cast, a details table and a row of more titles from the same category, each poster with its
+  name underneath. A long press on either page copies the panel's own answer for that title, with
+  the server and account scrubbed out, ready to paste into a message.
+- Outside data fills gaps only. An optional OMDb key, pasted in Settings, fills a missing plot,
+  rating, cast, director or writer; the panel always wins and an English plot never replaces Arabic
+  text. The key is stored in the app's own settings, never in the build, so a published APK carries
+  none and an update keeps whatever was entered. With no key the pages work from panel data alone.
+- Dates are written DD/MM/YYYY everywhere, month names never appear, and runtimes are written one
+  way: "2h 46m" or "58m". A length the panel sends as "1h 10m" now reads as 70 minutes instead of 1.
+- Episode rows show the episode's own still (the show's backdrop when it has none, nothing at all
+  when neither exists), its name, the date it aired and two lines of what it is about, beside the
+  number and the running time. Rows the panel has no plot for keep their name and length and lose
+  nothing else.
+- Trailer opens a YouTube search in the YouTube app when it is installed and in the browser
+  otherwise, and only appears when there is a title to search for.
+- Cast cards are one equal-height band with the text on the reading edge in either language.
+
 ## 0.13.1 — 2026-12-21
 
 - A show reached from Continue watching now carries the show's own id, so its hero line gets the

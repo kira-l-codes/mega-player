@@ -13,6 +13,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import coil.load
 import com.kiralcodes.megaplayer.R
 import com.kiralcodes.megaplayer.data.AccountStore
+import com.kiralcodes.megaplayer.data.OmdbClient
+import com.kiralcodes.megaplayer.data.OmdbInfo
 import com.kiralcodes.megaplayer.data.TmdbIndex
 import com.kiralcodes.megaplayer.data.CatalogueStore
 import com.kiralcodes.megaplayer.data.UserDataStore
@@ -82,9 +84,153 @@ class MovieDetailActivity : AppCompatActivity() {
         }
 
         binding.playButton.setOnClickListener { play(api) }
+        binding.castRecycler.layoutManager =
+            LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        binding.castRecycler.adapter = castAdapter
+        showTrailer()
+
+        // A long press copies the panel's own answer, scrubbed of the server and the account.
+        binding.detailRoot.setOnLongClickListener {
+            lifecycleScope.launch {
+                val raw = withContext(Dispatchers.IO) {
+                    runCatching { api.vodInfoRaw(movieId) }.getOrNull()
+                }
+                if (raw.isNullOrBlank()) {
+                    android.widget.Toast.makeText(
+                        this@MovieDetailActivity,
+                        getString(R.string.panel_answer_failed),
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    exportPanelAnswer(this@MovieDetailActivity, raw)
+                }
+            }
+            true
+        }
 
         loadInfo(api)
         loadMore(account)
+    }
+
+    /** The rating the panel gave, in the outlined chip. */
+    private fun showRating(raw: String?) {
+        val value = raw?.trim().orEmpty()
+        if (value.isBlank()) return
+        binding.ratingChip.text = value
+        binding.ratingChip.visibility = View.VISIBLE
+        // The meta line drops its own copy of the rating once the chip shows it.
+        val parts = movieMeta.orEmpty().split(" · ")
+        val kept = parts.filter { it.trim() != value }
+        if (kept.size != parts.size && kept.isNotEmpty()) {
+            binding.metaText.text = kept.joinToString(" · ")
+        }
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    /** The little table: release, runtime, genre, country, rating, each only when it is known. */
+    private fun fillFacts(
+        released: String?,
+        runtime: String?,
+        genre: String?,
+        country: String?,
+        rating: String?,
+        director: String? = null,
+        writer: String? = null
+    ) {
+        val rows = listOfNotNull(
+            numericDate(released)?.let { getString(R.string.fact_released) to it },
+            runtimeLabel(this, runtime)?.let { getString(R.string.fact_runtime) to it },
+            genre?.takeIf { it.isNotBlank() }?.let { getString(R.string.fact_genre) to it },
+            country?.takeIf { it.isNotBlank() }?.let { getString(R.string.fact_country) to it },
+            director?.takeIf { it.isNotBlank() }?.let { getString(R.string.fact_director) to it },
+            writer?.takeIf { it.isNotBlank() }?.let { getString(R.string.fact_writer) to it },
+            // The chip above already carries the rating; the table does not repeat it.
+            rating?.takeIf { it.isNotBlank() && binding.ratingChip.visibility != View.VISIBLE }
+                ?.let { getString(R.string.fact_rating) to it }
+        )
+        if (rows.isEmpty()) {
+            binding.factsTitle.visibility = View.GONE
+            binding.factsBox.visibility = View.GONE
+            return
+        }
+        binding.factsTitle.visibility = View.VISIBLE
+        binding.factsBox.visibility = View.VISIBLE
+        binding.factsBox.removeAllViews()
+        rows.forEach { (label, value) ->
+            val row = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                layoutDirection = resources.configuration.layoutDirection
+                setPadding(0, dp(5), 0, dp(5))
+            }
+            val name = android.widget.TextView(this).apply {
+                text = label
+                setTextColor(getColor(R.color.text_dim))
+                textSize = 12f
+            }
+            val number = android.widget.TextView(this).apply {
+                text = value
+                setTextColor(getColor(R.color.text))
+                textSize = 12f
+                gravity = android.view.Gravity.END
+            }
+            row.addView(name, android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(number, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT))
+            binding.factsBox.addView(row)
+        }
+    }
+
+    /**
+     * OMDb fills the gaps only: the panel wins wherever it has something. A missing poster, plot,
+     * rating, genre, runtime or director comes from OMDb, and an English OMDb plot never replaces
+     * the panel's own words.
+     */
+    private fun fillFromOmdb(panel: com.kiralcodes.megaplayer.data.VodInfo?) {
+        val omdb = OmdbClient(this)
+        if (!omdb.enabled) return
+        val year = panel?.releaseDate?.take(4) ?: movieMeta?.take(4)
+        lifecycleScope.launch {
+            val found = withContext(Dispatchers.IO) { omdb.info("movie", movieTitle, year) } ?: return@launch
+            omdbInfo = found
+            if (binding.plotText.visibility != View.VISIBLE && !found.plot.isNullOrBlank()) {
+                binding.plotText.text = found.plot
+                binding.plotText.visibility = View.VISIBLE
+                binding.storyTitle.visibility = View.VISIBLE
+            }
+            if (binding.ratingChip.visibility != View.VISIBLE) {
+                showRating(found.rating?.let { String.format(java.util.Locale.US, "%.1f", it) })
+            }
+            if (movieImage.isNullOrBlank() && !found.poster.isNullOrBlank()) {
+                binding.hero.load(found.poster) { crossfade(true) }
+            }
+            if (binding.castRecycler.visibility != View.VISIBLE && found.actors.isNotEmpty()) {
+                binding.castTitle.visibility = View.VISIBLE
+                binding.castRecycler.visibility = View.VISIBLE
+                castAdapter.submit(found.actors.map { CastPerson(it, null) })
+            }
+            fillFacts(
+                released = found.released,
+                runtime = found.runtime,
+                genre = found.genres.joinToString(", ").ifBlank { null },
+                country = found.country,
+                rating = found.rating?.let { String.format(java.util.Locale.US, "%.1f", it) },
+                director = found.director,
+                writer = found.writers.joinToString(", ").ifBlank { null }
+            )
+            showTrailer()
+        }
+    }
+
+    /** The trailer is offered only when there is a title to search for. */
+    private fun showTrailer() {
+        if (movieTitle.isBlank()) {
+            binding.trailerButton.visibility = View.GONE
+            return
+        }
+        binding.trailerButton.visibility = View.VISIBLE
+        binding.trailerButton.setOnClickListener {
+            openTrailer(this, movieTitle, movieMeta?.take(4))
+        }
     }
 
     private fun paintFavourite(on: Boolean) {
@@ -114,6 +260,8 @@ class MovieDetailActivity : AppCompatActivity() {
     }
 
     private var accountId: String = ""
+    private var omdbInfo: OmdbInfo? = null
+    private val castAdapter = CastAdapter()
 
     private fun loadInfo(api: XtreamApi) {
         lifecycleScope.launch {
@@ -126,6 +274,7 @@ class MovieDetailActivity : AppCompatActivity() {
             binding.progress.visibility = View.GONE
             if (info == null) {
                 binding.plotText.visibility = View.GONE
+                binding.storyTitle.visibility = View.GONE
                 return@launch
             }
             if (extension.isNullOrBlank()) {
@@ -134,23 +283,35 @@ class MovieDetailActivity : AppCompatActivity() {
             val plot = info.plot.orEmpty()
             binding.plotText.text = plot
             binding.plotText.visibility = if (plot.isBlank()) View.GONE else View.VISIBLE
+            binding.storyTitle.visibility = if (plot.isBlank()) View.GONE else View.VISIBLE
             val cast = info.cast.orEmpty()
             if (cast.isNotBlank()) {
                 binding.castTitle.visibility = View.VISIBLE
-                binding.castText.visibility = View.VISIBLE
-                binding.castText.text = cast
-            }
-            if (movieMeta.isNullOrBlank()) {
-                val parts = listOfNotNull(
-                    info.releaseDate?.take(4),
-                    info.duration,
-                    info.genre,
-                    stars(info.rating)
+                binding.castRecycler.visibility = View.VISIBLE
+                castAdapter.submit(
+                    cast.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+                        .map { CastPerson(it, null) }
                 )
-                if (parts.isNotEmpty()) {
-                    binding.metaText.text = parts.joinToString(" · ")
-                    binding.metaText.visibility = View.VISIBLE
-                }
+            }
+            if (!info.rating.isNullOrBlank()) showRating(info.rating)
+            fillFacts(
+                released = info.releaseDate,
+                runtime = info.duration,
+                genre = info.genre,
+                country = null,
+                rating = info.rating
+            )
+            fillFromOmdb(info)
+            // Year, runtime and genres, the three the mockup's line carries, from the panel's own
+            // fields. The rating lives in the chip; it is not repeated here.
+            val line = listOfNotNull(
+                numericDate(info.releaseDate)?.takeLast(4),
+                runtimeLabel(this@MovieDetailActivity, info.duration),
+                info.genre?.takeIf { it.isNotBlank() }
+            )
+            if (line.isNotEmpty()) {
+                binding.metaText.text = line.joinToString(" · ")
+                binding.metaText.visibility = View.VISIBLE
             }
         }
     }
@@ -178,7 +339,7 @@ class MovieDetailActivity : AppCompatActivity() {
         if (siblings.isEmpty()) return
         binding.moreTitle.visibility = View.VISIBLE
         binding.moreRecycler.visibility = View.VISIBLE
-        val adapter = PosterAdapter(onClick = { poster ->
+        val adapter = PosterAdapter(layoutRes = R.layout.item_poster_rail, onClick = { poster ->
             start(this, poster.id, poster.title, poster.image, null, movieCategory, poster.ext)
         })
         binding.moreRecycler.layoutManager =
