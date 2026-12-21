@@ -193,16 +193,10 @@ class MainActivity : AppCompatActivity() {
 
         binding.detailsButton.setOnClickListener { openHeroDetails() }
 
-        // The hero can be swiped: a finger moving sideways turns the slide, and touching it stops
-        // it from turning on its own until he has left it alone for a moment.
-        binding.hero.setOnTouchListener { _, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> pauseHeroRotation()
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> pauseHeroRotation()
-            }
-            heroGesture.onTouchEvent(event)
-            false
-        }
+        // The hero turns by hand: the frame under it reports a sideways drag from anywhere on the
+        // hero, and holding a finger on it stops the automatic turn for a moment.
+        binding.hero.onSwipe = { delta -> stepHero(delta) }
+        binding.hero.onTouch = { pauseHeroRotation() }
 
         binding.menuButton.setOnClickListener { openDrawer() }
         binding.drawerClose.setOnClickListener { closeDrawer() }
@@ -1609,26 +1603,6 @@ class MainActivity : AppCompatActivity() {
     private val heroHandler = Handler(Looper.getMainLooper())
     private var heroTick: Runnable? = null
     private var heroResume: Runnable? = null
-
-    /** A sideways swipe turns the hero's slide; nothing else on the hero is a gesture. */
-    private val heroGesture by lazy {
-        GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onDown(e: MotionEvent): Boolean = true
-
-            override fun onFling(start: MotionEvent?, end: MotionEvent, vx: Float, vy: Float): Boolean {
-                if (start == null) return false
-                val dx = end.x - start.x
-                val dy = end.y - start.y
-                val reach = 40 * resources.displayMetrics.density
-                if (abs(dx) < reach || abs(dx) < abs(dy) * 1.4f) return false
-                val rtl = binding.hero.layoutDirection == View.LAYOUT_DIRECTION_RTL
-                // Towards the end of the reading order is forward, in either language.
-                val forward = if (rtl) dx > 0 else dx < 0
-                stepHero(if (forward) 1 else -1)
-                return true
-            }
-        })
-    }
 
     /**
      * Artwork Led: the hero shows a featured title from the current list, with one action. It moves

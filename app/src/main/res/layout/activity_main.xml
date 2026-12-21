@@ -97,7 +97,7 @@
         </LinearLayout>
 
         <!-- Artwork Led hero: artwork full bleed from the top, the page melting into its foot. -->
-        <FrameLayout
+        <com.kiralcodes.megaplayer.ui.HeroSwipeFrame
             android:id="@+id/hero"
             android:layout_width="match_parent"
             android:layout_height="@dimen/hero_height"
@@ -346,7 +346,7 @@
                     android:layout_gravity="start"
                     android:background="@color/accent" />
             </FrameLayout>
-        </FrameLayout>
+        </com.kiralcodes.megaplayer.ui.HeroSwipeFrame>
 
         <LinearLayout
             android:id="@+id/heroDots"

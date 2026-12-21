@@ -204,6 +204,26 @@ class HeroTest {
         )
     }
 
+    /**
+     * A real drag through the window, not a call into the hero: the event goes to the decor view
+     * and travels the same path a finger's would, through the page's scroller and the hero's own
+     * children.
+     */
+    private fun drag(activity: MainActivity, fromX: Float, y: Float, toX: Float, steps: Int = 8) {
+        val decor = activity.window.decorView
+        val down = SystemClock.uptimeMillis()
+        fun event(action: Int, x: Float, at: Long): MotionEvent =
+            MotionEvent.obtain(down, down + at, action, x, y, 0)
+
+        decor.dispatchTouchEvent(event(MotionEvent.ACTION_DOWN, fromX, 0))
+        for (step in 1..steps) {
+            val x = fromX + (toX - fromX) * step / steps
+            decor.dispatchTouchEvent(event(MotionEvent.ACTION_MOVE, x, step * 16L))
+        }
+        decor.dispatchTouchEvent(event(MotionEvent.ACTION_UP, toX, (steps + 1) * 16L))
+        idle()
+    }
+
     private fun swipe(activity: MainActivity, towardsEnd: Boolean = true) {
         val hero = activity.findViewById<View>(R.id.hero)
         val down = SystemClock.uptimeMillis()
@@ -315,6 +335,80 @@ class HeroTest {
         swipe(activity)
         assertNotEquals("the second slide is showing", "Dune", title(activity))
         capture(activity, "122-hero-second-slide")
+    }
+
+    /** A sideways drag that starts on the artwork turns the slide. */
+    @Test
+    fun aSwipeOnTheArtworkTurnsTheSlide() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        openMovies(activity)
+        val first = title(activity)
+        drag(activity, fromX = 300f, y = 200f, toX = 60f)
+        assertNotEquals("a drag on the artwork turned the slide", first, title(activity))
+    }
+
+    /** And so does one that starts on the title text. */
+    @Test
+    fun aSwipeOnTheTitleTurnsTheSlide() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        openMovies(activity)
+        val first = title(activity)
+        drag(activity, fromX = 300f, y = 350f, toX = 60f)
+        assertNotEquals("a drag on the title turned the slide", first, title(activity))
+    }
+
+    /** And one that starts low, over the buttons. */
+    @Test
+    fun aSwipeOverTheButtonsTurnsTheSlide() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        openMovies(activity)
+        val first = title(activity)
+        drag(activity, fromX = 300f, y = 595f, toX = 60f)
+        assertNotEquals("a drag over the buttons turned the slide", first, title(activity))
+    }
+
+    /** Back the other way returns the first slide. */
+    @Test
+    fun aSwipeBackReturnsTheFirstSlide() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        openMovies(activity)
+        val first = title(activity)
+        drag(activity, fromX = 300f, y = 200f, toX = 60f)
+        val second = title(activity)
+        assertNotEquals(first, second)
+        drag(activity, fromX = 60f, y = 200f, toX = 300f)
+        assertEquals("a drag back returns the first slide", first, title(activity))
+    }
+
+    /** A vertical drag on the hero is not a swipe: the slide stays where it is. */
+    @Test
+    fun aVerticalDragDoesNotTurnTheSlide() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        openMovies(activity)
+        val first = title(activity)
+        val decor = activity.window.decorView
+        val down = SystemClock.uptimeMillis()
+        fun event(action: Int, y: Float, at: Long): MotionEvent =
+            MotionEvent.obtain(down, down + at, action, 200f, y, 0)
+
+        decor.dispatchTouchEvent(event(MotionEvent.ACTION_DOWN, 400f, 0))
+        for (step in 1..8) {
+            decor.dispatchTouchEvent(event(MotionEvent.ACTION_MOVE, 400f - step * 20f, step * 16L))
+        }
+        decor.dispatchTouchEvent(event(MotionEvent.ACTION_UP, 240f, 9 * 16L))
+        idle()
+        assertEquals("a vertical drag leaves the slide alone", first, title(activity))
+    }
+
+    /** Before and after a real drag through the window: the evidence that a gesture turns it. */
+    @Test
+    fun captureBeforeAndAfterARealSwipe() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        openMovies(activity)
+        capture(activity, "126-hero-before-swipe")
+        drag(activity, fromX = 300f, y = 200f, toX = 60f)
+        assertNotEquals("the drag turned the slide", "Dune", title(activity))
+        capture(activity, "127-hero-after-swipe")
     }
 
     @Test

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.12.2 — 2026-12-21
+
+- The hero turns by hand again. The drag was being lost before it reached the hero: nothing under
+  the artwork was clickable, so the down event was never taken and every later move went nowhere.
+  The hero now takes the gesture itself, watches every event before its children, and tells the page
+  not to intercept once a drag is clearly sideways. A slow drag counts as well as a flick: it is the
+  distance that turns the slide, not the speed, and a swipe that starts on the artwork, on the title
+  or over the buttons all work.
+- Tests now drive the gesture the way a finger does, through the window and down the real view
+  hierarchy, instead of calling into the hero: a drag on the artwork, on the title and over the
+  buttons each turn the slide, a drag back returns the first one, and a vertical drag leaves it
+  alone.
+
 ## 0.12.1 — 2026-12-21
 
 - The hero's synopsis and title now take their direction from the words themselves, while staying
