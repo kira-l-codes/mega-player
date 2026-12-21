@@ -23,3 +23,10 @@ val TREND_PROVIDERS: List<TrendProvider> = listOf(
     TrendProvider("mxx", R.string.trending_row_hbomax, listOf("mxx"), "US", marked = true),
     TrendProvider("atp", R.string.trending_row_appletv, listOf("atp"), "LB")
 )
+
+/**
+ * How long the section is trusted without asking again. The lists move over a day, not over a
+ * minute, and a phone that opens the app should not pay for eight requests to learn what it already
+ * knows: past this, the rows are worked out again behind what is on screen.
+ */
+const val TREND_FRESH_MS = 60L * 60L * 1000L

@@ -9,6 +9,13 @@
   lost when the artwork goes. The hero's own controls leave first, so the two never sit on top of
   each other.
 - At rest the hero is exactly as it was: same artwork, same rotation, same dots.
+- The details screens move the same way: the backdrop gives its room to the page as he reads down,
+  a small bar holds the back arrow and the title while it is collapsed, and the backdrop's own
+  controls leave first. At rest they are unchanged.
+- The section is kept on the phone as it was worked out: each list's row, its count and when it was
+  read. A cold start draws it from the disk in the first frame and only asks the network when what
+  is stored is over an hour old, replacing the rows in place when they arrive. Tapping the section
+  still asks for today's answer.
 
 ## 0.14.7 — 2026-12-21
 

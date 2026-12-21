@@ -41,6 +41,7 @@ import com.kiralcodes.megaplayer.data.TrendRead
 import com.kiralcodes.megaplayer.data.TrendReader
 import com.kiralcodes.megaplayer.data.TrendSource
 import com.kiralcodes.megaplayer.data.TrendStore
+import com.kiralcodes.megaplayer.data.TrendRowStore
 import com.kiralcodes.megaplayer.data.TrendingStore
 import com.kiralcodes.megaplayer.data.WatchTitle
 import com.kiralcodes.megaplayer.data.UserDataStore
@@ -113,6 +114,9 @@ class MainActivity : AppCompatActivity() {
     private var trendingDone = false
     private var trendingFailed = 0
     private val trendingLanguage by lazy { TrendingFeed.language(this) }
+
+    /** The section as it was last worked out: read first, refreshed behind him when it is old. */
+    private val trendRowStore by lazy { TrendRowStore(this, accountKey) }
 
     /** The chart, filtered to this catalogue, split by kind. Empty until it has been read. */
     private var movieTrends: List<TrendCard> = emptyList()
@@ -1604,6 +1608,8 @@ class MainActivity : AppCompatActivity() {
         trendingDone = false
         trendingFailed = 0
         trendRows.clear()
+        // A tap on the section asks for today's answer, not the stored one.
+        trendRowStore.clear(trendingLanguage)
         loadTrending()
         render()
     }
@@ -1611,6 +1617,18 @@ class MainActivity : AppCompatActivity() {
     private fun loadTrending() {
         if (trendingAsked) return
         trendingAsked = true
+        // Before any request: the section the last run worked out, off the disk, so it is on the
+        // first frame of a cold start instead of appearing after a catalogue read and eight lists.
+        if (trendRows.isEmpty()) {
+            val stored = trendRowStore.read(trendingLanguage)
+            if (stored.isNotEmpty()) {
+                for ((providerKey, row) in stored) trendRows[providerKey] = row.toRow()
+                trendingDone = true
+                render()
+            }
+        }
+        // Fresh enough: nothing to ask for, and the index is not even built.
+        if (trendRows.isNotEmpty() && trendRowStore.ageMs(trendingLanguage) <= TREND_FRESH_MS) return
         lifecycleScope.launch {
             val built = withContext(Dispatchers.Default) {
                 TrendIndex(TrendingFeed.catalogue(this@MainActivity, accountKey))
@@ -1638,6 +1656,10 @@ class MainActivity : AppCompatActivity() {
                     val row = withContext(Dispatchers.Default) { index.match(titles) }
                     trendRows[provider.key] = row
                     snapshot.rows[provider.key] = row
+                    trendRowStore.save(
+                        trendingLanguage,
+                        trendRows.mapValues { (_, value) -> value.toSnapshot() }
+                    )
                     trendingDone = true
                     render()
                 }

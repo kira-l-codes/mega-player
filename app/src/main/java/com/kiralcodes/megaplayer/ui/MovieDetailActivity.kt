@@ -49,6 +49,13 @@ class MovieDetailActivity : AppCompatActivity() {
         binding = ActivityMovieDetailBinding.inflate(layoutInflater)
         setContentView(binding.root)
         binding.heroTop.applySystemBarInsets(includeTop = true, includeBottom = false)
+        binding.stickyBar.applySystemBarInsets(includeTop = true, includeBottom = false)
+        binding.stickyBack.setOnClickListener { finish() }
+        // The backdrop gives its room to the page as he reads down, and takes it back on the way up.
+        binding.detailScroll.setOnScrollChangeListener { _, _, scrollY, _, _ ->
+            if (heroFull <= 0) heroFull = binding.heroBox.height
+            applyHeroCollapse(HeroCollapse.fraction(scrollY, heroFull))
+        }
         userData = UserDataStore(this, AccountStore(this).active()?.id.orEmpty())
 
         movieId = intent.getStringExtra(EXTRA_ID).orEmpty()
@@ -68,6 +75,7 @@ class MovieDetailActivity : AppCompatActivity() {
 
         binding.backButton.setOnClickListener { finish() }
         binding.titleText.text = movieTitle
+        binding.stickyTitle.text = movieTitle
         binding.metaText.text = movieMeta.orEmpty()
         binding.metaText.visibility = if (movieMeta.isNullOrBlank()) View.GONE else View.VISIBLE
         if (movieImage.isNullOrBlank()) {
@@ -95,6 +103,17 @@ class MovieDetailActivity : AppCompatActivity() {
     }
 
     /** The rating the panel gave, in the outlined chip. */
+    private var heroFull = 0
+
+    /** The one place this screen's backdrop and its bar are decided. */
+    internal fun applyHeroCollapse(fraction: Float) {
+        val collapsed = fraction.coerceIn(0f, 1f)
+        HeroCollapse.apply(binding.heroBox, heroFull, collapsed, listOf(binding.heroTop))
+        binding.stickyBar.alpha = HeroCollapse.barAlpha(collapsed)
+        binding.stickyBar.visibility =
+            if (HeroCollapse.barVisible(collapsed)) View.VISIBLE else View.GONE
+    }
+
     private fun showRating(raw: String?) {
         val value = raw?.trim().orEmpty()
         if (value.isBlank()) return

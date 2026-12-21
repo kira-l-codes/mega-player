@@ -1,5 +1,7 @@
 package com.kiralcodes.megaplayer.ui
 
+import com.kiralcodes.megaplayer.data.PosterSnapshot
+import com.kiralcodes.megaplayer.data.TrendRowSnapshot
 import com.kiralcodes.megaplayer.data.WatchTitle
 
 /** One provider's row as the screen draws it: the titles his catalogue actually holds. */
@@ -18,6 +20,44 @@ data class TrendRow(
  * Arabic one - and the year has to agree within one, which is what keeps a remake away from the
  * original.
  */
+/** The row as it goes to the disk, and back: the section is drawn from this before any request. */
+fun TrendRow.toSnapshot(): TrendRowSnapshot =
+    TrendRowSnapshot(returned, items.map { it.toSnapshot() })
+
+fun PosterItem.toSnapshot(): PosterSnapshot = PosterSnapshot(
+    id = id,
+    title = title,
+    image = image,
+    subtitle = subtitle,
+    isSeries = isSeries,
+    categoryId = categoryId,
+    added = added,
+    rating = rating,
+    ext = ext,
+    year = year,
+    genre = genre,
+    plot = plot,
+    duration = duration
+)
+
+fun TrendRowSnapshot.toRow(): TrendRow = TrendRow(returned, items.map { it.toPoster() })
+
+fun PosterSnapshot.toPoster(): PosterItem = PosterItem(
+    id = id,
+    title = title,
+    image = image,
+    subtitle = subtitle,
+    isSeries = isSeries,
+    categoryId = categoryId,
+    added = added,
+    rating = rating,
+    ext = ext,
+    year = year,
+    genre = genre,
+    plot = plot,
+    duration = duration
+)
+
 /**
  * His catalogue, cleaned once and kept: the eight rows ask the same shelf the same question, and
  * cleaning a large catalogue for every row was what made the section take eleven seconds on six

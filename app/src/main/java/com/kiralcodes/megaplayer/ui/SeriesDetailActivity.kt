@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.kiralcodes.megaplayer.R
 import com.kiralcodes.megaplayer.data.AccountStore
@@ -64,9 +65,20 @@ class SeriesDetailActivity : AppCompatActivity() {
         binding = ActivitySeriesDetailBinding.inflate(layoutInflater)
         setContentView(binding.root)
         binding.heroTop.applySystemBarInsets(includeTop = true, includeBottom = false)
+        binding.stickyBar.applySystemBarInsets(includeTop = true, includeBottom = false)
+        binding.stickyBack.setOnClickListener { finish() }
+        // The backdrop gives its room to the episodes as he reads down, and takes it back on the way up.
+        binding.episodesRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recycler: RecyclerView, dx: Int, dy: Int) {
+                if (heroFull <= 0) heroFull = binding.heroBox.height
+                if (dx == 0 && dy == 0) return
+                applyHeroCollapse(HeroCollapse.fraction(recycler.computeVerticalScrollOffset(), heroFull))
+            }
+        })
         binding.episodesRecycler.applySystemBarInsets(includeTop = false, includeBottom = true)
 
         binding.titleText.text = seriesName
+        binding.stickyTitle.text = seriesName
         binding.backButton.setOnClickListener { finish() }
         userData?.let { store ->
             paintFavourite(store.isFavourite("series:$seriesId"))
@@ -82,6 +94,17 @@ class SeriesDetailActivity : AppCompatActivity() {
         binding.episodesRecycler.adapter = episodeAdapter
 
         load()
+    }
+
+    private var heroFull = 0
+
+    /** The one place this screen's backdrop and its bar are decided. */
+    internal fun applyHeroCollapse(fraction: Float) {
+        val collapsed = fraction.coerceIn(0f, 1f)
+        HeroCollapse.apply(binding.heroBox, heroFull, collapsed, listOf(binding.heroTop))
+        binding.stickyBar.alpha = HeroCollapse.barAlpha(collapsed)
+        binding.stickyBar.visibility =
+            if (HeroCollapse.barVisible(collapsed)) View.VISIBLE else View.GONE
     }
 
     private fun load() {

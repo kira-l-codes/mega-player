@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.kiralcodes.megaplayer.R
 import com.kiralcodes.megaplayer.data.AccountStore
 import com.kiralcodes.megaplayer.data.TrendProvider
+import com.kiralcodes.megaplayer.data.TrendRowStore
 import com.kiralcodes.megaplayer.data.TrendingStore
 import com.kiralcodes.megaplayer.data.UserDataStore
 import com.kiralcodes.megaplayer.data.WatchTitle
@@ -47,6 +48,7 @@ class TrendingActivity : AppCompatActivity() {
     }
     private val language: String by lazy { TrendingFeed.language(this) }
     private val sessionKey: String by lazy { TrendSession.key(accountKey, language) }
+    private val rowStore by lazy { TrendRowStore(this, accountKey) }
     private val rows = LinkedHashMap<String, TrendRow>()
     private val lists = LinkedHashMap<String, List<WatchTitle>>()
     private var catalogue: List<PosterItem> = emptyList()
@@ -76,6 +78,16 @@ class TrendingActivity : AppCompatActivity() {
         binding.contentRecycler.layoutManager = LinearLayoutManager(this)
         binding.contentRecycler.adapter = adapter
         binding.backButton.setOnClickListener { finish() }
+
+        // The screen is filled before anything is asked for: what the last run worked out.
+        val stored = rowStore.read(language)
+        if (stored.isNotEmpty()) {
+            for ((providerKey, row) in stored) rows[providerKey] = row.toRow()
+            loaded = true
+            binding.progress.visibility = View.GONE
+            render()
+        }
+        if (stored.isNotEmpty() && rowStore.ageMs(language) <= TREND_FRESH_MS) return
 
         // Home has usually just built all of this. Taking its work is the difference between the
         // section opening at once and it redoing the catalogue and eight lists first.
@@ -123,6 +135,7 @@ class TrendingActivity : AppCompatActivity() {
                 }
                 rows[provider.key] = row
                 TrendSession.get(sessionKey)?.rows?.put(provider.key, row)
+                rowStore.save(language, rows.mapValues { (_, value) -> value.toSnapshot() })
                 render()
             }
         }
