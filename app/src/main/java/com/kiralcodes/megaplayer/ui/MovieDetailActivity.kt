@@ -51,11 +51,8 @@ class MovieDetailActivity : AppCompatActivity() {
         binding.heroTop.applySystemBarInsets(includeTop = true, includeBottom = false)
         binding.stickyBar.applySystemBarInsets(includeTop = true, includeBottom = false)
         binding.stickyBack.setOnClickListener { finish() }
-        // The backdrop gives its room to the page as he reads down, and takes it back on the way up.
-        binding.detailScroll.setOnScrollChangeListener { _, _, scrollY, _, _ ->
-            if (heroFull <= 0) heroFull = binding.heroBox.height
-            applyHeroCollapse(HeroCollapse.fraction(scrollY, heroFull))
-        }
+        // The backdrop stays still while he scrolls, for the same reason as the series screen.
+
         userData = UserDataStore(this, AccountStore(this).active()?.id.orEmpty())
 
         movieId = intent.getStringExtra(EXTRA_ID).orEmpty()

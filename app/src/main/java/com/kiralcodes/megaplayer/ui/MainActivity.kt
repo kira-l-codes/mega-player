@@ -265,20 +265,10 @@ class MainActivity : AppCompatActivity() {
 
         binding.retryButton.setOnClickListener { reload() }
         // The hero gives its room to the rows as he reads down, and takes it back on the way up.
-        // One source of truth for how far the hero has given way: what the finger has travelled,
-        // not what the list reports. The list's own offset moves when the hero's room changes, so
-        // reading it back made the state depend on itself and left it stuck on the way up.
-        binding.contentRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-            override fun onScrolled(recycler: RecyclerView, dx: Int, dy: Int) {
-                heroScrolled(dy)
-            }
+        // The hero does not move while he scrolls: the collapse that changed its height inside
+        // onScrolled relaid the screen out mid-gesture and ate the scroll. Until it is rebuilt as a
+        // single scrolling container, the hero stays whole and the list keeps the gesture.
 
-            override fun onScrollStateChanged(recycler: RecyclerView, newState: Int) {
-                if (newState != RecyclerView.SCROLL_STATE_IDLE) return
-                // At the top the screen is what it is at rest, whatever the last frame said.
-                heroSettled(recycler.computeVerticalScrollOffset() <= 0)
-            }
-        })
         binding.contentRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 if (dy != 0) pauseHeroRotation()
@@ -563,18 +553,33 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** The list came to rest: at the top the screen is exactly what it is at rest. */
-    internal fun heroSettled(atTop: Boolean) {
+    internal fun heroSettled(atTop: Boolean, atBottom: Boolean = false) {
         if (atTop) {
             heroOffset = 0f
             applyHeroCollapse(0f)
-        } else if (heroOffset >= heroCollapseDistance()) {
+        } else if (atBottom || heroOffset >= heroCollapseDistance()) {
+            heroOffset = heroCollapseDistance()
             applyHeroCollapse(1f)
         }
     }
 
+    /** True when the list has no more to give: its content fits, or it is at the end. */
+    private fun atEnd(recycler: RecyclerView): Boolean {
+        val range = recycler.computeVerticalScrollRange() - recycler.height
+        if (range <= 0) return true
+        return recycler.computeVerticalScrollOffset() >= range - 1
+    }
+
     /** How far the finger travels before the hero has given all of its room away. */
-    private fun heroCollapseDistance(): Float =
-        (resources.getDimensionPixelSize(R.dimen.hero_height) * 0.55f).coerceAtLeast(1f)
+    private fun heroCollapseDistance(): Float {
+        val wanted = resources.getDimensionPixelSize(R.dimen.hero_height) * 0.55f
+        // A tab whose list is shorter than that distance still has to finish the collapse, so the
+        // distance never exceeds what the list can actually scroll.
+        val range = binding.contentRecycler.computeVerticalScrollRange() -
+            binding.contentRecycler.height
+        val usable = if (range > 0) minOf(wanted, range.toFloat()) else wanted
+        return usable.coerceAtLeast(1f)
+    }
 
     /** The one place the hero's size and the sticky bar's presence are decided. */
     internal fun applyHeroCollapse(fraction: Float) {

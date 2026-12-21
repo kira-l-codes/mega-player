@@ -75,6 +75,68 @@ class HeroCollapseTest {
         }
     }
 
+    /** The fault he hit: scrolling changed the hero's height, relaid the screen out mid-gesture. */
+    @Test
+    fun scrollingTheListLeavesTheHeroAlone() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val accounts = AccountStore(context)
+        val account = Account(
+            id = AccountStore.idFor("http://panel.invalid/", "kira"),
+            server = "http://panel.invalid/",
+            username = "kira",
+            password = "secret",
+            label = "kira",
+            expiresAt = null,
+            addedAt = System.currentTimeMillis()
+        )
+        accounts.save(account)
+        accounts.setActive(account.id)
+        val store = CatalogueStore(context)
+        val key = store.accountKey(account.server, account.username)
+        store.save(
+            key,
+            "MOVIES",
+            listOf(com.kiralcodes.megaplayer.data.Category("1", "Movies")),
+            (1..60).map { index ->
+                CatalogueStore.Item(
+                    id = "m$index",
+                    name = "Film $index (2023)",
+                    image = "",
+                    extra = null,
+                    categoryId = "1",
+                    added = 1600000000L,
+                    container = "mp4",
+                    rating = 7.0,
+                    year = "2023",
+                    genre = "Drama",
+                    plot = ""
+                )
+            }
+        )
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        activity.findViewById<BottomNavigationView>(R.id.bottomNav).selectedItemId = R.id.tab_movies
+        val content = activity.findViewById<RecyclerView>(R.id.contentRecycler)
+        val root = activity.findViewById<View>(R.id.rootView)
+        val hero = activity.findViewById<View>(R.id.hero)
+        val bar = activity.findViewById<View>(R.id.stickyBar)
+        repeat(40) { idle(); Thread.sleep(20) }
+        root.measure(
+            View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(1600, View.MeasureSpec.EXACTLY)
+        )
+        root.layout(0, 0, 720, 1600)
+        idle()
+        val heightAtRest = hero.layoutParams.height
+        val alphaAtRest = hero.alpha
+        content.scrollBy(0, 600)
+        repeat(10) { idle() }
+        println("SCROLL rest=" + heightAtRest + " after=" + hero.layoutParams.height +
+            " alpha=" + hero.alpha + " bar=" + bar.visibility)
+        assertEquals("scrolling does not resize the hero", heightAtRest, hero.layoutParams.height)
+        assertEquals("nor fade it", alphaAtRest, hero.alpha, 0.001f)
+        assertEquals("nor raise the bar", View.GONE, bar.visibility)
+    }
+
     @Test
     fun theHeroGivesItsRoomToTheRows() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
@@ -143,6 +205,7 @@ class HeroCollapseTest {
             Thread.sleep(50)
         }
         val root = activity.findViewById<View>(R.id.rootView)
+        val homeNav = activity.findViewById<BottomNavigationView>(R.id.bottomNav)
         val hero = activity.findViewById<View>(R.id.hero)
         val bar = activity.findViewById<View>(R.id.stickyBar)
 
@@ -181,5 +244,24 @@ class HeroCollapseTest {
         assertEquals("up: its drawing is back", restAlpha, hero.alpha, 0.001f)
         assertEquals("up: it is not moved", restTranslation, hero.translationY, 0.001f)
         assertEquals("up: the bar is gone", View.GONE, bar.visibility)
+
+        // The Series tab, where the list can run out before the collapse distance is reached: the
+        // hero still has to end with no room at all, and the content flush under the bar.
+        homeNav.selectedItemId = R.id.tab_series
+        repeat(20) { idle(); Thread.sleep(30) }
+        activity.heroScrolled(4000)
+        activity.heroSettled(atTop = false, atBottom = true)
+        capture(root, "184-series-collapsed.png")
+        println("HERO seriesCollapsed height=" + hero.layoutParams.height + " bar=" + bar.visibility)
+        assertEquals("series: the hero keeps no room", 0, hero.layoutParams.height)
+        assertEquals("series: the bar holds the top", View.VISIBLE, bar.visibility)
+
+        activity.heroScrolled(-4000)
+        activity.heroSettled(atTop = true)
+        capture(root, "185-series-back-at-top.png")
+        println("HERO seriesBack height=" + hero.layoutParams.height + " alpha=" + hero.alpha +
+            " bar=" + bar.visibility)
+        assertEquals("series: back to the rest state", fullHeight, hero.layoutParams.height)
+        assertEquals("series: the bar is gone again", View.GONE, bar.visibility)
     }
 }

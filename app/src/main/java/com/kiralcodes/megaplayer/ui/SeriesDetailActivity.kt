@@ -67,14 +67,9 @@ class SeriesDetailActivity : AppCompatActivity() {
         binding.heroTop.applySystemBarInsets(includeTop = true, includeBottom = false)
         binding.stickyBar.applySystemBarInsets(includeTop = true, includeBottom = false)
         binding.stickyBack.setOnClickListener { finish() }
-        // The backdrop gives its room to the episodes as he reads down, and takes it back on the way up.
-        binding.episodesRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-            override fun onScrolled(recycler: RecyclerView, dx: Int, dy: Int) {
-                if (heroFull <= 0) heroFull = binding.heroBox.height
-                if (dx == 0 && dy == 0) return
-                applyHeroCollapse(HeroCollapse.fraction(recycler.computeVerticalScrollOffset(), heroFull))
-            }
-        })
+        // The backdrop stays still while he scrolls: a collapse that changes its height inside a
+        // scroll pass relaid the screen out mid-gesture. It comes back once it is rebuilt.
+
         binding.episodesRecycler.applySystemBarInsets(includeTop = false, includeBottom = true)
 
         binding.titleText.text = seriesName

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.12 — 2026-12-21
+
+- The scroll works again on Home and on the details screens. The hero's collapse changed its height
+  inside the scroll callback, and the distance it collapsed over was read back from the list that
+  was itself being resized, so the two fed each other: the screen relaid out on every frame, the
+  hero jumped, and the gesture was lost. The collapse is off in this build - the hero and the
+  backdrops stay whole while he scrolls - until it is rebuilt as a single scrolling container that
+  moves the hero and the list together without a relayout.
+
 ## 0.14.11 — 2026-12-21
 
 - Fixed a crash while the section was being stored: a title with no rating was written as a number
