@@ -24,12 +24,26 @@ object TrendingFeed {
         store: TrendingStore,
         provider: TrendProvider,
         language: String
-    ): List<WatchTitle> {
+    ): List<WatchTitle> = rowResult(store, provider, language).getOrDefault(emptyList())
+
+    /**
+     * The same read, saying whether it worked. Yesterday's copy still stands in for a list that
+     * cannot be read today, and a failure with nothing behind it is what the screen turns into a
+     * line he can tap rather than a section that quietly disappears.
+     */
+    suspend fun rowResult(
+        store: TrendingStore,
+        provider: TrendProvider,
+        language: String
+    ): Result<List<WatchTitle>> {
         val saved = store.entries(provider.key, language)
-        if (saved.isNotEmpty() && !store.isStale(provider.key, language)) return saved
+        if (saved.isNotEmpty() && !store.isStale(provider.key, language)) {
+            return Result.success(saved)
+        }
         val read = TrendingReader.read(provider, language)
         read.onSuccess { store.save(provider.key, language, it) }
-        return read.getOrNull() ?: saved
+        if (read.isSuccess) return read
+        return if (saved.isNotEmpty()) Result.success(saved) else read
     }
 
     /** His own catalogue, films and shows together: the only titles a card may open. */

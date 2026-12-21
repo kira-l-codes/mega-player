@@ -40,11 +40,11 @@ data class CrashReport(
         /** The package whose frames are the point of the report: they say where to look. */
         const val APP_PACKAGE = "com.kiralcodes"
 
-        /** Room for our own frames plus the framework context around them. */
-        const val MAX_LOCATIONS = 24
-
         /** Our own frames are kept first, however deep the stack put them. */
         const val MAX_APP_LOCATIONS = 14
+
+        /** Four frames of framework context around ours, and no more: this is read on a phone. */
+        const val MAX_OTHER_LOCATIONS = 4
 
         private const val HEADING = "Mega Player crash report"
 
@@ -104,7 +104,7 @@ data class CrashReport(
             // innermost first, and the report keeps the stack's own order.
             val app = usable.filter { it.second.startsWith(APP_PACKAGE) }.take(MAX_APP_LOCATIONS)
             val other = usable.filterNot { it.second.startsWith(APP_PACKAGE) }
-                .take((MAX_LOCATIONS - app.size).coerceAtLeast(0))
+                .take(MAX_OTHER_LOCATIONS)
             return (app + other).sortedBy { it.first }.map { it.second }
         }
     }

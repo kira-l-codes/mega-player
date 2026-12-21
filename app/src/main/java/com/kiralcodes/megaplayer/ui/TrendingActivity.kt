@@ -49,7 +49,9 @@ class TrendingActivity : AppCompatActivity() {
     private val rows = LinkedHashMap<String, TrendRow>()
     private val lists = LinkedHashMap<String, List<WatchTitle>>()
     private var catalogue: List<PosterItem> = emptyList()
+    private var index: TrendIndex? = null
     private var loaded = false
+    private var failed = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -78,6 +80,8 @@ class TrendingActivity : AppCompatActivity() {
             catalogue = withContext(Dispatchers.IO) {
                 TrendingFeed.catalogue(this@TrendingActivity, accountKey)
             }
+            // One cleaned shelf for all eight rows: cleaning it per row is what a phone cannot do.
+            index = withContext(Dispatchers.Default) { TrendIndex(catalogue) }
             // What was read yesterday draws at once; today's lists replace it as they arrive.
             val saved = TREND_PROVIDERS.associate { provider ->
                 provider.key to store.entries(provider.key, language)
@@ -93,10 +97,12 @@ class TrendingActivity : AppCompatActivity() {
     private fun refresh() {
         for (provider in TREND_PROVIDERS) {
             lifecycleScope.launch {
-                val titles = TrendingFeed.row(store, provider, language)
+                val result = TrendingFeed.rowResult(store, provider, language)
+                val titles = result.getOrDefault(emptyList())
+                if (titles.isEmpty() && result.isFailure) failed++
                 lists[provider.key] = titles
                 rows[provider.key] = withContext(Dispatchers.Default) {
-                    matchTrends(titles, catalogue)
+                    index?.match(titles) ?: TrendRow(titles.size, emptyList())
                 }
                 render()
             }
@@ -107,7 +113,7 @@ class TrendingActivity : AppCompatActivity() {
         for ((key, titles) in saved) {
             if (titles.isEmpty()) continue
             lists[key] = titles
-            rows[key] = matchTrends(titles, catalogue)
+            rows[key] = index?.match(titles) ?: TrendRow(titles.size, emptyList())
         }
     }
 
@@ -121,7 +127,12 @@ class TrendingActivity : AppCompatActivity() {
             items.add(HomeItem.Note(getString(R.string.trending_count, row.items.size, row.returned)))
         }
         if (items.isEmpty() && loaded) {
-            items.add(HomeItem.Note(getString(R.string.trend_none_match)))
+            items.add(
+                HomeItem.Note(
+                    if (failed > 0) getString(R.string.trending_failed)
+                    else getString(R.string.trend_none_match)
+                )
+            )
         }
         adapter.submit(items)
     }

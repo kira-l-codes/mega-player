@@ -18,38 +18,84 @@ data class TrendRow(
  * Arabic one - and the year has to agree within one, which is what keeps a remake away from the
  * original.
  */
-fun matchTrends(titles: List<WatchTitle>, catalogue: List<PosterItem>): TrendRow {
-    if (catalogue.isEmpty()) return TrendRow(titles.size, emptyList())
-    val shelf = catalogue.map { ShelfItem(it, keys(it.title), yearOf(it.subtitle)) }
-    val out = ArrayList<PosterItem>()
-    val taken = HashSet<String>()
-    for (title in titles) {
-        if (out.size >= MAX_CARDS) break
-        val wanted = ArrayList<Keys>(2)
-        wanted.add(keys(title.title))
-        title.originalTitle?.let { wanted.add(keys(it)) }
-        val best = shelf.asSequence()
-            .filter { it.item.id !in taken }
-            .mapNotNull { item -> bestRank(wanted, item, title.year)?.let { item to it } }
-            .minByOrNull { it.second }
-            ?.first
-            ?: continue
-        taken.add(best.item.id)
-        out.add(best.item)
+/**
+ * His catalogue, cleaned once and kept: the eight rows ask the same shelf the same question, and
+ * cleaning a large catalogue for every row was what made the section take eleven seconds on six
+ * thousand titles - and, with eight rows cleaning at once, what made a phone run out of memory.
+ */
+class TrendIndex(catalogue: List<PosterItem>) {
+
+    internal class Entry(val item: PosterItem, val keys: Keys, val year: Int?)
+
+    private val entries: List<Entry> = catalogue.mapNotNull { poster ->
+        val keys = keys(poster.title)
+        if (keys.latin.length < 3 && keys.any.length < 3) null
+        else Entry(poster, keys, yearOf(poster.subtitle))
     }
-    return TrendRow(titles.size, out)
+
+    /** Exact names first, so the common case is one lookup instead of a walk of the shelf. */
+    private val byLatin: Map<String, Entry> = entries.associateBy { it.keys.latin }
+
+    private val byAny: Map<String, Entry> = entries.associateBy { it.keys.any }
+
+    /** A name that is only part of a panel's title is looked for among the titles it starts with. */
+    private val byToken: Map<String, List<Entry>> = entries.groupBy { it.keys.latin.takeWhile { c -> c != ' ' } }
+
+    fun match(titles: List<WatchTitle>): TrendRow {
+        if (entries.isEmpty()) return TrendRow(titles.size, emptyList())
+        val out = ArrayList<PosterItem>()
+        val taken = HashSet<String>()
+        for (title in titles) {
+            if (out.size >= MAX_CARDS) break
+            val wanted = ArrayList<Keys>(2)
+            wanted.add(keys(title.title))
+            title.originalTitle?.let { wanted.add(keys(it)) }
+            var best: Entry? = null
+            var bestRank = Int.MAX_VALUE
+            for (key in wanted) {
+                val exact = byLatin[key.latin] ?: byAny[key.any]
+                if (exact != null && exact.item.id !in taken && sameYear(title.year, exact.year)) {
+                    best = exact
+                    bestRank = 0
+                    break
+                }
+            }
+            if (best == null) {
+                // Only the titles that begin with the same word can answer to a partial name.
+                val pool = ArrayList<Entry>(8)
+                for (key in wanted) {
+                    val token = key.latin.takeWhile { c -> c != ' ' }
+                    if (token.length >= 3) byToken[token]?.let { pool.addAll(it) }
+                }
+                for (entry in pool) {
+                    if (entry.item.id in taken) continue
+                    val rank = bestRank(wanted, entry, title.year) ?: continue
+                    if (rank < bestRank) {
+                        bestRank = rank
+                        best = entry
+                    }
+                }
+            }
+            val hit = best ?: continue
+            taken.add(hit.item.id)
+            out.add(hit.item)
+        }
+        return TrendRow(titles.size, out)
+    }
 }
+
+/** The one-shot form, for tests and for a single row. */
+fun matchTrends(titles: List<WatchTitle>, catalogue: List<PosterItem>): TrendRow =
+    TrendIndex(catalogue).match(titles)
 
 private const val MAX_CARDS = 20
 
-private data class Keys(val latin: String, val any: String)
+internal data class Keys(val latin: String, val any: String)
 
-private data class ShelfItem(val item: PosterItem, val keys: Keys, val year: Int?)
-
-private fun keys(raw: String): Keys = Keys(latin = cleanTitle(raw), any = cleanName(raw))
+internal fun keys(raw: String): Keys = Keys(latin = cleanTitle(raw), any = cleanName(raw))
 
 /** Lower is better: an exact name beats a name that merely starts with it. */
-private fun bestRank(wanted: List<Keys>, item: ShelfItem, year: Int?): Int? {
+internal fun bestRank(wanted: List<Keys>, item: TrendIndex.Entry, year: Int?): Int? {
     if (year != null && item.year != null && kotlin.math.abs(year - item.year) > 1) return null
     var best: Int? = null
     for (key in wanted) {
@@ -57,6 +103,11 @@ private fun bestRank(wanted: List<Keys>, item: ShelfItem, year: Int?): Int? {
         if (rank != null && (best == null || rank < best!!)) best = rank
     }
     return best
+}
+
+private fun sameYear(year: Int?, other: Int?): Boolean {
+    if (year == null || other == null) return true
+    return kotlin.math.abs(year - other) <= 1
 }
 
 /** 0 exact, 1 the list's title starts his name, 2 his name carries it as whole words. */

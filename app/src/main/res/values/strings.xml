@@ -303,4 +303,6 @@
     <string name="trending_row_osn">OSN+</string>
     <string name="trending_row_hbomax">HBO Max (US)</string>
     <string name="trending_row_appletv">Apple TV</string>
+    <string name="trending_loading">Reading today\'s lists…</string>
+    <string name="trending_failed">Couldn\'t read today\'s lists. Tap to try again.</string>
 </resources>

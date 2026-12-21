@@ -36,13 +36,6 @@ class CrashActivity : AppCompatActivity() {
         )
         val indent = (14 * resources.displayMetrics.density).toInt()
         binding.reportText.text = CrashScreen.withHangingIndent(report, indent)
-        binding.reportScroll.post {
-            CrashScreen.fit(
-                binding.reportScroll,
-                binding.reportText,
-                (resources.displayMetrics.heightPixels * CrashScreen.MAX_HEIGHT_FRACTION).toInt()
-            )
-        }
         binding.crashNote.visibility = if (stored == null) View.VISIBLE else View.GONE
 
         binding.copyButton.setOnClickListener {

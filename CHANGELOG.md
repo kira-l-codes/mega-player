@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.14.6 — 2026-12-21
+
+- Trending Now no longer takes the app down on a large catalogue. The section used to clean the
+  whole catalogue again for every one of its eight lists; it now cleans it once per screen and
+  reuses that for all eight, and an exact name is looked up directly instead of walking the shelf.
+  This is what crashed on a phone with a big catalogue: eight full copies of the catalogue at once.
+- The section fails softly and visibly. A list that cannot be read no longer takes the whole block
+  off Home: the heading stays and a line says today's lists could not be read, with a tap to try
+  again. The section screen says the same instead of closing.
+- Home says it is reading today's lists while it does, instead of leaving a gap that fills later.
+- The crash screen keeps our own frames and four of the framework's around them, so the report is
+  readable on a phone, and its report card scrolls with the heading and both buttons always in
+  place.
+
 ## 0.14.5 — 2026-12-21
 
 - A row draws every title its own line counts: "6 of 8 in your catalogue" now means six posters in

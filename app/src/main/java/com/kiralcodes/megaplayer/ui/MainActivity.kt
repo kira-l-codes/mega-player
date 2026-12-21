@@ -109,6 +109,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var trendingStore: TrendingStore
     private val trendRows = LinkedHashMap<String, TrendRow>()
     private var trendingAsked = false
+    private var trendingDone = false
+    private var trendingFailed = 0
     private val trendingLanguage by lazy { TrendingFeed.language(this) }
 
     /** The chart, filtered to this catalogue, split by kind. Empty until it has been read. */
@@ -195,7 +197,12 @@ class MainActivity : AppCompatActivity() {
             onFavourite = { key -> userData.toggleFavourite(key) },
             channelSubtitle = { channel -> categoryNameOf(channel) },
             onChannelLongClick = { channel -> openChannelInfo(channel) },
-            onNote = { key -> if (key.startsWith(ROW_TREND_RETRY)) retryTrends(key.endsWith(":s")) }
+            onNote = { key ->
+                when {
+                    key.endsWith(":lists") -> retryTrending()
+                    key.startsWith(ROW_TREND_RETRY) -> retryTrends(key.endsWith(":s"))
+                }
+            }
         )
 
         binding.accountChip.text = account.label
@@ -1496,6 +1503,20 @@ class MainActivity : AppCompatActivity() {
     private fun addTrendingRows(out: MutableList<HomeItem>) {
         if (trendRows.isEmpty()) {
             if (!trendingAsked) loadTrending()
+            // While the index and the day's lists are being read, the section says it is reading
+            // rather than leaving a gap where it will be.
+            if (trendingAsked && !trendingDone && trendingFailed == 0) {
+                out.add(HomeItem.Header(getString(R.string.trending_section), null))
+                out.add(HomeItem.Note(getString(R.string.trending_loading), null))
+                return
+            }
+            // A section that cannot be read says so, in the place it would have been.
+            if (trendingDone && trendingFailed > 0) {
+                out.add(HomeItem.Header(getString(R.string.trending_section), null))
+                out.add(
+                    HomeItem.Note(getString(R.string.trending_failed), ROW_TREND_RETRY + "lists")
+                )
+            }
             return
         }
         val ready = TREND_PROVIDERS.mapNotNull { provider ->
@@ -1523,28 +1544,41 @@ class MainActivity : AppCompatActivity() {
      * What is stored draws first and the day's lists replace it as they arrive, one request per
      * provider, so a provider that is slow or refusing costs its own row and nothing else.
      */
+    /** The section's own tap when no list could be read: forget the attempt and ask again. */
+    private fun retryTrending() {
+        trendingAsked = false
+        trendingDone = false
+        trendingFailed = 0
+        trendRows.clear()
+        loadTrending()
+        render()
+    }
+
     private fun loadTrending() {
         if (trendingAsked) return
         trendingAsked = true
         lifecycleScope.launch {
-            val shelf = withContext(Dispatchers.IO) {
-                TrendingFeed.catalogue(this@MainActivity, accountKey)
+            val index = withContext(Dispatchers.Default) {
+                TrendIndex(TrendingFeed.catalogue(this@MainActivity, accountKey))
             }
             for (provider in TREND_PROVIDERS) {
                 val saved = trendingStore.entries(provider.key, trendingLanguage)
                 if (saved.isNotEmpty()) {
                     trendRows[provider.key] = withContext(Dispatchers.Default) {
-                        matchTrends(saved, shelf)
+                        index.match(saved)
                     }
                 }
             }
             render()
             for (provider in TREND_PROVIDERS) {
                 launch {
-                    val titles = TrendingFeed.row(trendingStore, provider, trendingLanguage)
+                    val result = TrendingFeed.rowResult(trendingStore, provider, trendingLanguage)
+                    val titles = result.getOrDefault(emptyList())
+                    if (titles.isEmpty() && result.isFailure) trendingFailed++
                     trendRows[provider.key] = withContext(Dispatchers.Default) {
-                        matchTrends(titles, shelf)
+                        index.match(titles)
                     }
+                    trendingDone = true
                     render()
                 }
             }

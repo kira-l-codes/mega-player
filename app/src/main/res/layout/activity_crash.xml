@@ -2,6 +2,7 @@
 <!-- What Kira sees instead of a silent close: the facts, then the report itself, then the choice. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/crashRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg"
@@ -42,7 +43,8 @@
     <ScrollView
         android:id="@+id/reportScroll"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:background="@drawable/bg_report_box"
         android:scrollbars="vertical">
 
@@ -56,11 +58,6 @@
             android:textIsSelectable="true"
             android:textSize="12sp" />
     </ScrollView>
-
-    <Space
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
 
     <TextView
         android:id="@+id/crashNote"

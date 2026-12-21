@@ -328,4 +328,6 @@
     <string name="trending_row_osn">أو إس إن+</string>
     <string name="trending_row_hbomax">إتش بي أو ماكس (US)</string>
     <string name="trending_row_appletv">أبل تي في</string>
+    <string name="trending_loading">جارٍ قراءة قوائم اليوم…</string>
+    <string name="trending_failed">لم نتمكن من قراءة قوائم اليوم. اضغط لإعادة المحاولة.</string>
 </resources>
