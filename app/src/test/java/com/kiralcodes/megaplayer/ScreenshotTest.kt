@@ -170,21 +170,21 @@ class ScreenshotTest {
         activity.setContentView(binding.root)
         binding.root.applySystemBarInsets(includeTop = true, includeBottom = false)
         simulateBars(binding.root)
-        binding.accountChip.text = "kira"
+        binding.heroBlock.accountChip.text = "kira"
         binding.progress.visibility = View.GONE
-        binding.countText.visibility = View.GONE
+        binding.heroBlock.countText.visibility = View.GONE
 
-        binding.headerTitle.text = "Live"
-        binding.heroMeta.text = "LIVE NOW · Sports"
-        binding.heroMeta.visibility = View.VISIBLE
-        binding.heroLogo.visibility = View.VISIBLE
-        binding.heroLogo.setImageResource(R.drawable.ic_channel)
-        binding.playButton.visibility = View.VISIBLE
+        binding.heroBlock.headerTitle.text = "Live"
+        binding.heroBlock.heroMeta.text = "LIVE NOW · Sports"
+        binding.heroBlock.heroMeta.visibility = View.VISIBLE
+        binding.heroBlock.heroLogo.visibility = View.VISIBLE
+        binding.heroBlock.heroLogo.setImageResource(R.drawable.ic_channel)
+        binding.heroBlock.playButton.visibility = View.VISIBLE
 
         when (section) {
             R.id.tab_live -> {
                 binding.bottomNav.selectedItemId = R.id.tab_live
-                binding.countText.text = "12,480 channels"
+                binding.heroBlock.countText.text = "12,480 channels"
                 val adapter = ChannelAdapter(onClick = {}, subtitle = { "Sports" })
                 binding.contentRecycler.layoutManager = LinearLayoutManager(activity)
                 binding.contentRecycler.adapter = adapter
@@ -236,13 +236,13 @@ class ScreenshotTest {
             android.graphics.Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
-        binding.heroLogo.visibility = View.GONE
-        binding.heroArt.visibility = View.VISIBLE
-        binding.heroArt.setImageBitmap(bitmap)
-        binding.headerTitle.text = title
-        binding.heroMeta.text = meta
-        binding.heroMeta.visibility = View.VISIBLE
-        binding.playButton.visibility = View.VISIBLE
+        binding.heroBlock.heroLogo.visibility = View.GONE
+        binding.heroBlock.heroArt.visibility = View.VISIBLE
+        binding.heroBlock.heroArt.setImageBitmap(bitmap)
+        binding.heroBlock.headerTitle.text = title
+        binding.heroBlock.heroMeta.text = meta
+        binding.heroBlock.heroMeta.visibility = View.VISIBLE
+        binding.heroBlock.playButton.visibility = View.VISIBLE
     }
 
 
@@ -295,13 +295,13 @@ class ScreenshotTest {
         activity.setContentView(binding.root)
         binding.root.applySystemBarInsets(includeTop = true, includeBottom = false)
         simulateBars(binding.root)
-        binding.accountChip.text = "kira"
+        binding.heroBlock.accountChip.text = "kira"
         binding.progress.visibility = View.GONE
-        binding.headerTitle.text = "Live"
-        binding.heroMeta.visibility = View.GONE
-        binding.playButton.visibility = View.GONE
-        binding.hero.visibility = View.GONE
-        binding.heroLogo.visibility = View.GONE
+        binding.heroBlock.headerTitle.text = "Live"
+        binding.heroBlock.heroMeta.visibility = View.GONE
+        binding.heroBlock.playButton.visibility = View.GONE
+        binding.heroBlock.hero.visibility = View.GONE
+        binding.heroBlock.heroLogo.visibility = View.GONE
         binding.bottomNav.visibility = View.GONE
         binding.searchHeader.visibility = View.VISIBLE
         binding.searchRow.visibility = View.VISIBLE
@@ -312,8 +312,8 @@ class ScreenshotTest {
             0
         )
         binding.searchField.setText("bein")
-        binding.countText.visibility = View.VISIBLE
-        binding.countText.text = "24 results"
+        binding.heroBlock.countText.visibility = View.VISIBLE
+        binding.heroBlock.countText.text = "24 results"
 
         val adapter = HomeAdapter(
             onChannel = {},
@@ -377,19 +377,19 @@ class ScreenshotTest {
         val binding = ActivityMainBinding.inflate(activity.layoutInflater)
         activity.setContentView(binding.root)
         binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
-        binding.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
+        binding.heroBlock.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
         simulateBars(binding.root)
-        binding.accountChip.text = "kira20262"
+        binding.heroBlock.accountChip.text = "kira20262"
         binding.progress.visibility = View.GONE
-        binding.countText.visibility = View.GONE
+        binding.heroBlock.countText.visibility = View.GONE
 
         // No logo at all: the hero keeps its slate and shows no broken-image glyph.
-        binding.heroLogo.visibility = View.GONE
-        binding.heroArt.visibility = View.GONE
-        binding.headerTitle.text = "محمد صديق المنشاوي"
-        binding.heroMeta.text = "LIVE NOW"
-        binding.heroMeta.visibility = View.VISIBLE
-        binding.playButton.visibility = View.VISIBLE
+        binding.heroBlock.heroLogo.visibility = View.GONE
+        binding.heroBlock.heroArt.visibility = View.GONE
+        binding.heroBlock.headerTitle.text = "محمد صديق المنشاوي"
+        binding.heroBlock.heroMeta.text = "LIVE NOW"
+        binding.heroBlock.heroMeta.visibility = View.VISIBLE
+        binding.heroBlock.playButton.visibility = View.VISIBLE
 
         val adapter = ChannelAdapter(onClick = {}, subtitle = { "Quran Kareem" })
         binding.contentRecycler.layoutManager = LinearLayoutManager(activity)
@@ -412,11 +412,11 @@ class ScreenshotTest {
         val binding = ActivityMainBinding.inflate(activity.layoutInflater)
         activity.setContentView(binding.root)
         binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
-        binding.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
+        binding.heroBlock.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
         simulateBars(binding.root)
-        binding.accountChip.text = "kira20262"
+        binding.heroBlock.accountChip.text = "kira20262"
         binding.progress.visibility = View.GONE
-        binding.countText.visibility = View.GONE
+        binding.heroBlock.countText.visibility = View.GONE
         artworkHero(binding, "الكلاب السبعة مترجم", "2024 · 1h 55m · أكشن")
 
         val adapter = HomeAdapter(
@@ -473,18 +473,18 @@ class ScreenshotTest {
         val binding = ActivityMainBinding.inflate(activity.layoutInflater)
         activity.setContentView(binding.root)
         binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
-        binding.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
+        binding.heroBlock.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
         simulateBars(binding.root)
-        binding.accountChip.text = "kira20262"
+        binding.heroBlock.accountChip.text = "kira20262"
         binding.progress.visibility = View.GONE
-        binding.countText.visibility = View.GONE
+        binding.heroBlock.countText.visibility = View.GONE
 
-        binding.heroLogo.visibility = View.GONE
-        binding.heroArt.visibility = View.GONE
-        binding.headerTitle.text = "محمد صديق المنشاوي"
-        binding.heroMeta.text = "مباشر الآن"
-        binding.heroMeta.visibility = View.VISIBLE
-        binding.playButton.visibility = View.VISIBLE
+        binding.heroBlock.heroLogo.visibility = View.GONE
+        binding.heroBlock.heroArt.visibility = View.GONE
+        binding.heroBlock.headerTitle.text = "محمد صديق المنشاوي"
+        binding.heroBlock.heroMeta.text = "مباشر الآن"
+        binding.heroBlock.heroMeta.visibility = View.VISIBLE
+        binding.heroBlock.playButton.visibility = View.VISIBLE
 
         val adapter = ChannelAdapter(onClick = {}, subtitle = { "قرآن كريم" })
         binding.contentRecycler.layoutManager = LinearLayoutManager(activity)
@@ -509,7 +509,7 @@ class ScreenshotTest {
         binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
         simulateBars(binding.root)
         binding.progress.visibility = View.GONE
-        binding.countText.visibility = View.GONE
+        binding.heroBlock.countText.visibility = View.GONE
 
         binding.searchHeader.visibility = View.VISIBLE
         binding.searchHeader.setPadding(
@@ -518,7 +518,7 @@ class ScreenshotTest {
             0,
             0
         )
-        binding.hero.visibility = View.GONE
+        binding.heroBlock.hero.visibility = View.GONE
         binding.bottomNav.visibility = View.GONE
         binding.searchField.setText("bein")
         binding.searchClear.visibility = View.VISIBLE
@@ -566,8 +566,8 @@ class ScreenshotTest {
         binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
         simulateBars(binding.root)
         binding.progress.visibility = View.GONE
-        binding.countText.visibility = View.GONE
-        binding.hero.visibility = View.GONE
+        binding.heroBlock.countText.visibility = View.GONE
+        binding.heroBlock.hero.visibility = View.GONE
         binding.bottomNav.visibility = View.GONE
         binding.searchHeader.visibility = View.VISIBLE
         binding.searchHeader.setPadding(
@@ -607,8 +607,8 @@ class ScreenshotTest {
         binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
         simulateBars(binding.root)
         binding.progress.visibility = View.GONE
-        binding.countText.visibility = View.GONE
-        binding.hero.visibility = View.GONE
+        binding.heroBlock.countText.visibility = View.GONE
+        binding.heroBlock.hero.visibility = View.GONE
         binding.bottomNav.visibility = View.GONE
         binding.searchHeader.visibility = View.VISIBLE
         binding.searchHeader.setPadding(
@@ -664,8 +664,8 @@ class ScreenshotTest {
         binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
         simulateBars(binding.root)
         binding.progress.visibility = View.GONE
-        binding.countText.visibility = View.GONE
-        binding.hero.visibility = View.GONE
+        binding.heroBlock.countText.visibility = View.GONE
+        binding.heroBlock.hero.visibility = View.GONE
         binding.bottomNav.visibility = View.GONE
         binding.searchHeader.visibility = View.VISIBLE
         binding.searchHeader.setPadding(
@@ -1246,11 +1246,11 @@ class ScreenshotTest {
         val binding = ActivityMainBinding.inflate(activity.layoutInflater)
         activity.setContentView(binding.root)
         binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
-        binding.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
+        binding.heroBlock.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
         simulateBars(binding.root)
-        binding.accountChip.text = "kira20262"
+        binding.heroBlock.accountChip.text = "kira20262"
         binding.progress.visibility = View.GONE
-        binding.countText.visibility = View.GONE
+        binding.heroBlock.countText.visibility = View.GONE
         binding.bottomNav.selectedItemId = R.id.tab_movies
         artworkHero(binding, "حريم السلطان - مترجم", "2011 · دراما، حركة ومغامرة")
 
@@ -1331,11 +1331,11 @@ class ScreenshotTest {
         val binding = ActivityMainBinding.inflate(activity.layoutInflater)
         activity.setContentView(binding.root)
         binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
-        binding.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
+        binding.heroBlock.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
         simulateBars(binding.root)
-        binding.accountChip.text = "kira20262"
+        binding.heroBlock.accountChip.text = "kira20262"
         binding.progress.visibility = View.GONE
-        binding.countText.visibility = View.GONE
+        binding.heroBlock.countText.visibility = View.GONE
         artworkHero(binding, "حريم السلطان - مترجم", "2011 · دراما، حركة ومغامرة")
 
         val adapter = HomeAdapter(
@@ -1426,11 +1426,11 @@ class ScreenshotTest {
         val binding = ActivityMainBinding.inflate(activity.layoutInflater)
         activity.setContentView(binding.root)
         binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
-        binding.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
+        binding.heroBlock.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
         simulateBars(binding.root)
-        binding.accountChip.text = "kira20262"
+        binding.heroBlock.accountChip.text = "kira20262"
         binding.progress.visibility = View.GONE
-        binding.countText.visibility = View.GONE
+        binding.heroBlock.countText.visibility = View.GONE
         binding.bottomNav.selectedItemId = R.id.tab_series
         artworkHero(binding, "حريم السلطان - مترجم", "2011 · دراما، حركة ومغامرة")
 
@@ -1962,7 +1962,7 @@ class ScreenshotTest {
 
     private fun drawerScreen(section: Int, title: String, selected: String, query: String = ""): ActivityMainBinding {
         val binding = mainScreen(section, 12)
-        binding.headerTitle.text = title
+        binding.heroBlock.headerTitle.text = title
         binding.drawerTitle.text = title
         binding.drawerContainer.visibility = View.VISIBLE
         binding.drawerScrim.alpha = 1f
