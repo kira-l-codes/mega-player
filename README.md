@@ -6,7 +6,7 @@ movies and series on your phone.
 Mega Player ships no content and is not affiliated with any provider. You need your own
 subscription: the app asks for the server address, username and password you were given.
 
-## What works today (0.7.9)
+## What works today (0.11.0)
 
 - Several Xtream accounts on one phone: add them with a connection test, switch from the profile
   menu, edit or remove them. Each account keeps its own catalogue, favourites and resume positions.
@@ -14,10 +14,15 @@ subscription: the app asks for the server address, username and password you wer
   the title, one line of meta and a single Play button, with search in its top row. It rotates
   through the first few Recently added titles with a crossfade and a slow zoom, stops when you touch
   it, and can be turned off in Settings.
-- Live TV: channels with their logos, filtered by category, in dense rows with the category on the
-  second line.
-- Movies: poster grid, filtered by category.
-- Series: poster grid, then seasons and episodes; tap an episode to play it.
+- A tab opens its Home, and a category is a branch off it. Live, Movies and Series each land on
+  their own home rather than on a wall of everything; a category opens its own screen with its name
+  and count as the heading, the row you left off in, then that category's titles a page at a time as
+  you scroll. Nothing in the app is called All, and no screen loads or holds the whole catalogue.
+- Live channels keep their logos in dense rows with the category on the second line; movies and
+  series are poster grids, and a series opens its seasons and episodes, one tap to play.
+- Every row that has its own list draws the same three-across poster cards the home rows use, with
+  the progress bar and time left kept: Continue watching, Favorites List, Recently watched and every
+  See All. No list in the app is a single full-width column.
 - A movie's own screen: poster hero, the panel's plot and cast, one Play button, and the other
   movies from the same category.
 - Channel info: what is on now with how far through it is, then the rest of the day's schedule, read
