@@ -100,6 +100,7 @@ class SeriesDetailActivity : AppCompatActivity() {
 
     /** The one place this screen's backdrop and its bar are decided. */
     internal fun applyHeroCollapse(fraction: Float) {
+        if (heroFull <= 0) heroFull = binding.heroBox.height
         val collapsed = fraction.coerceIn(0f, 1f)
         HeroCollapse.apply(binding.heroBox, heroFull, collapsed, listOf(binding.heroTop))
         binding.stickyBar.alpha = HeroCollapse.barAlpha(collapsed)
