@@ -361,6 +361,28 @@
 
         <LinearLayout style="@style/SettingsCard">
 
+            <LinearLayout
+                android:id="@+id/chartRow"
+                style="@style/SettingsRow">
+
+                <TextView
+                    style="@style/SettingsLabel"
+                    android:text="@string/settings_chart" />
+
+                <TextView
+                    android:id="@+id/chartValue"
+                    style="@style/SettingsValue" />
+
+                <ImageView
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_chevron"
+                    app:tint="@color/text_dim" />
+            </LinearLayout>
+
+            <View style="@style/SettingsDivider" />
+
             <LinearLayout style="@style/SettingsRow">
 
                 <TextView

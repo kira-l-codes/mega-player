@@ -47,11 +47,15 @@ class XtreamApi(server: String, private val username: String, private val passwo
         return builder.build()
     }
 
-    private fun get(url: HttpUrl, retries: Int = RETRIES): String {
+    private fun get(
+        url: HttpUrl,
+        retries: Int = RETRIES,
+        client: OkHttpClient = this.client
+    ): String {
         var attempt = 0
         while (true) {
             try {
-                return execute(url)
+                return execute(url, client)
             } catch (error: AuthException) {
                 throw error
             } catch (error: IOException) {
@@ -62,7 +66,7 @@ class XtreamApi(server: String, private val username: String, private val passwo
         }
     }
 
-    private fun execute(url: HttpUrl): String {
+    private fun execute(url: HttpUrl, client: OkHttpClient = this.client): String {
         gate.acquire()
         try {
             val request = Request.Builder()
@@ -80,9 +84,18 @@ class XtreamApi(server: String, private val username: String, private val passwo
         }
     }
 
-    /** A public feed outside the panel: same client, same timeout, no account involved. */
-    fun chart(url: String): String =
-        get(url.toHttpUrlOrNull() ?: throw IOException("Bad chart address"))
+    /**
+     * A public feed outside the panel: no account involved, and its own short deadline. The
+     * catalogue's read timeout is a minute and a half because a panel can be slow; a chart that
+     * has not answered in fifteen seconds is not coming, and the row must not wait on it.
+     */
+    fun chart(url: String): String {
+        val target = url.toHttpUrlOrNull() ?: throw IOException("Bad chart address")
+        val feed = client.newBuilder()
+            .callTimeout(CHART_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .build()
+        return get(target, retries = CHART_RETRIES, client = feed)
+    }
 
     fun authenticate(): AccountInfo =
         XtreamParser.parseAccount(get(apiUrl(null))) ?: throw AuthException("Login refused")
@@ -138,5 +151,7 @@ class XtreamApi(server: String, private val username: String, private val passwo
         const val RETRIES = 3
         const val CATALOG_RETRIES = 1
         const val CATALOG_TIMEOUT_SECONDS = 90L
+        const val CHART_TIMEOUT_SECONDS = 15L
+        const val CHART_RETRIES = 1
     }
 }

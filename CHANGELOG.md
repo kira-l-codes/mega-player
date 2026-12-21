@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.8.0 — 2026-12-21
+
+- The trending row is on the screen again, and it can no longer disappear. The row was only built
+  after both the Movies and the Series catalogue had been read in the same session, so on a phone
+  whose catalogues were already saved it never ran at all - the row was missing, not empty. Each
+  kind is now read against its own catalogue as soon as that catalogue is on the phone.
+- A chart that fails leaves a line instead of a hole. If the feed is slow, refused, empty or full of
+  titles he does not have, the row is still there with what happened in words ("Couldn't read
+  today's chart - HTTP 500. Tap to try again"), and a tap reads it again. A saved chart shows at
+  once while the new one is being read, and the last result is kept on the phone so the row can
+  still say it after a restart.
+- The chart has its own deadline: fifteen seconds and one retry, instead of the catalogue's minute
+  and a half and three, so a slow feed never holds the row.
+- The drawer opens with its own four rows above All and the panel's categories, each with its own
+  count: Favorites List, Trend Now, Recently Added and Recently Watched. Each opens its own list in
+  the content area with a way back. Favourites finally have somewhere to gather: a heart tapped on a
+  film, a series or a channel resolves against the catalogues on the phone.
+- Settings carries a "Trending chart" line: when it was last read and how many titles it held, or
+  when it failed and why, with a tap to read it again.
+
 ## 0.7.9 — 2026-12-21
 
 - The chooser's rows mirror in Arabic. Each row is now the app's own two-line row - the entry, then

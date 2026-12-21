@@ -21,9 +21,12 @@ object TrendSource {
     /** The storefront whose chart is read. Lebanon's own store is thin and years out of date. */
     const val STOREFRONT = "us"
 
+    /** Where the feed lives. Only a test changes it, to serve a chart from its own server. */
+    var host: String = "https://itunes.apple.com"
+
     fun url(isSeries: Boolean, storefront: String = STOREFRONT, limit: Int = 100): String {
         val chart = if (isSeries) "toptvseasons" else "topmovies"
-        return "https://itunes.apple.com/$storefront/rss/$chart/limit=$limit/json"
+        return host.trimEnd('/') + "/$storefront/rss/$chart/limit=$limit/json"
     }
 
     fun parse(body: String, isSeries: Boolean): List<TrendEntry> {

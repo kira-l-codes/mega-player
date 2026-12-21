@@ -159,7 +159,12 @@ class MainFlowTest {
         val adapter = recycler.adapter as? HomeAdapter ?: return 0
         var count = 0
         for (i in 0 until adapter.itemCount) {
-            if (adapter.item(i) is HomeItem.PosterCell) count++
+            // With no category picked the screen reads as shelves, so a poster row counts too.
+            when (adapter.item(i)) {
+                is HomeItem.PosterCell -> count++
+                is HomeItem.PosterRow -> count += (adapter.item(i) as HomeItem.PosterRow).items.size
+                else -> Unit
+            }
         }
         return count
     }
@@ -208,11 +213,11 @@ class MainFlowTest {
         idle()
         assertEquals(View.VISIBLE, drawerBox.visibility)
         layout(drawer, 620, 1400)
-        assertEquals(41, drawer.adapter?.itemCount)
+        assertEquals(45, drawer.adapter?.itemCount)
         assertEquals("Live", drawerTitle.text.toString())
-        assertEquals("Lebanon", drawer.findViewHolderForAdapterPosition(1)?.itemView?.findViewById<TextView>(R.id.drawerName)?.text.toString())
+        assertEquals("Lebanon", drawer.findViewHolderForAdapterPosition(5)?.itemView?.findViewById<TextView>(R.id.drawerName)?.text.toString())
 
-        val switchMs = clickRow(drawer, 5)
+        val switchMs = clickRow(drawer, 9)
         assertTrue("the hero follows the category", header.text.isNotEmpty())
         assertEquals(120, channelCount(content))
         println("SWITCH ms=$switchMs")
@@ -223,9 +228,9 @@ class MainFlowTest {
         (content.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(100, 0)
         layout(content)
         val before = (content.layoutManager as LinearLayoutManager).findFirstVisibleItemPosition()
-        menu.performClick(); idle(); clickRow(drawer, 2)
+        menu.performClick(); idle(); clickRow(drawer, 6)
         assertTrue("the hero shows a channel from the new category", header.text.isNotEmpty())
-        menu.performClick(); idle(); clickRow(drawer, 5)
+        menu.performClick(); idle(); clickRow(drawer, 9)
         layout(content)
         val after = (content.layoutManager as LinearLayoutManager).findFirstVisibleItemPosition()
         println("SCROLL before=$before after=$after")
@@ -238,9 +243,9 @@ class MainFlowTest {
         assertEquals(View.VISIBLE, drawerBox.visibility)
         assertEquals("Movies", drawerTitle.text.toString())
         layout(drawer, 620, 1400)
-        assertEquals(31, drawer.adapter?.itemCount)
-        assertEquals("Movie Category 1", drawer.findViewHolderForAdapterPosition(1)?.itemView?.findViewById<TextView>(R.id.drawerName)?.text.toString())
-        clickRow(drawer, 1)
+        assertEquals(35, drawer.adapter?.itemCount)
+        assertEquals("Movie Category 1", drawer.findViewHolderForAdapterPosition(5)?.itemView?.findViewById<TextView>(R.id.drawerName)?.text.toString())
+        clickRow(drawer, 5)
         assertEquals(View.GONE, drawerBox.visibility)
 
         nav.selectedItemId = R.id.tab_series
@@ -249,15 +254,15 @@ class MainFlowTest {
         menu.performClick(); idle()
         assertEquals("Series", drawerTitle.text.toString())
         layout(drawer, 620, 1400)
-        assertEquals(21, drawer.adapter?.itemCount)
-        assertEquals("Series Category 1", drawer.findViewHolderForAdapterPosition(1)?.itemView?.findViewById<TextView>(R.id.drawerName)?.text.toString())
+        assertEquals(25, drawer.adapter?.itemCount)
+        assertEquals("Series Category 1", drawer.findViewHolderForAdapterPosition(5)?.itemView?.findViewById<TextView>(R.id.drawerName)?.text.toString())
 
         val search = activity.findViewById<EditText>(R.id.drawerSearch)
         search.setText("قسم")
         idle()
         val filtered = drawer.adapter?.itemCount ?: 0
         println("SEARCH hits=$filtered")
-        assertTrue("search returned $filtered rows", filtered in 1..40)
+        assertTrue("search returned $filtered rows", filtered in 5..44)
     }
 
     /**

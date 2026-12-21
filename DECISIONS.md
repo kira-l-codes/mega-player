@@ -266,3 +266,19 @@ season holding his episode is already showing and the rest are folded away with 
 in view. The Continue button under the artwork exists for the same reason: one tap from the top of
 the page to the second he stopped at, instead of scrolling a list to find the row.
 
+A row that cannot be built says so. The trending row was drawn only when it had posters, and the
+chart was only read once both catalogues had loaded in the same session, so a saved catalogue meant
+the row never ran and an empty one meant it vanished - two different failures that both looked like
+a row nobody had asked for. The row now always has its header, and under it either the posters, the
+word that the chart is being read, the reason it could not be, or the honest statement that none of
+today's chart titles are in the catalogue. A failure is kept on the phone with its reason, so the
+next cold start says it too.
+
+The chart is read per kind, not per session. Filtering the movies chart needs the movies catalogue
+and nothing else, so gating the read on both catalogues was a dependency with no reason behind it -
+and one that silently never fired on a phone whose lists were already saved.
+
+The drawer's four rows belong to the account, not to the panel. Favorites, Trend Now, Recently Added
+and Recently Watched are computed on the phone from what he saved and what he played, so they are
+there before any panel answers and they never depend on a category the provider happens to publish.
+

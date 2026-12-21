@@ -25,18 +25,23 @@ subscription: the app asks for the server address, username and password you wer
 - The catalogue is kept on the phone: opening the app shows your channels, movies and series at once,
   and the lists only refresh in the background once the saved copy is an hour old, or when you tap
   the refresh button in the header.
-- One category drawer per tab, from the menu icon in the header: the tab name, a search field and
-  every category with its item count. The header names the category you are in, and every category
-  keeps its own scroll position. Arabic rows mirror to the right edge.
+- One category drawer per tab, from the menu icon in the header: the tab name, a search field, its
+  own four rows (Favorites List, Trend Now, Recently Added, Recently Watched, each with its count)
+  and every category with its item count. The header names the category you are in, and every
+  category keeps its own scroll position. Arabic rows mirror to the right edge.
 - Home rows on every tab: Continue watching with a progress bar per title that reopens at the saved
-  second, Recently added and Top rated, each with See All.
+  second, Trending on Apple TV (the storefront chart filtered to the titles the catalogue holds,
+  read once a day and kept on the phone), Recently added and Top rated, each with See All. The
+  trending row never disappears: when the chart cannot be read it says so and offers a tap to try
+  again.
 - Search is its own screen: a back arrow and the field pinned under the status bar, then the
   matching channels, movies and series, each under a heading that carries how many it found.
   Channels stay dense rows; movies and series are posters three across, so one result is one card
   and never a poster stretched across the phone. No bottom bar while it is open, and the back arrow
   or the system back returns to the home exactly as it was. Sort on Movies and Series (provider
   order, name, top rated, recently added).
-- Favourites: a heart on channel rows, and on a movie's or series' own screen.
+- Favourites: a heart on channel rows, and on a movie's or series' own screen, gathered in the
+  drawer's Favorites List.
 - The player is one overlay: a back arrow, the live dot with the channel name and what is on,
   fullscreen; brightness and volume on the left; and one row of buttons at the bottom, Lock,
   Audio & Subtitles, Channels, TV Guide and Info, all the same height in a slate pill with a

@@ -14,6 +14,9 @@ import com.kiralcodes.megaplayer.R
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.kiralcodes.megaplayer.data.AccountStore
 import com.kiralcodes.megaplayer.data.PlayerSettings
+import com.kiralcodes.megaplayer.data.TrendRead
+import com.kiralcodes.megaplayer.data.TrendReader
+import com.kiralcodes.megaplayer.data.TrendStore
 import com.kiralcodes.megaplayer.data.XtreamApi
 import com.kiralcodes.megaplayer.databinding.ActivitySettingsBinding
 import com.kiralcodes.megaplayer.update.UpdateChecker
@@ -63,6 +66,7 @@ class SettingsActivity : AppCompatActivity() {
         setUpLanguage()
         setUpPlayback()
         setUpCache()
+        setUpChart()
         showStoredExpiry()
         refreshExpiry()
     }
@@ -163,6 +167,62 @@ class SettingsActivity : AppCompatActivity() {
             bytes <= 0L -> getString(R.string.settings_cache_empty)
             bytes < 1024L * 1024L -> String.format(Locale.US, "%d KB", bytes / 1024L)
             else -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
+        }
+    }
+
+    /**
+     * What the chart did the last time it was read, and a tap to read it now. The row on the home
+     * screen says the same thing; this line is where it can be checked without hunting for the row.
+     */
+    private fun setUpChart() {
+        showChartStatus()
+        binding.chartRow.setOnClickListener { readChart() }
+    }
+
+    private fun showChartStatus() {
+        val account = store.active()
+        if (account == null) {
+            binding.chartValue.text = getString(R.string.chart_never)
+            return
+        }
+        val trends = TrendStore(this, account.id)
+        val status = trends.status(isSeries = false)
+        binding.chartValue.text = when (status.read) {
+            TrendRead.NONE -> getString(R.string.chart_never)
+            TrendRead.OK -> getString(
+                R.string.chart_read,
+                clock(status.at),
+                trends.entries(isSeries = false).size
+            )
+
+            TrendRead.FAILED -> getString(
+                R.string.chart_failed,
+                clock(status.at),
+                chartReason(this, status.reason) ?: getString(R.string.reason_data)
+            )
+        }
+    }
+
+    private fun clock(at: Long): String =
+        if (at <= 0L) "" else SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(at))
+
+    private fun readChart() {
+        val account = store.active() ?: return
+        val trends = TrendStore(this, account.id)
+        binding.chartValue.text = getString(R.string.chart_reading)
+        lifecycleScope.launch {
+            val api = XtreamApi(account.server, account.username, account.password)
+            for (isSeries in listOf(false, true)) {
+                val result = TrendReader.read(api, isSeries)
+                val entries = result.getOrNull()
+                if (entries == null) {
+                    val error = result.exceptionOrNull() ?: Exception(TrendReader.DATA)
+                    trends.markFailed(isSeries, TrendReader.reason(error))
+                } else {
+                    trends.save(isSeries, entries)
+                }
+            }
+            showChartStatus()
         }
     }
 

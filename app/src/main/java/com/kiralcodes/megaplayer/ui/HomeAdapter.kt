@@ -27,6 +27,9 @@ sealed class HomeItem {
     data class PosterRow(val items: List<PosterItem>) : HomeItem()
     data class ChannelLine(val channel: LiveChannel) : HomeItem()
     data class PosterCell(val poster: PosterItem) : HomeItem()
+
+    /** A row's own line of words where its posters would be: reading, or why there are none. */
+    data class Note(val text: String, val retryKey: String? = null) : HomeItem()
 }
 
 class HomeAdapter(
@@ -38,7 +41,8 @@ class HomeAdapter(
     private val isFavourite: (String) -> Boolean,
     private val onFavourite: (String) -> Unit,
     private val channelSubtitle: (LiveChannel) -> String? = { null },
-    private val onChannelLongClick: (LiveChannel) -> Unit = {}
+    private val onChannelLongClick: (LiveChannel) -> Unit = {},
+    private val onNote: (String) -> Unit = {}
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private val items = ArrayList<HomeItem>()
@@ -65,6 +69,7 @@ class HomeAdapter(
         is HomeItem.PosterRow -> TYPE_POSTER_ROW
         is HomeItem.ChannelLine -> TYPE_CHANNEL
         is HomeItem.PosterCell -> TYPE_POSTER
+        is HomeItem.Note -> TYPE_NOTE
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
@@ -76,6 +81,7 @@ class HomeAdapter(
             TYPE_POSTER_ROW -> PosterRowHolder(inflater.inflate(R.layout.item_row, parent, false))
             TYPE_RESUME_CELL -> CellHolder(inflater.inflate(R.layout.item_resume_card, parent, false))
             TYPE_CHANNEL -> ChannelHolder(ItemChannelBinding.inflate(inflater, parent, false))
+            TYPE_NOTE -> NoteHolder(inflater.inflate(R.layout.item_note, parent, false))
             else -> CellHolder(inflater.inflate(R.layout.item_poster, parent, false))
         }
     }
@@ -89,6 +95,7 @@ class HomeAdapter(
             is HomeItem.ResumeCell -> (holder as CellHolder).bindResume(item.card)
             is HomeItem.ChannelLine -> (holder as ChannelHolder).bind(item.channel)
             is HomeItem.PosterCell -> (holder as CellHolder).bindPoster(item.poster)
+            is HomeItem.Note -> (holder as NoteHolder).bind(item)
         }
     }
 
@@ -166,6 +173,20 @@ class HomeAdapter(
         fun bindResume(card: WideCard) = bindResumeCard(itemView, card, true, onResume)
     }
 
+    private inner class NoteHolder(view: View) : RecyclerView.ViewHolder(view) {
+        private val text: TextView = view.findViewById(R.id.noteText)
+
+        fun bind(item: HomeItem.Note) {
+            text.text = item.text
+            val key = item.retryKey
+            text.setTextColor(
+                itemView.context.getColor(if (key == null) R.color.text_dim else R.color.accent)
+            )
+            text.isClickable = key != null
+            text.setOnClickListener(key?.let { k -> View.OnClickListener { onNote(k) } })
+        }
+    }
+
     private inner class ChannelHolder(private val binding: ItemChannelBinding) :
         RecyclerView.ViewHolder(binding.root) {
         fun bind(channel: LiveChannel) =
@@ -189,5 +210,6 @@ class HomeAdapter(
         private const val TYPE_CHANNEL = 4
         private const val TYPE_POSTER = 5
         private const val TYPE_RESUME_CELL = 6
+        private const val TYPE_NOTE = 7
     }
 }

@@ -34,6 +34,8 @@ import com.kiralcodes.megaplayer.data.CatalogueStore
 import com.kiralcodes.megaplayer.data.Category
 import com.kiralcodes.megaplayer.data.LiveChannel
 import com.kiralcodes.megaplayer.data.Recent
+import com.kiralcodes.megaplayer.data.TrendRead
+import com.kiralcodes.megaplayer.data.TrendReader
 import com.kiralcodes.megaplayer.data.TrendSource
 import com.kiralcodes.megaplayer.data.TrendStore
 import com.kiralcodes.megaplayer.data.UserDataStore
@@ -100,7 +102,10 @@ class MainActivity : AppCompatActivity() {
     /** The chart, filtered to this catalogue, split by kind. Empty until it has been read. */
     private var movieTrends: List<TrendCard> = emptyList()
     private var seriesTrends: List<TrendCard> = emptyList()
-    private var trendsAsked = false
+
+    /** Per kind: the chart was already asked for, and a read is in flight right now. */
+    private val trendsAsked = HashSet<Boolean>()
+    private val trendsReading = HashSet<Boolean>()
     private lateinit var catalogue: CatalogueStore
     private lateinit var playerSettings: PlayerSettings
     private lateinit var homeAdapter: HomeAdapter
@@ -121,6 +126,9 @@ class MainActivity : AppCompatActivity() {
     private val scrollPositions = HashMap<String, Pair<Int, Int>>()
     private var drawerOpen = false
     private var drawerAll: List<Category> = emptyList()
+
+    /** One of the drawer's four own screens, or null while a section's own list is on. */
+    private var pinned: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -156,11 +164,15 @@ class MainActivity : AppCompatActivity() {
             },
             onResume = { card -> openWide(card) },
             onSeeAll = { key -> seeAll = key; render() },
-            onBack = { seeAll = null; render() },
+            onBack = {
+                if (pinned != null) pinned = null else seeAll = null
+                render()
+            },
             isFavourite = { key -> userData.isFavourite(key) },
             onFavourite = { key -> userData.toggleFavourite(key) },
             channelSubtitle = { channel -> categoryNameOf(channel) },
-            onChannelLongClick = { channel -> openChannelInfo(channel) }
+            onChannelLongClick = { channel -> openChannelInfo(channel) },
+            onNote = { key -> if (key.startsWith(ROW_TREND_RETRY)) retryTrends(key.endsWith(":s")) }
         )
 
         binding.accountChip.text = account.label
@@ -481,6 +493,7 @@ class MainActivity : AppCompatActivity() {
         saveScroll()
         section = next
         seeAll = null
+        pinned = null
         query = ""
         binding.searchField.setText("")
         binding.searchClear.visibility = View.GONE
@@ -490,6 +503,7 @@ class MainActivity : AppCompatActivity() {
         binding.contentRecycler.adapter = homeAdapter
         if (tab.loaded) {
             render()
+            if (next != Section.LIVE) loadTrends(next == Section.SERIES)
         } else {
             binding.headerTitle.text = sectionTitle(next)
             loadTab(next)
@@ -505,6 +519,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun pickCategory(category: Category) {
+        if (category.id.startsWith(PIN_PREFIX)) {
+            saveScroll()
+            pinned = category.id
+            seeAll = null
+            query = ""
+            shown = PAGE_SIZE
+            drawerAdapter.select(category.id)
+            if (category.id == PIN_FAVOURITES) ensureSearchCatalogues()
+            render()
+            binding.contentRecycler.scrollToPosition(0)
+            return
+        }
+        pinned = null
         val tab = tabs.getOrPut(section) { Tab() }
         saveScroll()
         tab.selected = category.id.ifBlank { null }
@@ -547,9 +574,10 @@ class MainActivity : AppCompatActivity() {
         binding.drawerPanel.animate().translationX(0f).setDuration(180).start()
         binding.drawerScrim.animate().alpha(1f).setDuration(180).start()
 
-        drawerAll = listOf(Category("", getString(R.string.all_categories))) +
+        drawerAll = pinnedRows() +
+            listOf(Category("", getString(R.string.all_categories))) +
             (tab?.categories ?: emptyList())
-        drawerAdapter.submit(drawerAll, tab?.selected, countsFor(tab))
+        drawerAdapter.submit(drawerAll, pinned ?: tab?.selected, countsFor(tab) + pinnedCounts())
         val selected = drawerAdapter.selectedPosition()
         if (selected > 0) binding.drawerRecycler.scrollToPosition(selected)
     }
@@ -572,13 +600,47 @@ class MainActivity : AppCompatActivity() {
         val filtered = if (trimmed.isEmpty()) {
             drawerAll
         } else {
-            drawerAll.filter { it.name.contains(trimmed, ignoreCase = true) }
+            pinnedRows() + drawerAll.filter {
+                !it.id.startsWith(PIN_PREFIX) && it.name.contains(trimmed, ignoreCase = true)
+            }
         }
-        drawerAdapter.submit(filtered, tab?.selected, countsFor(tab))
+        drawerAdapter.submit(filtered, pinned ?: tab?.selected, countsFor(tab) + pinnedCounts())
         if (trimmed.isEmpty()) {
             val selected = drawerAdapter.selectedPosition()
             if (selected > 0) binding.drawerRecycler.scrollToPosition(selected)
         }
+    }
+
+    /** The drawer's own four rows: what he saved, what is trending, what is new, what he watched. */
+    private fun pinnedRows(): List<Category> = listOf(
+        Category(PIN_FAVOURITES, getString(R.string.pin_favourites)),
+        Category(PIN_TREND, getString(R.string.pin_trend)),
+        Category(PIN_RECENT, getString(R.string.pin_recent)),
+        Category(PIN_WATCHED, getString(R.string.pin_watched))
+    )
+
+    private fun pinnedTitle(pin: String): String = when (pin) {
+        PIN_FAVOURITES -> getString(R.string.pin_favourites)
+        PIN_TREND -> getString(R.string.pin_trend)
+        PIN_RECENT -> getString(R.string.pin_recent)
+        else -> getString(R.string.pin_watched)
+    }
+
+    /** Each of the four counts its own list, for the section on the screen. */
+    private fun pinnedCounts(): Map<String, Int> {
+        val tab = tabs[section]
+        val trend = if (section == Section.SERIES) seriesTrends else movieTrends
+        val recent = when {
+            tab == null -> 0
+            section == Section.LIVE -> liveRecentlyAdded(tab, Int.MAX_VALUE).size
+            else -> recentlyAdded(tab, Int.MAX_VALUE).size
+        }
+        return mapOf(
+            PIN_FAVOURITES to userData.favourites().size,
+            PIN_TREND to trend.size,
+            PIN_RECENT to recent,
+            PIN_WATCHED to watchedCards().size
+        )
     }
 
     private fun countsFor(tab: Tab?): Map<String, Int> {
@@ -721,6 +783,7 @@ class MainActivity : AppCompatActivity() {
         tab.signature = signatureOf(tab)
         tab.sorted = null
         if (target == section) render()
+        if (target != Section.LIVE) loadTrends(target == Section.SERIES)
     }
 
     /** Fetches one catalogue and saves it. A silent refresh never clears or blocks the list. */
@@ -757,10 +820,9 @@ class MainActivity : AppCompatActivity() {
                     if (silent) saveScroll()
                     render()
                 }
-                // Both catalogues on hand means the chart can be filtered against them.
-                if (tabs[Section.MOVIES]?.loaded == true && tabs[Section.SERIES]?.loaded == true) {
-                    loadTrends()
-                }
+                // The chart is filtered against this kind's own catalogue, so it is read as soon
+                // as that catalogue is on the phone: the other tab has nothing to do with it.
+                if (target != Section.LIVE) loadTrends(target == Section.SERIES)
             }.onFailure { error ->
                 if (error is AuthException) {
                     goToLogin(signedOut = true)
@@ -969,6 +1031,125 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * One of the drawer's four screens, in the content area the rows already use: a way back, then
+     * the list itself. A favourite resolves against the catalogues on the phone, so a heart he
+     * tapped on Movies is still there when he opens the list from Series.
+     */
+    private fun buildPinned(pin: String, tab: Tab, out: MutableList<HomeItem>) {
+        out.add(HomeItem.Back(pinnedTitle(pin)))
+        when (pin) {
+            PIN_FAVOURITES -> {
+                val items = favouriteItems()
+                if (items.isEmpty()) {
+                    out.add(HomeItem.Note(getString(R.string.pin_favourites_empty)))
+                } else {
+                    items.forEach {
+                        when (it) {
+                            is LiveChannel -> out.add(HomeItem.ChannelLine(it))
+                            is PosterItem -> out.add(HomeItem.PosterCell(it))
+                            else -> Unit
+                        }
+                    }
+                }
+            }
+
+            PIN_TREND -> {
+                val isSeries = section == Section.SERIES
+                val cards = if (isSeries) seriesTrends else movieTrends
+                val status = trendStore.status(isSeries)
+                when {
+                    cards.isNotEmpty() -> cards.forEach { out.add(HomeItem.PosterCell(it.poster)) }
+                    trendsReading.contains(isSeries) ->
+                        out.add(HomeItem.Note(getString(R.string.trend_reading)))
+
+                    status.read == TrendRead.FAILED -> out.add(
+                        HomeItem.Note(trendFailedText(status.reason), trendRetryKey(isSeries))
+                    )
+
+                    status.read == TrendRead.OK ->
+                        out.add(HomeItem.Note(getString(R.string.trend_none_match)))
+
+                    else -> out.add(HomeItem.Note(getString(R.string.trend_reading)))
+                }
+            }
+
+            PIN_RECENT -> {
+                val recent = if (section == Section.LIVE) {
+                    liveRecentlyAdded(tab, Int.MAX_VALUE)
+                } else {
+                    recentlyAdded(tab, Int.MAX_VALUE).map { poster ->
+                        WideCard(
+                            type = if (poster.isSeries) "series" else "movie",
+                            id = poster.id,
+                            ext = poster.ext,
+                            title = poster.title,
+                            subtitle = poster.subtitle,
+                            image = poster.image,
+                            progress = 0f,
+                            showProgress = false
+                        )
+                    }
+                }
+                if (recent.isEmpty()) {
+                    out.add(HomeItem.Note(getString(R.string.pin_recent_empty)))
+                } else {
+                    recent.forEach { out.add(HomeItem.ResumeCell(it)) }
+                }
+            }
+
+            else -> {
+                val watched = watchedCards()
+                if (watched.isEmpty()) {
+                    out.add(HomeItem.Note(getString(R.string.pin_watched_empty)))
+                } else {
+                    watched.forEach { out.add(HomeItem.ResumeCell(it)) }
+                }
+            }
+        }
+    }
+
+    /** Everything this section has watched, finished or not, newest first. */
+    private fun watchedCards(): List<WideCard> {
+        val type = when (section) {
+            Section.LIVE -> "live"
+            Section.MOVIES -> "movie"
+            Section.SERIES -> "episode"
+        }
+        return userData.recents().filter { it.type == type }.map { recent ->
+            WideCard(
+                type = recent.type,
+                id = recent.id,
+                ext = recent.ext,
+                title = recent.title,
+                subtitle = subtitleFor(recent),
+                image = recent.image,
+                progress = recent.progress,
+                showProgress = section != Section.LIVE,
+                seriesId = recent.seriesId
+            )
+        }
+    }
+
+    /** His hearts, as the titles and channels they point at, resolved on the phone. */
+    private fun favouriteItems(): List<Any> {
+        val keys = userData.favourites()
+        if (keys.isEmpty()) return emptyList()
+        val catalogues = ArrayList<PosterItem>()
+        searchMovies?.let { catalogues.addAll(it) }
+        searchSeries?.let { catalogues.addAll(it) }
+        if (searchMovies == null) {
+            catalogues.addAll(tabs[Section.MOVIES]?.posterGroups?.get(ALL).orEmpty())
+        }
+        if (searchSeries == null) {
+            catalogues.addAll(tabs[Section.SERIES]?.posterGroups?.get(ALL).orEmpty())
+        }
+        val posters = catalogues.filter { keys.contains(it.key) }.distinctBy { it.key }
+        val channels = tabs[Section.LIVE]?.channelGroups?.get(ALL).orEmpty()
+            .filter { keys.contains("live:" + it.id) }
+        return channels + posters
+    }
+
     private fun buildItems(tab: Tab): List<HomeItem> {
         val out = ArrayList<HomeItem>()
         // The search screen starts empty: no home rows show through under the field.
@@ -1001,6 +1182,12 @@ class MainActivity : AppCompatActivity() {
             return out
         }
 
+        val pin = pinned
+        if (pin != null) {
+            buildPinned(pin, tab, out)
+            return out
+        }
+
         val key = seeAll
         if (key != null) {
             out.add(HomeItem.Back(rowTitle(key)))
@@ -1027,10 +1214,28 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (section != Section.LIVE) {
-            val trends = if (section == Section.SERIES) seriesTrends else movieTrends
-            if (trends.isNotEmpty()) {
-                out.add(HomeItem.Header(getString(R.string.trend_now), null))
-                out.add(HomeItem.PosterRow(trends.take(TREND_CAP).map { it.poster }))
+            val isSeries = section == Section.SERIES
+            val trends = if (isSeries) seriesTrends else movieTrends
+            val status = trendStore.status(isSeries)
+            // The row is never left out: with posters when it has them, and with a line saying
+            // what is happening when it does not. An empty row and a broken row look the same,
+            // and one of them is a bug.
+            out.add(HomeItem.Header(getString(R.string.trend_now), null))
+            when {
+                trends.isNotEmpty() -> out.add(
+                    HomeItem.PosterRow(trends.take(TREND_CAP).map { it.poster })
+                )
+
+                trendsReading.contains(isSeries) ->
+                    out.add(HomeItem.Note(getString(R.string.trend_reading)))
+
+                status.read == TrendRead.FAILED ->
+                    out.add(HomeItem.Note(trendFailedText(status.reason), trendRetryKey(isSeries)))
+
+                status.read == TrendRead.OK ->
+                    out.add(HomeItem.Note(getString(R.string.trend_none_match)))
+
+                else -> out.add(HomeItem.Note(getString(R.string.trend_reading)))
             }
         }
 
@@ -1073,39 +1278,69 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * The chart is read once a day, off the main thread, and only once the catalogue is loaded: the
-     * row appears when it is ready rather than holding the home up for the network.
+     * One kind's row, from that kind's own catalogue. What was read last time shows at once; the
+     * chart is re-read in the background when the saved copy is a day old, and a read that fails
+     * leaves the reason on the row instead of an empty space.
      */
-    private fun loadTrends() {
-        if (trendsAsked) return
-        trendsAsked = true
-        val movies = tabs[Section.MOVIES] ?: return
-        val series = tabs[Section.SERIES] ?: return
-        movieTrends = trendCards(trendStore.entries(isSeries = false), sortedPosters(movies))
-        seriesTrends = trendCards(trendStore.entries(isSeries = true), sortedPosters(series))
-        if (!trendStore.isStale(false) && !trendStore.isStale(true)) {
-            render()
+    private fun loadTrends(isSeries: Boolean) {
+        val target = if (isSeries) Section.SERIES else Section.MOVIES
+        val tab = tabs[target] ?: return
+        if (!tab.loaded) return
+        val catalogue = sortedPosters(tab)
+        val saved = trendStore.entries(isSeries)
+        val asked = trendsAsked.contains(isSeries)
+        val reading = trendsReading.contains(isSeries)
+        if (saved.isEmpty()) {
+            if (!asked && !reading) readTrends(isSeries, catalogue)
             return
         }
         lifecycleScope.launch {
-            val fetched = withContext(Dispatchers.IO) {
-                runCatching {
-                    val movieChart = TrendSource.parse(
-                        api.chart(TrendSource.url(isSeries = false)),
-                        isSeries = false
-                    )
-                    val seriesChart = TrendSource.parse(
-                        api.chart(TrendSource.url(isSeries = true)),
-                        isSeries = true
-                    )
-                    movieChart to seriesChart
-                }.getOrNull()
-            } ?: return@launch
-            trendStore.save(isSeries = false, fetched.first)
-            trendStore.save(isSeries = true, fetched.second)
-            movieTrends = trendCards(fetched.first, sortedPosters(movies))
-            seriesTrends = trendCards(fetched.second, sortedPosters(series))
+            setTrends(isSeries, withContext(Dispatchers.Default) { trendCards(saved, catalogue) })
             render()
+            val stale = trendStore.isStale(isSeries)
+            if (!asked && !reading && stale) readTrends(isSeries, catalogue)
+        }
+    }
+
+    private fun readTrends(isSeries: Boolean, catalogue: List<PosterItem>) {
+        if (!trendsAsked.add(isSeries)) return
+        trendsReading.add(isSeries)
+        render()
+        lifecycleScope.launch {
+            val result = TrendReader.read(api, isSeries)
+            trendsReading.remove(isSeries)
+            val entries = result.getOrNull()
+            if (entries == null) {
+                val error = result.exceptionOrNull() ?: Exception(TrendReader.DATA)
+                trendStore.markFailed(isSeries, TrendReader.reason(error))
+            } else {
+                val cards = withContext(Dispatchers.Default) { trendCards(entries, catalogue) }
+                trendStore.save(isSeries, entries)
+                setTrends(isSeries, cards)
+            }
+            render()
+        }
+    }
+
+    private fun setTrends(isSeries: Boolean, cards: List<TrendCard>) {
+        if (isSeries) seriesTrends = cards else movieTrends = cards
+    }
+
+    /** The row's own tap: forget the failed attempt and ask the feed again, now. */
+    private fun retryTrends(isSeries: Boolean) {
+        trendsAsked.remove(isSeries)
+        trendsReading.remove(isSeries)
+        loadTrends(isSeries)
+    }
+
+    private fun trendRetryKey(isSeries: Boolean) = ROW_TREND_RETRY + if (isSeries) ":s" else ":m"
+
+    private fun trendFailedText(reason: String?): String {
+        val words = chartReason(this, reason)
+        return if (words == null) {
+            getString(R.string.trend_failed)
+        } else {
+            getString(R.string.trend_failed_why, words)
         }
     }
 
@@ -1115,7 +1350,9 @@ class MainActivity : AppCompatActivity() {
         binding.progress.visibility = View.GONE
         bindHero(tab)
         binding.sortButton.visibility =
-            if (searchOpen || section == Section.LIVE || query.isNotEmpty() || seeAll != null) {
+            if (searchOpen || section == Section.LIVE || query.isNotEmpty() || seeAll != null ||
+                pinned != null
+            ) {
                 View.GONE
             } else {
                 View.VISIBLE
@@ -1216,7 +1453,7 @@ class MainActivity : AppCompatActivity() {
             }
             if (searchMovies == null) searchMovies = loaded.first
             if (searchSeries == null) searchSeries = loaded.second
-            if (query.isNotEmpty()) render()
+            if (query.isNotEmpty() || pinned == PIN_FAVOURITES) render()
         }
     }
 
@@ -1543,7 +1780,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateCount(tab: Tab, items: List<HomeItem>) {
         // A search carries a count on each of its headings instead of one total line.
-        if (searchOpen || seeAll == null) {
+        if (searchOpen || (seeAll == null && pinned == null)) {
             binding.countText.visibility = View.GONE
             return
         }
@@ -1557,7 +1794,7 @@ class MainActivity : AppCompatActivity() {
                 return
             }
             text = plural(count)
-        } else if (seeAll != null) {
+        } else if (seeAll != null || pinned != null) {
             count = items.count { it is HomeItem.PosterCell || it is HomeItem.ResumeCell || it is HomeItem.ChannelLine }
             text = plural(count)
         } else {
@@ -1666,6 +1903,12 @@ class MainActivity : AppCompatActivity() {
         const val ROW_CAP = 12
         const val ROW_CONTINUE = "continue"
         const val ROW_TREND = "trend"
+        const val ROW_TREND_RETRY = "trend-retry"
+        const val PIN_PREFIX = "#"
+        const val PIN_FAVOURITES = "#favourites"
+        const val PIN_TREND = "#trend"
+        const val PIN_RECENT = "#recent"
+        const val PIN_WATCHED = "#watched"
         private const val TREND_CAP = 20
         private const val SHELF_CAP = 20
         private const val SHELF_MIN = 4
