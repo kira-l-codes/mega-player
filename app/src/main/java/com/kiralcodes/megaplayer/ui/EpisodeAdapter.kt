@@ -139,11 +139,12 @@ class EpisodeAdapter(
             // When it aired, in numbers, beside how long it runs.
             // When it aired and its score, when either is known. The running time has its own place
             // at the end of the row, so it is not repeated here.
-            val meta = listOfNotNull(
-                realName?.let { code(label) },
-                numericDate(omdb?.released ?: episode.airDate),
-                omdb?.rating?.let { String.format(java.util.Locale.US, "%.1f", it) }
-            ).joinToString(" · ")
+            val meta = episodeMeta(
+                label = label,
+                nameFromOmdb = realName,
+                airDate = omdb?.released ?: episode.airDate,
+                rating = omdb?.rating
+            )
             if (meta.isBlank()) {
                 binding.airDate.visibility = View.GONE
             } else {

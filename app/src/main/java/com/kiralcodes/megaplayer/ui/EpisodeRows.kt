@@ -80,6 +80,21 @@ fun code(label: EpisodeLabel): String = String.format(
     label.number
 )
 
+/**
+ * The line under an episode's title: the panel's code when the name above it came from OMDb, then
+ * when it aired and its score. The code is not repeated when it is the title itself.
+ */
+fun episodeMeta(
+    label: EpisodeLabel,
+    nameFromOmdb: String?,
+    airDate: String?,
+    rating: Double?
+): String = listOfNotNull(
+    nameFromOmdb?.let { code(label) },
+    numericDate(airDate),
+    rating?.let { String.format(java.util.Locale.US, "%.1f", it) }
+).joinToString(" · ")
+
 /** The same words inside the player, where the number and the name share one line. */
 fun episodeLine(context: Context, label: EpisodeLabel): String =
     context.getString(R.string.episode_line, num(label.number), episodeName(context, label))
