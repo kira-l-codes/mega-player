@@ -18,8 +18,8 @@ android {
         applicationId = "com.kiralcodes.megaplayer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 37
-        versionName = "0.12.0"
+        versionCode = 38
+        versionName = "0.12.1"
         ndk {
             // Kira's phone is arm64; one ABI keeps the two engines small.
             abiFilters += listOf("arm64-v8a")

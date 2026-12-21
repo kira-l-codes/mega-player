@@ -18,6 +18,8 @@ import com.kiralcodes.megaplayer.data.Account
 import com.kiralcodes.megaplayer.data.AccountStore
 import com.kiralcodes.megaplayer.data.CatalogueStore
 import com.kiralcodes.megaplayer.data.PlayerSettings
+import com.kiralcodes.megaplayer.data.Recent
+import com.kiralcodes.megaplayer.data.UserDataStore
 import com.kiralcodes.megaplayer.data.TrendSource
 import com.kiralcodes.megaplayer.ui.MainActivity
 import okhttp3.mockwebserver.Dispatcher
@@ -182,6 +184,26 @@ class HeroTest {
         idle()
     }
 
+    /** A title he is halfway through, so the hero shows Continue and the hairline bar. */
+    private fun seedResume(positionMinutes: Int, durationMinutes: Int) {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val store = UserDataStore(context, AccountStore.idFor(server.url("/").toString(), "kira"))
+        store.touch(
+            Recent(
+                key = "movie:1",
+                type = "movie",
+                id = "1",
+                title = "Dune",
+                subtitle = "2021 · 7.1",
+                image = server.url("/art/1.png").toString(),
+                ext = "mp4",
+                positionMs = positionMinutes * 60_000L,
+                durationMs = durationMinutes * 60_000L,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+    }
+
     private fun swipe(activity: MainActivity, towardsEnd: Boolean = true) {
         val hero = activity.findViewById<View>(R.id.hero)
         val down = SystemClock.uptimeMillis()
@@ -293,6 +315,28 @@ class HeroTest {
         swipe(activity)
         assertNotEquals("the second slide is showing", "Dune", title(activity))
         capture(activity, "122-hero-second-slide")
+    }
+
+    @Test
+    fun captureResume() {
+        seedResume(positionMinutes = 25, durationMinutes = 155)
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        openMovies(activity)
+        val label = activity.findViewById<TextView>(R.id.playButton).text.toString()
+        assertTrue("the button says Continue with the time left: " + label, label.startsWith("Continue"))
+        assertTrue("the time left is on it: " + label, label.contains("2h 10m"))
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.heroProgressBar).visibility)
+        capture(activity, "124-hero-resume")
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w360dp-h800dp-xhdpi")
+    fun captureResumeArabic() {
+        seedResume(positionMinutes = 25, durationMinutes = 155)
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        openMovies(activity)
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.heroProgressBar).visibility)
+        capture(activity, "125-hero-resume-ar")
     }
 
     @Test

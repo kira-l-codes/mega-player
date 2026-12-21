@@ -1751,6 +1751,22 @@ class MainActivity : AppCompatActivity() {
             if (out.size >= HERO_ITEMS) return@forEach
             if (!seen.add(card.type + ":" + card.id)) return@forEach
             val recent = userData.recents().firstOrNull { it.type == card.type && it.id == card.id }
+            // The row he is in the middle of still carries the title's own facts, so the hero shows
+            // the rating and the year it would show if he had never started it.
+            val known = sortedPosters(tab).firstOrNull {
+                it.id == card.id && it.isSeries == (card.type == "episode")
+            }
+            val poster = withHeroInfo(
+                known ?: PosterItem(
+                    id = card.id,
+                    title = card.title,
+                    image = card.image,
+                    subtitle = card.subtitle,
+                    isSeries = card.type == "episode",
+                    categoryId = "",
+                    ext = card.ext
+                )
+            )
             out.add(
                 Featured(
                     title = card.title,
@@ -1758,17 +1774,10 @@ class MainActivity : AppCompatActivity() {
                     image = card.image,
                     isLive = false,
                     channel = null,
-                    poster = PosterItem(
-                        id = card.id,
-                        title = card.title,
-                        image = card.image,
-                        subtitle = card.subtitle,
-                        isSeries = card.type == "episode",
-                        categoryId = "",
-                        ext = card.ext
-                    ),
+                    poster = poster,
                     card = card,
-                    facts = factsFromSubtitle(card.subtitle),
+                    facts = factsOf(poster),
+                    plot = poster.plot,
                     progress = card.progress,
                     resumeMinutes = recent?.let { minutesLeft(it) } ?: 0
                 )
@@ -1955,11 +1964,7 @@ class MainActivity : AppCompatActivity() {
         val resuming = item.progress > 0.02f
         binding.playButton.text = when {
             resuming && item.resumeMinutes > 0 -> getString(R.string.continue_play) + " · " +
-                resources.getQuantityString(
-                    R.plurals.minutes_left,
-                    item.resumeMinutes,
-                    num(item.resumeMinutes)
-                )
+                resumeText(item.resumeMinutes)
 
             resuming -> getString(R.string.continue_play)
             else -> getString(R.string.play)
@@ -1994,6 +1999,14 @@ class MainActivity : AppCompatActivity() {
         bindHeroDots()
         ensureHeroInfo()
     }
+
+    /** The time left on the Continue button: hours and minutes when there is an hour or more. */
+    private fun resumeText(minutes: Int): String =
+        if (minutes >= 60) {
+            getString(R.string.runtime_hours_minutes, num(minutes / 60), num(minutes % 60))
+        } else {
+            getString(R.string.runtime_minutes, num(minutes))
+        }
 
     /** The resume hairline along the hero's bottom edge, filling from the reading edge. */
     private fun setHeroProgress(fraction: Float) {

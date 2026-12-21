@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.12.1 — 2026-12-21
+
+- The hero's synopsis and title now take their direction from the words themselves, while staying
+  on the layout's reading edge. An English synopsis under the Arabic interface reads left to right,
+  wraps normally and keeps its full stop at the end, instead of opening with the period on the right.
+  A Latin title is not reordered either. The facts line stays isolated per fact.
+- The Continue button carries the time left in hours and minutes ("Continue · 2h 10m", "متابعة ·
+  2س 10د") rather than a long "minutes left" label, and the hero of a title already in progress
+  keeps its rating, year, genre and synopsis.
+
 ## 0.12.0 — 2026-12-21
 
 - The hero is rebuilt to the approved design: the artwork runs full bleed from the top of the
