@@ -172,13 +172,15 @@ class TrendingOpenTimeTest {
         fun count() = items().count { it is HomeItem.PosterStrip }
         fun notes() = items().filterIsInstance<HomeItem.Note>().map { it.text }
 
-        println("TAB movies=" + count() + " notes=" + notes())
+        val head = home.findViewById<android.widget.TextView>(R.id.headerTitle)
+        println("TAB movies=" + count() + " head=" + head.text + " notes=" + notes().size)
         home.findViewById<BottomNavigationView>(R.id.bottomNav).selectedItemId = R.id.tab_series
         repeat(20) { idle(); Thread.sleep(50) }
-        println("TAB series=" + count() + " notes=" + notes())
+        println("TAB series=" + count() + " head=" + head.text + " notes=" + notes().size)
         home.findViewById<BottomNavigationView>(R.id.bottomNav).selectedItemId = R.id.tab_movies
         repeat(20) { idle(); Thread.sleep(50) }
-        println("TAB moviesAgain=" + count() + " notes=" + notes())
+        println("TAB moviesAgain=" + count() + " head=" + head.text + " notes=" + notes().size)
+        println("TAB countsAgain=" + notes())
         assertTrue("the section survives a tab switch", count() >= 1)
         controller.pause().stop().destroy()
 

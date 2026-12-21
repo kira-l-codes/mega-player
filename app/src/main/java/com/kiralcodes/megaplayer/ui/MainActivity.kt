@@ -108,6 +108,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var trendStore: TrendStore
     private lateinit var trendingStore: TrendingStore
     private val trendRows = LinkedHashMap<String, TrendRow>()
+    private var heroCollapse = 0f
     private var trendingAsked = false
     private var trendingDone = false
     private var trendingFailed = 0
@@ -173,6 +174,8 @@ class MainActivity : AppCompatActivity() {
         binding.contentRoot.applySystemBarInsets(includeTop = false, includeBottom = false)
         binding.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
         binding.drawerPanel.applySystemBarInsets(includeTop = true, includeBottom = true)
+        binding.stickyBar.applySystemBarInsets(includeTop = true, includeBottom = false)
+        binding.stickySearch.setOnClickListener { openSearch() }
 
         homeAdapter = HomeAdapter(
             onChannel = { channel -> openChannel(channel) },
@@ -251,6 +254,13 @@ class MainActivity : AppCompatActivity() {
         binding.sortButton.setOnClickListener { showSort() }
 
         binding.retryButton.setOnClickListener { reload() }
+        // The hero gives its room to the rows as he reads down, and takes it back on the way up.
+        binding.contentRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recycler: RecyclerView, dx: Int, dy: Int) {
+                if (dx == 0 && dy == 0) return
+                applyHeroCollapse(heroCollapseAt(recycler))
+            }
+        })
         binding.contentRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 if (dy != 0) pauseHeroRotation()
@@ -523,9 +533,43 @@ class MainActivity : AppCompatActivity() {
 
     // endregion
 
+    /**
+     * How far the hero has given way, 0 at rest and 1 fully collapsed: a continuous fraction of the
+     * list's own scroll, so the motion follows the finger instead of jumping at a threshold.
+     */
+    private fun heroCollapseAt(recycler: RecyclerView): Float {
+        val full = resources.getDimensionPixelSize(R.dimen.hero_height).toFloat()
+        return (recycler.computeVerticalScrollOffset() / (full * 0.55f)).coerceIn(0f, 1f)
+    }
+
+    /** The one place the hero's size and the sticky bar's presence are decided. */
+    internal fun applyHeroCollapse(fraction: Float) {
+        if (!::binding.isInitialized) return
+        val collapsed = fraction.coerceIn(0f, 1f)
+        heroCollapse = collapsed
+        val full = resources.getDimensionPixelSize(R.dimen.hero_height)
+        // It keeps a sliver rather than going to nothing: a view that vanishes makes the rows jump.
+        // It gives up its room faster than it fades, so there is never a band of empty dark where
+        // the artwork used to be.
+        val remaining = 1f - collapsed
+        val height = (full * remaining * remaining).toInt()
+        if (binding.hero.layoutParams.height != height) {
+            binding.hero.layoutParams.height = height
+            binding.hero.requestLayout()
+        }
+        // The hero's own controls leave first, so the sticky bar takes over a clear top rather than
+        // sharing it: two search buttons and two titles over each other reads as a fault.
+        binding.hero.alpha = (1f - collapsed * 2.4f).coerceIn(0f, 1f)
+        binding.heroDots.alpha = binding.hero.alpha
+        binding.heroTopRow.alpha = (1f - collapsed * 3f).coerceIn(0f, 1f)
+        binding.stickyBar.alpha = ((collapsed - 0.42f) / 0.45f).coerceIn(0f, 1f)
+        binding.stickyBar.visibility = if (collapsed > 0.4f) View.VISIBLE else View.GONE
+    }
+
     private fun showSection(next: Section) {
         saveScroll()
         section = next
+        applyHeroCollapse(0f)
         seeAll = null
         pinned = null
         rememberLast()

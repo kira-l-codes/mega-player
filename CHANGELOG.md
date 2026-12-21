@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.14.8 — 2026-12-21
+
+- The hero gives its room to the rows as you read down, on Movies and on Series. It shrinks and
+  fades continuously with the scroll rather than disappearing at a threshold, and it comes back the
+  same way on the way up.
+- While it is collapsed a small bar holds the top: the app's name and the search, so nothing is
+  lost when the artwork goes. The hero's own controls leave first, so the two never sit on top of
+  each other.
+- At rest the hero is exactly as it was: same artwork, same rotation, same dots.
+
 ## 0.14.7 — 2026-12-21
 
 - The section opens from what Home already worked out. Opening it used to read the catalogue off the
