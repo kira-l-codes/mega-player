@@ -225,6 +225,7 @@ class SeriesDetailActivity : AppCompatActivity() {
             }
             val number = android.widget.TextView(this).apply {
                 text = value
+                textDirection = android.view.View.TEXT_DIRECTION_LTR
                 setTextColor(getColor(R.color.text))
                 textSize = 12f
                 gravity = android.view.Gravity.END

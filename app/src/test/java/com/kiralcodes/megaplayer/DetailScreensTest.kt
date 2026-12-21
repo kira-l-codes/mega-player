@@ -61,15 +61,15 @@ class DetailScreensTest {
         """.trimIndent()
 
         "get_series_info" -> """
-            {"info":{"name":"McMafia","cover":"BACKDROP",
+            {"info":{"name":"McMafia","cover":"",
                      "plot":"Alex Godman has spent his life trying to escape the shadow of his family's criminal past, but when it catches up with him he is drawn into a world he cannot control.",
                      "cast":"James Norton, Juliet Rylance, Faye Marsay, Kirill Pirogov",
                      "director":"James H. Watkins","genre":"Crime / Drama","releaseDate":"2018-01-01",
                      "rating":"7","rating_5based":"3.5","youtube_trailer":"OfU0a-b6Iqs",
                      "episode_run_time":"55","category_id":"20"},
              "episodes":{"1":[
-               {"id":"101","title":"McMafia S01E01","episode_num":1,"season":1,"container_extension":"mp4","info":{"duration":"56:08","duration_secs":"3368"}},
-               {"id":"102","title":"McMafia S01E02","episode_num":2,"season":1,"container_extension":"mp4","info":{"duration":"55:20"}},
+               {"id":"101","title":"McMafia S01E01","episode_num":1,"season":1,"container_extension":"mp4","info":{"duration":"56:08","duration_secs":"3368","movie_image":"STILL"}},
+               {"id":"102","title":"McMafia S01E02","episode_num":2,"season":1,"container_extension":"mp4","info":{"duration":"55:20","movie_image":"STILL"}},
                {"id":"103","title":"McMafia S01E06","episode_num":5,"season":1,"container_extension":"mp4","info":{"duration":"54:02"}},
                {"id":"104","title":"McMafia S01E04","episode_num":4,"season":1,"container_extension":"mp4","info":{"duration":"58:00"}}
              ]}}
@@ -282,7 +282,7 @@ class DetailScreensTest {
         val intent = Intent(ApplicationProvider.getApplicationContext(), SeriesDetailActivity::class.java)
             .putExtra("series_id", "1")
             .putExtra("series_name", "McMafia")
-            .putExtra("series_cover", backdropUrl)
+            .putExtra("series_cover", "")
         val activity = Robolectric.buildActivity(SeriesDetailActivity::class.java, intent)
             .setup().get()
         waitFor { activity.findViewById<View>(R.id.progress).visibility == View.GONE }
@@ -336,7 +336,7 @@ class DetailScreensTest {
         val intent = Intent(ApplicationProvider.getApplicationContext(), SeriesDetailActivity::class.java)
             .putExtra("series_id", "1")
             .putExtra("series_name", "McMafia")
-            .putExtra("series_cover", backdropUrl)
+            .putExtra("series_cover", "")
         val activity = Robolectric.buildActivity(SeriesDetailActivity::class.java, intent)
             .setup().get()
         waitFor { activity.findViewById<View>(R.id.progress).visibility == View.GONE }
@@ -357,7 +357,7 @@ class DetailScreensTest {
         val intent = Intent(context, SeriesDetailActivity::class.java)
             .putExtra("series_id", "1")
             .putExtra("series_name", "McMafia")
-            .putExtra("series_cover", backdropUrl)
+            .putExtra("series_cover", "")
         val activity = Robolectric.buildActivity(SeriesDetailActivity::class.java, intent)
             .setup().get()
         waitFor { activity.findViewById<View>(R.id.progress).visibility == View.GONE }

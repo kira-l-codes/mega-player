@@ -92,8 +92,9 @@
                     android:layout_weight="1"
                     android:ellipsize="end"
                     android:maxLines="1"
+                    android:textAlignment="viewStart"
                     android:textColor="#D9F4F6FA"
-                    android:textDirection="locale"
+                    android:textDirection="ltr"
                     android:textSize="13sp" />
             </LinearLayout>
 

@@ -127,7 +127,9 @@ class EpisodeAdapter(
                 binding.still.visibility = View.VISIBLE
                 binding.still.load(still) {
                     crossfade(true)
+                    // A picture that cannot be fetched is no picture: the box goes, the row stays.
                     error(R.drawable.bg_card)
+                    listener(onError = { _, _ -> binding.still.visibility = View.GONE })
                 }
             }
 

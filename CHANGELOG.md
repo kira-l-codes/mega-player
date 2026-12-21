@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.14.3 — 2026-12-21
+
+- A length reads in the same order in every place and both languages. The meta line on a film or
+  show page is now set left to right and starts at the same edge as the table cell below it, so
+  Arabic shows the same three facts in the same order twice: "2024 · 2س 46د · Sci-Fi, Adventure"
+  on the line, "2س 46د" in the table.
+- An episode with no still and no backdrop no longer shows an empty dark rectangle. The thumbnail
+  box is dropped and the number, the code and the length carry the row on their own; a still that
+  fails to load hides the box the same way.
+
 ## 0.14.2 — 2026-12-21
 
 - Built against the panel's real answer. His panel names episodes only by code ("McMafia S01E01"),
