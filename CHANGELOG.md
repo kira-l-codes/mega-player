@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.10.0 — 2026-12-21
+
+- The structure is the one he agreed: a tab opens its Home, a category is a branch off it, and the
+  drawer is the only way into a category.
+- Home carries Continue watching, Trending and Recently added, in that order. On Live, the channels
+  he watched last take the first row's place.
+- A category opens its own screen: its name and count as the heading, the row he left off in, then
+  that category's titles, a page at a time as he scrolls.
+- The drawer is the search, Favorites List, Recently watched, then the categories.
+- The category strip and the All row are gone: nothing in the app is called All, and no screen holds
+  or loads the whole catalogue. Recently added stays a capped window and is worked out once when the
+  catalogue arrives instead of on every draw.
+- The Arabic plurals, the RTL alignment of every list row and the folding hero from 0.9.1 are kept.
+
 ## 0.9.1 — 2026-12-21
 
 - A category opened from the strip is that category's own screen: its titles from the first row,

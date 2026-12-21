@@ -77,6 +77,7 @@ class MainActivity : AppCompatActivity() {
         var signature: String = ""
         var sort: Sort = Sort.PROVIDER
         var sorted: List<PosterItem>? = null
+        var recent: List<PosterItem>? = null
     }
 
     private sealed class Loaded {
@@ -112,7 +113,6 @@ class MainActivity : AppCompatActivity() {
     private var featuredChannel: LiveChannel? = null
     private var featuredPoster: PosterItem? = null
     private lateinit var drawerAdapter: DrawerCategoryAdapter
-    private lateinit var chipAdapter: CategoryChipAdapter
     private var accountKey: String = ""
 
     private val tabs = HashMap<Section, Tab>()
@@ -197,12 +197,6 @@ class MainActivity : AppCompatActivity() {
         }
         binding.drawerRecycler.layoutManager = LinearLayoutManager(this)
         binding.drawerRecycler.adapter = drawerAdapter
-        chipAdapter = CategoryChipAdapter { category ->
-            pickCategory(category)
-        }
-        binding.categoryStrip.layoutManager =
-            LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
-        binding.categoryStrip.adapter = chipAdapter
         binding.drawerSearch.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
@@ -583,9 +577,7 @@ class MainActivity : AppCompatActivity() {
         binding.drawerPanel.animate().translationX(0f).setDuration(180).start()
         binding.drawerScrim.animate().alpha(1f).setDuration(180).start()
 
-        drawerAll = pinnedRows() +
-            listOf(Category("", getString(R.string.all_categories))) +
-            (tab?.categories ?: emptyList())
+        drawerAll = pinnedRows() + (tab?.categories ?: emptyList())
         drawerAdapter.submit(drawerAll, pinned ?: tab?.selected, countsFor(tab) + pinnedCounts())
         val selected = drawerAdapter.selectedPosition()
         if (selected > 0) binding.drawerRecycler.scrollToPosition(selected)
@@ -623,8 +615,6 @@ class MainActivity : AppCompatActivity() {
     /** The drawer's own four rows: what he saved, what is trending, what is new, what he watched. */
     private fun pinnedRows(): List<Category> = listOf(
         Category(PIN_FAVOURITES, getString(R.string.pin_favourites)),
-        Category(PIN_TREND, getString(R.string.pin_trend)),
-        Category(PIN_RECENT, getString(R.string.pin_recent)),
         Category(PIN_WATCHED, getString(R.string.pin_watched))
     )
 
@@ -657,7 +647,6 @@ class MainActivity : AppCompatActivity() {
         val groups: Map<String, List<*>> =
             if (section == Section.LIVE) tab.channelGroups else tab.posterGroups
         val counts = HashMap<String, Int>()
-        counts[""] = groups[ALL]?.size ?: 0
         for ((key, value) in groups) {
             if (key != ALL) counts[key] = value.size
         }
@@ -793,6 +782,7 @@ class MainActivity : AppCompatActivity() {
         tab.loaded = true
         tab.signature = signatureOf(tab)
         tab.sorted = null
+        tab.recent = null
         if (target == section) render()
         if (target != Section.LIVE) loadTrends(target == Section.SERIES)
     }
@@ -824,6 +814,7 @@ class MainActivity : AppCompatActivity() {
                 tab.loaded = true
                 tab.signature = signatureOf(tab)
                 tab.sorted = null
+                tab.recent = null
                 withContext(Dispatchers.IO) {
                     runCatching { catalogue.save(accountKey, target.name, data.categories, itemsFor(data)) }
                 }
@@ -998,10 +989,17 @@ class MainActivity : AppCompatActivity() {
             .ifBlank { null }
     }
 
+    /**
+     * The newest titles, worked out once when the catalogue arrives and kept, so a screen never
+     * sorts tens of thousands of titles just to draw a row of twelve.
+     */
     private fun recentlyAdded(tab: Tab, cap: Int = ROW_CAP): List<PosterItem> {
-        val list = sortedPosters(tab).filter { (it.added ?: 0L) > 0L }
-        if (list.size < 2) return emptyList()
-        return list.sortedByDescending { it.added }.take(cap)
+        val newest = tab.recent ?: sortedPosters(tab)
+            .filter { (it.added ?: 0L) > 0L }
+            .sortedByDescending { it.added }
+            .also { tab.recent = it }
+        if (newest.size < 2) return emptyList()
+        return newest.take(cap)
     }
 
     private fun topRated(tab: Tab, cap: Int = ROW_CAP): List<PosterItem> {
@@ -1199,10 +1197,13 @@ class MainActivity : AppCompatActivity() {
             return out
         }
 
-        // A picked category is the screen: its own titles, from the first one, not the tab's home
-        // rows with the section somewhere below the fold.
-        if ((tab.selected ?: ALL) != ALL) {
-            out.add(HomeItem.Header(currentTitle(tab), null))
+        // A category is a branch off its tab's home: its own heading, the row he left off in, then
+        // that category's titles a page at a time.
+        val category = tab.selected
+        if (category != null) {
+            val total = if (section == Section.LIVE) channelsOf(tab).size else postersOf(tab).size
+            out.add(HomeItem.Header(currentTitle(tab), null, total))
+            addWatchedRow(tab, out)
             if (section == Section.LIVE) {
                 channelsOf(tab).take(shown).forEach { out.add(HomeItem.ChannelLine(it)) }
             } else {
@@ -1230,11 +1231,7 @@ class MainActivity : AppCompatActivity() {
             return out
         }
 
-        val continueRow = continueCards()
-        if (continueRow.isNotEmpty()) {
-            out.add(HomeItem.Header(getString(R.string.continue_watching), ROW_CONTINUE))
-            out.add(HomeItem.Resumes(continueRow))
-        }
+        addWatchedRow(tab, out)
 
         if (section != Section.LIVE) {
             val isSeries = section == Section.SERIES
@@ -1274,32 +1271,28 @@ class MainActivity : AppCompatActivity() {
                 out.add(HomeItem.Header(getString(R.string.recently_added), ROW_RECENT))
                 out.add(HomeItem.PosterRow(recent))
             }
-            val top = topRated(tab)
-            if (top.isNotEmpty()) {
-                out.add(HomeItem.Header(getString(R.string.top_rated), ROW_TOP))
-                out.add(HomeItem.PosterRow(top))
-            }
         }
+        return out
+    }
 
-        // All is his own screen: what he played, what is trending, what is new, what he watched and
-        // the best rated. The catalogue's own categories are a tap away in the strip above, which is
-        // where a section is opened from now, so the first screen is never the whole library.
-        if (section != Section.LIVE && (tab.selected ?: ALL) == ALL) {
+    /**
+     * The row he left off in, at the top of a home and of every category: what he was watching, or
+     * the channels he watched last on Live. It comes from his own history, so it costs nothing.
+     */
+    private fun addWatchedRow(tab: Tab, out: MutableList<HomeItem>) {
+        if (section == Section.LIVE) {
             val watched = watchedCards()
             if (watched.isNotEmpty()) {
                 out.add(HomeItem.Header(getString(R.string.pin_watched), null, watched.size))
                 out.add(HomeItem.Resumes(watched.take(ROW_CAP)))
             }
-            return out
+            return
         }
-
-        out.add(HomeItem.Header(currentTitle(tab), null))
-        if (section == Section.LIVE) {
-            channelsOf(tab).take(shown).forEach { out.add(HomeItem.ChannelLine(it)) }
-        } else {
-            sortedPosters(tab).take(shown).forEach { out.add(HomeItem.PosterCell(it)) }
+        val continueRow = continueCards()
+        if (continueRow.isNotEmpty()) {
+            out.add(HomeItem.Header(getString(R.string.continue_watching), ROW_CONTINUE))
+            out.add(HomeItem.Resumes(continueRow))
         }
-        return out
     }
 
     /**
@@ -1396,21 +1389,6 @@ class MainActivity : AppCompatActivity() {
         binding.playButton.visibility = View.GONE
     }
 
-    /**
-     * The strip mirrors the drawer's categories on the screen itself: one line, the section he is
-     * in as an amber pill, the rest as outlines. It stays out of the way while searching, and on a
-     * screen that already is one row's own list.
-     */
-    private fun showCategoryStrip(tab: Tab) {
-        val show = !searchOpen && seeAll == null && pinned == null && tab.categories.isNotEmpty()
-        binding.categoryStrip.visibility = if (show) View.VISIBLE else View.GONE
-        if (!show) return
-        val chips = listOf(Category("", getString(R.string.all_categories))) + tab.categories
-        chipAdapter.submit(chips, tab.selected ?: "")
-        val selected = chipAdapter.selectedPosition()
-        if (selected > 0) binding.categoryStrip.scrollToPosition(selected)
-    }
-
     /** The tab he was last on, from the phone; Live when there is nothing saved. */
     private fun lastSection(): Section {
         val name = lastPrefs().getString("section_" + accountKey, null) ?: return Section.LIVE
@@ -1446,7 +1424,6 @@ class MainActivity : AppCompatActivity() {
                 View.VISIBLE
             }
         binding.sortButton.text = sortLabel(tab.sort)
-        showCategoryStrip(tab)
 
         val items = buildItems(tab)
         homeAdapter.submit(items)
@@ -1869,7 +1846,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateCount(tab: Tab, items: List<HomeItem>) {
         // A search carries a count on each of its headings instead of one total line.
-        if (searchOpen || (seeAll == null && pinned == null)) {
+        if (searchOpen || (seeAll == null && pinned == null && tab.selected == null)) {
             binding.countText.visibility = View.GONE
             return
         }
