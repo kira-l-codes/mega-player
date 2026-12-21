@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.13 — 2026-12-21
+
+- Episode rows: the panel carries no episode name, only its code, so the name now comes from OMDb
+  and the code sits small beneath it. When OMDb has no name for an episode, the code is the title
+  once, as before, rather than repeated on both lines.
+
 ## 0.14.12 — 2026-12-21
 
 - The scroll works again on Home and on the details screens. The hero's collapse changed its height

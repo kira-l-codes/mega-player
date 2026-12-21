@@ -105,7 +105,10 @@ class EpisodeAdapter(
             omdb: com.kiralcodes.megaplayer.data.OmdbEpisode? = null
         ) {
             val context = binding.root.context
-            val name = omdb?.title?.takeIf { it.isNotBlank() } ?: episodeName(context, label)
+            // The panel has no episode name, only the code, so the name comes from OMDb and the
+            // code sits small beneath it. Without a name the code is the title, once, not twice.
+            val realName = omdb?.title?.takeIf { it.isNotBlank() }
+            val name = realName ?: episodeName(context, label)
             val current = progress != null
             binding.number.text = label.number.toString()
             binding.number.setBackgroundResource(
@@ -137,6 +140,7 @@ class EpisodeAdapter(
             // When it aired and its score, when either is known. The running time has its own place
             // at the end of the row, so it is not repeated here.
             val meta = listOfNotNull(
+                realName?.let { code(label) },
                 numericDate(omdb?.released ?: episode.airDate),
                 omdb?.rating?.let { String.format(java.util.Locale.US, "%.1f", it) }
             ).joinToString(" · ")
