@@ -70,7 +70,7 @@ Continue watching and Recently added only.
 
 Measured, arm64-only release builds of the same app: 9.0 MB with only the built-in engine, 32.5 MB
 with MPV added, 54.0 MB with libVLC added. MPV therefore costs 23 MB and libVLC 45 MB, and the two
-play the same "everything" class of file. MPV is the second engine because the size Kira accepted
+play the same "everything" class of file. MPV is the second engine because the agreed size
 ("around 30") only fits MPV.
 
 The built-in engine stays the default: Media3 1.11.1 with every extractor and the FFmpeg audio
@@ -86,12 +86,12 @@ stream is handed over at most once, so two failing engines end in a clear messag
 
 ## 2026-12-19 — Artwork Led, and why the hero is one control
 
-The redesign follows the direction Kira picked in Stitch: an artwork hero on every home, dense rows
+The redesign follows the direction picked in Stitch: an artwork hero on every home, dense rows
 under it. Two rules came out of building it.
 
 The hero carries exactly one action (Play) and one way to search, in its own top row. A second
 control bar under the hero would have been a duplicate of the bottom bar and of the search, which is
-what the earlier version did and what Kira asked to stop.
+what the earlier version did and what we agreed to stop.
 
 The rows stay dense on purpose: 64dp with a 40dp logo and two lines of text, 1dp dividers, no card
 chrome. With providers that carry tens of thousands of channels, the list is the screen, and the hero
@@ -124,7 +124,7 @@ The container extension comes from the catalogue first (it is what the provider 
 
 ## 2026-12-19 — Search is a screen of its own, and its results are a grid
 
-Kira picked option A of the two designs: search leaves the home behind. The back arrow and the field
+Option A of the two designs was picked: search leaves the home behind. The back arrow and the field
 sit pinned at the top under the status bar, and everything below them is the result list. The other
 option, a card of compact rows floating over a dimmed home, was rejected because a result you have to
 read through a scrim is worse than a clean list.
@@ -139,7 +139,7 @@ are read at different speeds: a channel is a row, a movie is a poster.
 
 ## 2026-12-19 — The player has one overlay, and it is dark slate with a hairline
 
-Kira sent a player from another app and asked for that language: the controls over the picture, a
+A player from another app set the language we built: the controls over the picture, a
 brightness slider on the left, and one row of labelled buttons. We rebuilt ours that way, with what
 our app actually has: the engine chip stays, TV Guide reads the EPG we already pull for channel
 info, and the audio and subtitle tracks share one sheet.
@@ -149,15 +149,14 @@ had. The old fill vanished on the black bars of a letterboxed channel, which rea
 a background; a surface that does not depend on what is behind it is the fix, not a stronger tint.
 
 The built-in engine's controller is off. Two sets of controls on one screen is the duplicate-control
-problem Kira has ruled out before, and the overlay now carries everything the controller did.
+problem ruled out before, and the overlay now carries everything the controller did.
 
 The overlay hides itself after three and a half seconds but never while the stream is paused or a
 sheet is open: a paused picture is a screen someone is reading, and a sheet is a task in progress.
 
 ## 2026-12-19 — The overlay's scrims fade out, and the timeline lives in the overlay
 
-A semi-transparent panel with an edge reads as a black rectangle laid on the picture, which is what
-Kira saw on a bright frame. The scrims are now full bleed and fade to nothing before their own edge:
+A semi-transparent panel with an edge reads as a black rectangle laid on the picture, which is what showed on a bright frame. The scrims are now full bleed and fade to nothing before their own edge:
 top, bottom, and a short one on the side the sliders are on. A gradient does not mirror itself, so in
 Arabic that side gets the other drawable.
 
@@ -220,7 +219,7 @@ chevrons stay on screen and go dim rather than disappear: a control that vanishe
 screen, while a dimmed one reads as "nothing there".
 
 The channel list is a panel from the end edge, not a sheet from the bottom. In landscape a bottom
-sheet leaves a strip of picture and he cannot see what he is watching, which is the whole point of
+sheet leaves a strip of picture and you cannot see what you are watching, which is the whole point of
 picking another channel without leaving the stream. It takes 42% of the width and opens from the
 same edge as the row it was opened from: right in English, left in Arabic, resolved from the layout
 direction rather than from a guess about which language is running.
@@ -231,7 +230,7 @@ message, a URL, the provider's host or name, an account or a log, because an IPT
 all of those. The handler writes the report and starts the crash screen in its own process, so the
 screen that explains a crash does not need the process that just died, and every step of the handler
 is guarded so it cannot fail while failing. Nothing is uploaded: the report leaves the phone only
-when he shares it.
+when you share it.
 
 Engine callbacks are not main-thread callbacks. libmpv reports its events from its own handler
 thread, so every engine callback that can touch a view goes through one hop that runs inline when it
@@ -250,7 +249,7 @@ the number on it three times. The title is parsed for SxxExx, the season groupin
 title says rather than the panel's own field, and a placeholder like "Episode 1" is replaced by the
 number in the reader's language instead of being shown as if it were a name.
 
-Where he stopped is shown, not just remembered. Saving the position per episode per account was
+Where you stopped is shown, not just remembered. Saving the position per episode per account was
 already there; the show's page and the player's sheet now show how much is left on the row, and an
 episode within a minute of its end counts as finished rather than something to continue. Resume is
 the prominent action and Start over is a visible control beside it, because a hidden gesture is not
@@ -258,13 +257,13 @@ a choice.
 
 A card in Continue watching opens the title, not the player. Tapping it used to start playback, which
 made the row a set of play buttons and skipped the page that says what the title is. The card now
-opens the film's or the show's own page and he chooses to play there; a live channel has no page, so
+opens the film's or the show's own page and you choose to play there; a live channel has no page, so
 it still starts on tap, and the play badge stays only on cards that play.
 
-A season opens and closes, and the one he stopped in starts open. The page is a way back in, so the
-season holding his episode is already showing and the rest are folded away with their episode counts
+A season opens and closes, and the one you stopped in starts open. The page is a way back in, so the
+season holding your episode is already showing and the rest are folded away with their episode counts
 in view. The Continue button under the artwork exists for the same reason: one tap from the top of
-the page to the second he stopped at, instead of scrolling a list to find the row.
+the page to the second you stopped at, instead of scrolling a list to find the row.
 
 A row that cannot be built says so. The trending row was drawn only when it had posters, and the
 chart was only read once both catalogues had loaded in the same session, so a saved catalogue meant
@@ -279,7 +278,7 @@ and nothing else, so gating the read on both catalogues was a dependency with no
 and one that silently never fired on a phone whose lists were already saved.
 
 The drawer's four rows belong to the account, not to the panel. Favorites, Trend Now, Recently Added
-and Recently Watched are computed on the phone from what he saved and what he played, so they are
+and Recently Watched are computed on the phone from what you saved and what you played, so they are
 there before any panel answers and they never depend on a category the provider happens to publish.
 
 
@@ -287,6 +286,6 @@ there before any panel answers and they never depend on a category the provider 
 
 The header refresh button opens a menu rather than firing a refresh: the last time the catalogue was
 read, Refresh now, and the refresh interval. The interval is one setting for the whole app and the
-choice is his: every hour (default), every day, every three days. Picking one closes the menu and
+choice is yours: every hour (default), every day, every three days. Picking one closes the menu and
 applies at once, so the fixed one-hour rule is gone. Last-updated time reads in words, with Arabic
 plurals, and the menu sits flush with the header edge on the reading side, clamped inside the screen.

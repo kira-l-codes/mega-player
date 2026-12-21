@@ -5,7 +5,7 @@
 - The refresh control now opens a menu instead of firing a refresh: the last time the catalogue was
   read, Refresh now, and the refresh interval. It pops under the icon over a light scrim, closed by
   tapping outside or the icon again.
-- The interval is his choice and one setting for the whole app: every hour, every day or every three
+- The interval is your choice and one setting for the whole app: every hour, every day or every three
   days. Picking one closes the menu and takes effect at once; the fixed one-hour rule is gone.
 - The last-updated line reads in words in both languages ("Last updated 5 min ago" / "آخر تحديث قبل
   5 دقائق"), and says "لم يتم التحديث بعد" when the catalogue has never been read.
@@ -22,12 +22,12 @@
 
 ## 0.10.0 — 2026-12-21
 
-- The structure is the one he agreed: a tab opens its Home, a category is a branch off it, and the
+- The structure is the agreed one: a tab opens its Home, a category is a branch off it, and the
   drawer is the only way into a category.
 - Home carries Continue watching, Trending and Recently added, in that order. On Live, the channels
-  he watched last take the first row's place.
-- A category opens its own screen: its name and count as the heading, the row he left off in, then
-  that category's titles, a page at a time as he scrolls.
+  you watched last take the first row's place.
+- A category opens its own screen: its name and count as the heading, the row you left off in, then
+  that category's titles, a page at a time as you scroll.
 - The drawer is the search, Favorites List, Recently watched, then the categories.
 - The category strip and the All row are gone: nothing in the app is called All, and no screen holds
   or loads the whole catalogue. Recently added stays a capped window and is worked out once when the
@@ -47,12 +47,12 @@
 ## 0.9.0 — 2026-12-21
 
 - A category strip across the top of every browse screen: one line of the drawer's own sections,
-  the one he is in as an amber pill, the rest as outlines. A section is now one tap from the screen
-  he is on; the drawer keeps the search and the full list.
-- All is his own screen, not the library: Continue watching, Trending on Apple TV, Recently added,
+  the one you are in as an amber pill, the rest as outlines. A section is now one tap from the screen
+  you are on; the drawer keeps the search and the full list.
+- All is its own screen, not the library: Continue watching, Trending on Apple TV, Recently added,
   Recently watched and the best rated. The per-category shelves are gone from it, because the strip
   is now the way into a category and the first screen should not be the whole catalogue.
-- The app opens where he left off: the last tab and the last category are kept per account, and the
+- The app opens where you left off: the last tab and the last category are kept per account, and the
   saved catalogue is what it opens from. Nothing waits on the network.
 - Recently Added is a window again: the newest titles only, capped at sixty, and the drawer's count
   says that number instead of the size of the catalogue.
@@ -75,7 +75,7 @@
   whose catalogues were already saved it never ran at all - the row was missing, not empty. Each
   kind is now read against its own catalogue as soon as that catalogue is on the phone.
 - A chart that fails leaves a line instead of a hole. If the feed is slow, refused, empty or full of
-  titles he does not have, the row is still there with what happened in words ("Couldn't read
+  titles you do not have, the row is still there with what happened in words ("Couldn't read
   today's chart - HTTP 500. Tap to try again"), and a tap reads it again. A saved chart shows at
   once while the new one is being read, and the last result is kept on the phone so the row can
   still say it after a restart.
@@ -108,15 +108,15 @@
 ## 0.7.7 — 2026-12-21
 
 - Trending on Apple TV: a row at the top of Movies and Series, filled from Apple's public storefront
-  chart and showing only the titles his own catalogue holds. Nothing is padded: a chart title with no
+  chart and showing only the titles your own catalogue holds. Nothing is padded: a chart title with no
   entry in the catalogue never appears. The row is labelled with its source because that is what it
   is - what people buy and rent on Apple TV in that storefront - and it is read once a day and kept
   on the phone.
 - A chart title often answers to several entries in a panel ("Shelter", "Take Shelter", "Gimme
-  Shelter", "Shelter in Place HD"). Tapping the poster lists every match with its category and he
-  picks; nothing is chosen for him. Matching cleans the panel's decoration off a title (parentheses,
+  Shelter", "Shelter in Place HD"). Tapping the poster lists every match with its category and you
+  pick; nothing is chosen for you. Matching cleans the panel's decoration off a title (parentheses,
   "مترجم", quality tags, years) and uses the year to order the matches.
-- The chart request carries nothing about him: no account, no server, no catalogue terms, only the
+- The chart request carries nothing about you: no account, no server, no catalogue terms, only the
   storefront. Filtering happens on the phone against the active account's catalogue, and each account
   keeps its own copy, so a title that exists only in one account never appears in another's row.
 - Browsing Movies or Series now reads as shelves: Top rated, then one row per category with its
@@ -136,16 +136,16 @@
 ## 0.7.5 — 2026-12-20
 
 - Continue watching is a way back into a title, not a play button. A card for a film or an episode
-  now opens that title's own page - artwork, synopsis, the episode list - and he decides there
+  now opens that title's own page - artwork, synopsis, the episode list - and you decide there
   whether to play; playback no longer starts from the row. Live channels have no such page, so they
   still start straight away, and only they keep the play badge on the card.
-- The show's page was rebuilt around getting back in one tap. The season he stopped in opens by
+- The show's page was rebuilt around getting back in one tap. The season you stopped in opens by
   itself and the rest start closed; a tap on a season header opens or closes it, and each header
   says how many episodes it holds. Episode rows carry the number, the name and the running time,
-  and the episode he stopped in keeps its amber number, a bold name, a progress line and how much is
+  and the episode you stopped in keeps its amber number, a bold name, a progress line and how much is
   left, so it is visible without opening anything.
 - A Continue button sits directly under the artwork, reading for example "Continue S1 E3 - 29 min
-  left", and starts that episode from his saved second. It only appears when there is a position to
+  left", and starts that episode from your saved second. It only appears when there is a position to
   continue.
 - Arabic: the sheet and list rows now mirror their text, so an Arabic row reads from the right like
   the header above it.
@@ -161,12 +161,12 @@
 - Seasons are grouped under a header each, so the numbering that restarts makes sense, and the rows
   are 52dp so more than eight episodes fit on a screen. The player's Episodes sheet parses and groups
   the same way.
-- Where he stopped is visible on the show's page: the episode he was in shows a thin amber progress
+- Where you stopped is visible on the show's page: the episode you were in shows a thin amber progress
   line and "29 min left", and one tap continues from that second. The same line appears in the
   player's Episodes sheet. An episode within a minute of its end is finished, not something to
   continue, so it does not come back as Continue at the credits.
 - The player offers Start over beside Info when it resumes, so the way back to the beginning is a
-  control he can see. Resume itself is unchanged: per episode, per account, saved every five
+  control you can see. Resume itself is unchanged: per episode, per account, saved every five
   seconds and on pause, background and leaving, on the phone only.
 
 ## 0.7.3 — 2026-12-20
@@ -221,7 +221,7 @@ The player grew a transport, and live stopped pretending to be a recording.
   comes from the Settings value, so the buttons, the double tap and the arc all agree. The old
   ten-second button is gone.
 - Double tap the picture: the outer third on either side jumps back or forward and says what it
-  did, in a pill that shows the signed jump and the time he landed on. Tapping the same side again
+  did, in a pill that shows the signed jump and the time you landed on. Tapping the same side again
   inside 650ms adds another step from the pending target rather than from the lagging position.
   The middle of the picture does not seek, and a linear channel ignores the gesture entirely.
 - Swipe up or down on the outer thirds to change brightness or volume without leaving the picture;
@@ -271,13 +271,13 @@ The three defects found in 0.6.5, and a timeline worth dragging.
   labels and the row beneath in the bright, dark and pillarboxed cases and fails if they move.
 - The timeline is its own control: a thick track with rounded ends, the watched part in amber and
   the rest in slate, the buffered stretch ahead of the knob in a faint tone, and a larger knob that
-  grows while it is held. While dragging, the time he is scrubbing to shows in a small slate pill
+  grows while it is held. While dragging, the time you are scrubbing to shows in a small slate pill
   just above the knob, with the elapsed time and the duration still at the ends, and the ten-second
   jump back stays beside the elapsed time. It mirrors in Arabic, drag direction included.
 
 ## 0.6.5 — 2026-12-19
 
-Three defects Kira found on his phone in 0.6.4.
+Three defects found on the phone in 0.6.4.
 
 - The black rectangle is gone. The panel's scrims are now full bleed and fade all the way to
   transparent: one at the top behind the header, one at the bottom behind the timeline and the
@@ -289,16 +289,16 @@ Three defects Kira found on his phone in 0.6.4.
   control is being touched, while the stream is paused, while a sheet is open, or in picture in
   picture. Letting go restarts it, and a tap on the picture always brings the whole panel back,
   timeline included.
-- Locking cannot trap him. The unlock pill stays in the corner the whole time the controls are
+- Locking cannot trap you. The unlock pill stays in the corner the whole time the controls are
   locked, and a tap anywhere on the picture brings up a pill in the middle of the screen that says
-  "Tap to unlock" («اضغط لإلغاء القفل»); either one unlocks. The first time he ever locks the player
+  "Tap to unlock" («اضغط لإلغاء القفل»); either one unlocks. The first time you ever lock the player
   the hint shows by itself.
 - The seek bar's fill and the jump-back arrow mirror with the layout in Arabic, and nothing sits
   under the cutout or the gesture bar on either side.
 
 ## 0.6.4 — 2026-12-19
 
-The player overlay, in the language of the reference Kira sent.
+The player overlay, in the language of the reference player.
 
 - One overlay instead of a title bar and a row of buttons: a back arrow, the red live dot with the
   channel name and the programme that is on, the engine chip, and fullscreen across the top;
@@ -307,7 +307,7 @@ The player overlay, in the language of the reference Kira sent.
 - The four buttons share one style, one height and one surface: a solid slate pill with a hairline
   border, so they read the same over the picture and over the black bars of a 4:3 channel. The old
   row was filled with 40% black, which disappeared entirely on a letterboxed broadcast; that is what
-  looked like a missing background on his phone.
+  looked like a missing background on the phone.
 - The panel takes the safe insets on every side, so nothing sits under the gesture bar or the cutout
   in either landscape direction, and the channel name has one line with the programme under it
   instead of a duplicated meta line.
@@ -324,7 +324,7 @@ The player overlay, in the language of the reference Kira sent.
 
 ## 0.6.3 — 2026-12-19
 
-The search screen Kira picked, and the defect it fixes.
+The search screen, and the defect it fixes.
 
 - Search is now its own screen, as designed: a back arrow and the field pinned under the status bar,
   then the results underneath. Each heading carries how many matches it has (Channels 3, Movies 12),
@@ -460,7 +460,7 @@ Movies that would not play: we were asking the provider for a .mp4 file for ever
 
 ## 0.4.0 — 2026-12-19
 
-Several accounts, and the home rows from the design Kira approved.
+Several accounts, and the home rows from the approved design.
 
 - Accounts: a card grid with the initial, the name, "Xtream Codes", the expiry and a gear on every
   card, the active card outlined, and a dashed tile to add one. Reached from the profile menu only;
@@ -501,7 +501,7 @@ The catalogue stays on the phone, so opening the app no longer waits for the pro
 
 ## 0.3.0 — 2026-12-18
 
-The category drawer, from the design Kira approved.
+The category drawer, from the approved design.
 
 - One drawer per tab, opened from the menu icon in the header: the tab name and a close button,
   a search field, and every category with the number of items it holds. The current category is
