@@ -216,9 +216,10 @@ class TrendSectionTest {
         // The row under a heading is five posters at most, and the line under it counts.
         val at = headerIndex(list, activity.getString(R.string.trending_row_netflix))
         val row = list[at + 1] as HomeItem.PosterStrip
-        assertTrue("five posters at most", row.items.size in 1..5)
         val count = (list[at + 2] as HomeItem.Note).text
-        assertTrue("the line says how many of how many: $count", count.contains(" of "))
+        // The row draws every title its own line counts: six of the eight are in this catalogue.
+        assertTrue("the line says how many of how many: $count", count.startsWith("6 of 8"))
+        assertEquals("the row draws what it counted", 6, row.items.size)
     }
 
     @Test
@@ -269,6 +270,117 @@ class TrendSectionTest {
         val (activity, content) = openMain()
         waitFor("rows") { headerIndex(items(content), activity.getString(R.string.trending_row_netflix)) >= 0 }
         capture("159-trending-en", activity.findViewById(R.id.rootView))
+    }
+
+    /** The section screen reads the stored catalogue, so the shelf is written before it opens. */
+    private fun seedCatalogue() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val store = CatalogueStore(context)
+        val account = AccountStore(context).active()!!
+        val key = store.accountKey(account.server, account.username)
+        val shelf = listOf(
+            "FROM (2022)" to "2022",
+            "Percy Jackson and the Olympians (2023)" to "2023",
+            "MobLand (2025)" to "2025",
+            "Friends (1994)" to "1994",
+            "Unaccustomed Earth (2026)" to "2026",
+            "Hide and See! (2026)" to "2026"
+        )
+        store.save(
+            key,
+            "MOVIES",
+            listOf(com.kiralcodes.megaplayer.data.Category("1", "Movie One")),
+            shelf.mapIndexed { index, (name, year) ->
+                CatalogueStore.Item(
+                    id = "${index + 1}",
+                    name = name,
+                    image = "",
+                    extra = null,
+                    categoryId = "1",
+                    added = 1600000000L,
+                    container = "mp4",
+                    rating = 7.1,
+                    year = year,
+                    genre = "Drama",
+                    plot = ""
+                )
+            }
+        )
+    }
+
+    @Test
+    fun theWholeSectionHasItsOwnScreen() {
+        seedCatalogue()
+        val activity = Robolectric.buildActivity(TrendingActivity::class.java).setup().get()
+        val content = activity.findViewById<RecyclerView>(R.id.contentRecycler)
+        // The full screen draws bigger rows than the section does: same lists, roomier cells.
+        waitFor("the section screen") { items(content).any { it is HomeItem.PosterRow } }
+        val headers = items(content).filterIsInstance<HomeItem.Header>().map { it.title }
+        assertTrue("the screen lists the rows", headers.size >= 8)
+        capture("161-trending-screen-en", activity.findViewById(R.id.trendingRoot))
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w360dp-h800dp-xhdpi")
+    fun theWholeSectionHasItsOwnScreenInArabic() {
+        seedCatalogue()
+        val activity = Robolectric.buildActivity(TrendingActivity::class.java).setup().get()
+        val content = activity.findViewById<RecyclerView>(R.id.contentRecycler)
+        waitFor("the section screen") { items(content).any { it is HomeItem.PosterRow } }
+        capture("162-trending-screen-ar", activity.findViewById(R.id.trendingRoot))
+    }
+
+    @Test
+    fun theDrawerEntryOpensTheSection() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        goToMovies(activity)
+        activity.findViewById<View>(R.id.menuButton).performClick()
+        // The drawer slides in; let it settle, then lay the screen out the way the phone would,
+        // so the picture shows the drawer and not a frame of the animation.
+        repeat(8) {
+            idle()
+            Thread.sleep(80)
+        }
+        val root = activity.findViewById<View>(R.id.rootView)
+        capture("163-drawer-trending-en", root)
+
+        val drawer = activity.findViewById<RecyclerView>(R.id.drawerRecycler)
+        val wanted = activity.getString(R.string.pin_trend)
+        var tapped: View? = null
+        for (index in 0 until drawer.childCount) {
+            val child = drawer.getChildAt(index)
+            val label = child.findViewById<android.widget.TextView>(R.id.drawerName)
+            if (label?.text?.toString() == wanted) tapped = child
+        }
+        assertTrue("the drawer carries $wanted", tapped != null)
+        tapped!!.performClick()
+        idle()
+        assertEquals(
+            TrendingActivity::class.java.name,
+            shadowOf(activity).nextStartedActivity?.component?.className
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w360dp-h800dp-xhdpi")
+    fun theDrawerEntryInArabic() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        goToMovies(activity)
+        activity.findViewById<View>(R.id.menuButton).performClick()
+        repeat(8) {
+            idle()
+            Thread.sleep(80)
+        }
+        capture("164-drawer-trending-ar", activity.findViewById(R.id.rootView))
+        val drawer = activity.findViewById<RecyclerView>(R.id.drawerRecycler)
+        val wanted = activity.getString(R.string.pin_trend)
+        var found = false
+        for (index in 0 until drawer.childCount) {
+            val child = drawer.getChildAt(index)
+            val label = child.findViewById<android.widget.TextView>(R.id.drawerName)
+            if (label?.text?.toString() == wanted) found = true
+        }
+        assertTrue("the Arabic drawer carries $wanted", found)
     }
 
     private fun capture(name: String, root: View) {

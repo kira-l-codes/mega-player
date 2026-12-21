@@ -531,7 +531,6 @@ class MainActivity : AppCompatActivity() {
         binding.contentRecycler.adapter = homeAdapter
         if (tab.loaded) {
             render()
-            if (next != Section.LIVE) loadTrends(next == Section.SERIES)
         } else {
             binding.headerTitle.text = sectionTitle(next)
             loadTab(next)
@@ -790,7 +789,6 @@ class MainActivity : AppCompatActivity() {
         }
         return mapOf(
             PIN_FAVOURITES to userData.favourites().size,
-            PIN_TREND to trend.size,
             PIN_RECENT to recent,
             PIN_WATCHED to watchedCards().size
         )
@@ -942,7 +940,6 @@ class MainActivity : AppCompatActivity() {
         tab.sorted = null
         tab.recent = null
         if (target == section) render()
-        if (target != Section.LIVE) loadTrends(target == Section.SERIES)
     }
 
     /** Fetches one catalogue and saves it. A silent refresh never clears or blocks the list. */
@@ -983,7 +980,6 @@ class MainActivity : AppCompatActivity() {
                 refreshSettings.lastRefreshAt = System.currentTimeMillis()
                 // The chart is filtered against this kind's own catalogue, so it is read as soon
                 // as that catalogue is on the phone: the other tab has nothing to do with it.
-                if (target != Section.LIVE) loadTrends(target == Section.SERIES)
             }.onFailure { error ->
                 if (error is AuthException) {
                     goToLogin(signedOut = true)
@@ -1517,7 +1513,8 @@ class MainActivity : AppCompatActivity() {
                     chevron = true
                 )
             )
-            out.add(HomeItem.PosterStrip(row.items.take(TREND_ROW_CAP)))
+            // The row draws every title it counted: a count larger than the row is a lie.
+            out.add(HomeItem.PosterStrip(row.items))
             out.add(HomeItem.Note(getString(R.string.trending_count, row.items.size, row.returned)))
         }
     }

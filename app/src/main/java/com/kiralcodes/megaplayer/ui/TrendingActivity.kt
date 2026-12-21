@@ -38,6 +38,13 @@ class TrendingActivity : AppCompatActivity() {
     private lateinit var userData: UserDataStore
 
     private val accountId: String by lazy { AccountStore(this).active()?.id.orEmpty() }
+
+    /** The catalogue is stored under the account's own key, which is not its id. */
+    private val accountKey: String by lazy {
+        val account = AccountStore(this).active()
+        if (account == null) "" else com.kiralcodes.megaplayer.data.CatalogueStore(this)
+            .accountKey(account.server, account.username)
+    }
     private val language: String by lazy { TrendingFeed.language(this) }
     private val rows = LinkedHashMap<String, TrendRow>()
     private val lists = LinkedHashMap<String, List<WatchTitle>>()
@@ -69,7 +76,7 @@ class TrendingActivity : AppCompatActivity() {
         binding.progress.visibility = View.VISIBLE
         lifecycleScope.launch {
             catalogue = withContext(Dispatchers.IO) {
-                TrendingFeed.catalogue(this@TrendingActivity, accountId)
+                TrendingFeed.catalogue(this@TrendingActivity, accountKey)
             }
             // What was read yesterday draws at once; today's lists replace it as they arrive.
             val saved = TREND_PROVIDERS.associate { provider ->

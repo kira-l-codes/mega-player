@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.14.5 — 2026-12-21
+
+- A row draws every title its own line counts: "6 of 8 in your catalogue" now means six posters in
+  the row, not five. The strip scrolls sideways when there are more than fit.
+- The section screen behind See All and the drawer entry is covered by the suite: it opens, it
+  lists the eight rows, and it is captured in both languages.
+- The drawer entry carries no count: it opens a screen, it is not a list of its own.
+- The Apple chart that fed the old single row is no longer read in the background; the row it fed
+  is gone. Its screen test goes with it.
+
 ## 0.14.4 — 2026-12-21
 
 - Trending Now: eight lists in one section on Movies, in this order - Trending this week, Netflix,
