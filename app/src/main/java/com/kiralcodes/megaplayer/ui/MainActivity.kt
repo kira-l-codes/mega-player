@@ -111,6 +111,12 @@ class MainActivity : AppCompatActivity() {
     private val trendRows = LinkedHashMap<String, TrendRow>()
     private var heroCollapse = 0f
 
+    /**
+     * The hero's own views. Today they are the block included by Home; when the hero becomes the
+     * list's first item this is the one place that changes, because everything goes through it.
+     */
+    private lateinit var heroView: com.kiralcodes.megaplayer.databinding.ViewHomeHeroBinding
+
     /** How far he has scrolled into the hero, in pixels: the one value the collapse is made from. */
     private var heroOffset = 0f
 
@@ -181,8 +187,9 @@ class MainActivity : AppCompatActivity() {
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        heroView = binding.heroBlock
         binding.contentRoot.applySystemBarInsets(includeTop = false, includeBottom = false)
-        binding.heroBlock.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
+        heroView.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
         binding.drawerPanel.applySystemBarInsets(includeTop = true, includeBottom = true)
         binding.stickyBar.applySystemBarInsets(includeTop = true, includeBottom = false)
         binding.stickySearch.setOnClickListener { openSearch() }
@@ -218,21 +225,21 @@ class MainActivity : AppCompatActivity() {
             }
         )
 
-        binding.heroBlock.accountChip.text = account.label
-        binding.heroBlock.accountChip.setOnClickListener { showProfile() }
-        binding.heroBlock.refreshButton.setOnClickListener { toggleRefreshMenu() }
+        heroView.accountChip.text = account.label
+        heroView.accountChip.setOnClickListener { showProfile() }
+        heroView.refreshButton.setOnClickListener { toggleRefreshMenu() }
         binding.menuScrim.setOnClickListener { closeRefreshMenu() }
-        binding.heroBlock.searchButton.setOnClickListener { toggleSearch() }
-        binding.heroBlock.playButton.setOnClickListener { playFeatured() }
+        heroView.searchButton.setOnClickListener { toggleSearch() }
+        heroView.playButton.setOnClickListener { playFeatured() }
 
-        binding.heroBlock.detailsButton.setOnClickListener { openHeroDetails() }
+        heroView.detailsButton.setOnClickListener { openHeroDetails() }
 
         // The hero turns by hand: the frame under it reports a sideways drag from anywhere on the
         // hero, and holding a finger on it stops the automatic turn for a moment.
-        binding.heroBlock.hero.onSwipe = { delta -> stepHero(delta) }
-        binding.heroBlock.hero.onTouch = { pauseHeroRotation() }
+        heroView.hero.onSwipe = { delta -> stepHero(delta) }
+        heroView.hero.onTouch = { pauseHeroRotation() }
 
-        binding.heroBlock.menuButton.setOnClickListener { openDrawer() }
+        heroView.menuButton.setOnClickListener { openDrawer() }
         binding.drawerClose.setOnClickListener { closeDrawer() }
         binding.drawerScrim.setOnClickListener { closeDrawer() }
 
@@ -261,7 +268,7 @@ class MainActivity : AppCompatActivity() {
         })
         binding.searchClear.setOnClickListener { binding.searchField.setText("") }
         binding.searchBack.setOnClickListener { closeSearch() }
-        binding.heroBlock.sortButton.setOnClickListener { showSort() }
+        heroView.sortButton.setOnClickListener { showSort() }
 
         binding.retryButton.setOnClickListener { reload() }
         // The hero gives its room to the rows as he reads down, and takes it back on the way up.
@@ -351,7 +358,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         account = active
-        binding.heroBlock.accountChip.text = active.label
+        heroView.accountChip.text = active.label
         // Coming back from the player: the resume row and the hearts may have changed.
         render()
     }
@@ -594,20 +601,20 @@ class MainActivity : AppCompatActivity() {
         // a relayout on each scroll frame is what stutters on a small phone.
         val step = (collapsed * HERO_HEIGHT_STEPS).toInt() / HERO_HEIGHT_STEPS
         val height = (full * (1f - step)).toInt()
-        if (binding.heroBlock.hero.layoutParams.height != height) {
-            binding.heroBlock.hero.layoutParams.height = height
-            binding.heroBlock.hero.requestLayout()
+        if (heroView.hero.layoutParams.height != height) {
+            heroView.hero.layoutParams.height = height
+            heroView.hero.requestLayout()
         }
         // Drawing only from here: no measure, no layout, no child touched.
         // The hero's own controls leave first, so the sticky bar takes over a clear top rather than
         // sharing it: two search buttons and two titles over each other reads as a fault.
         val scale = 1f - 0.08f * collapsed
-        binding.heroBlock.hero.scaleX = scale
-        binding.heroBlock.hero.scaleY = scale
-        binding.heroBlock.hero.translationY = -full * 0.04f * collapsed
-        binding.heroBlock.hero.alpha = (1f - collapsed * 2.4f).coerceIn(0f, 1f)
-        binding.heroBlock.heroDots.alpha = (1f - collapsed * 2.4f).coerceIn(0f, 1f)
-        binding.heroBlock.heroTopRow.alpha = (1f - collapsed * 3f).coerceIn(0f, 1f)
+        heroView.hero.scaleX = scale
+        heroView.hero.scaleY = scale
+        heroView.hero.translationY = -full * 0.04f * collapsed
+        heroView.hero.alpha = (1f - collapsed * 2.4f).coerceIn(0f, 1f)
+        heroView.heroDots.alpha = (1f - collapsed * 2.4f).coerceIn(0f, 1f)
+        heroView.heroTopRow.alpha = (1f - collapsed * 3f).coerceIn(0f, 1f)
         binding.stickyBar.alpha = ((collapsed - 0.42f) / 0.45f).coerceIn(0f, 1f)
         binding.stickyBar.visibility = if (collapsed > 0.4f) View.VISIBLE else View.GONE
     }
@@ -630,7 +637,7 @@ class MainActivity : AppCompatActivity() {
         if (tab.loaded) {
             render()
         } else {
-            binding.heroBlock.headerTitle.text = sectionTitle(next)
+            heroView.headerTitle.text = sectionTitle(next)
             loadTab(next)
         }
     }
@@ -724,7 +731,7 @@ class MainActivity : AppCompatActivity() {
             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.UNSPECIFIED
         )
-        val anchor = binding.heroBlock.refreshButton
+        val anchor = heroView.refreshButton
         val screen = resources.displayMetrics.widthPixels
         val rtl = isRtlLayout()
         // Flush with the header's own edge on that side, which is where the icon lives, and never
@@ -1089,8 +1096,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setRefreshing(active: Boolean) {
-        binding.heroBlock.refreshProgress.visibility = if (active) View.VISIBLE else View.GONE
-        binding.heroBlock.refreshButton.visibility = if (active) View.INVISIBLE else View.VISIBLE
+        heroView.refreshProgress.visibility = if (active) View.VISIBLE else View.GONE
+        heroView.refreshButton.visibility = if (active) View.INVISIBLE else View.VISIBLE
     }
 
     private fun itemsFor(data: Loaded): List<CatalogueStore.Item> = when (data) {
@@ -1747,22 +1754,22 @@ class MainActivity : AppCompatActivity() {
         } else {
             resources.getDimensionPixelSize(R.dimen.hero_height)
         }
-        binding.heroBlock.hero.layoutParams = binding.heroBlock.hero.layoutParams.also { it.height = height }
+        heroView.hero.layoutParams = heroView.hero.layoutParams.also { it.height = height }
         // The row's own heading is the back row under the top bar, so the big title would be the
         // same words twice.
-        binding.heroBlock.headerTitle.visibility = if (compact) View.GONE else View.VISIBLE
+        heroView.headerTitle.visibility = if (compact) View.GONE else View.VISIBLE
         if (!compact) return
-        binding.heroBlock.heroArt.visibility = View.GONE
-        binding.heroBlock.heroArtNext.visibility = View.GONE
-        binding.heroBlock.heroLogo.visibility = View.GONE
-        binding.heroBlock.heroScrim.visibility = View.GONE
-        binding.heroBlock.heroRating.visibility = View.GONE
-        binding.heroBlock.heroMeta.visibility = View.GONE
-        binding.heroBlock.heroPlot.visibility = View.GONE
-        binding.heroBlock.heroProgressBar.visibility = View.GONE
-        binding.heroBlock.heroDots.visibility = View.GONE
-        binding.heroBlock.playButton.visibility = View.GONE
-        binding.heroBlock.detailsButton.visibility = View.GONE
+        heroView.heroArt.visibility = View.GONE
+        heroView.heroArtNext.visibility = View.GONE
+        heroView.heroLogo.visibility = View.GONE
+        heroView.heroScrim.visibility = View.GONE
+        heroView.heroRating.visibility = View.GONE
+        heroView.heroMeta.visibility = View.GONE
+        heroView.heroPlot.visibility = View.GONE
+        heroView.heroProgressBar.visibility = View.GONE
+        heroView.heroDots.visibility = View.GONE
+        heroView.playButton.visibility = View.GONE
+        heroView.detailsButton.visibility = View.GONE
     }
 
     /** The tab he was last on, from the phone; Live when there is nothing saved. */
@@ -1791,7 +1798,7 @@ class MainActivity : AppCompatActivity() {
         binding.progress.visibility = View.GONE
         bindHero(tab)
         applyHeroMode()
-        binding.heroBlock.sortButton.visibility =
+        heroView.sortButton.visibility =
             if (searchOpen || section == Section.LIVE || query.isNotEmpty() || seeAll != null ||
                 pinned != null
             ) {
@@ -1799,7 +1806,7 @@ class MainActivity : AppCompatActivity() {
             } else {
                 View.VISIBLE
             }
-        binding.heroBlock.sortButton.text = sortLabel(tab.sort)
+        heroView.sortButton.text = sortLabel(tab.sort)
 
         val items = buildItems(tab)
         homeAdapter.submit(items)
@@ -2198,75 +2205,75 @@ class MainActivity : AppCompatActivity() {
         if (item == null) {
             featuredChannel = null
             featuredPoster = null
-            tabs[section]?.let { binding.heroBlock.headerTitle.text = headerText(it) }
-            binding.heroBlock.heroRating.visibility = View.GONE
-            binding.heroBlock.heroMeta.visibility = View.GONE
-            binding.heroBlock.heroPlot.visibility = View.GONE
-            binding.heroBlock.playButton.visibility = View.GONE
-            binding.heroBlock.detailsButton.visibility = View.GONE
-            binding.heroBlock.heroProgressBar.visibility = View.GONE
-            binding.heroBlock.heroArt.visibility = View.GONE
-            binding.heroBlock.heroArtNext.visibility = View.GONE
-            binding.heroBlock.heroLogo.visibility = View.GONE
-            binding.heroBlock.heroDots.visibility = View.GONE
+            tabs[section]?.let { heroView.headerTitle.text = headerText(it) }
+            heroView.heroRating.visibility = View.GONE
+            heroView.heroMeta.visibility = View.GONE
+            heroView.heroPlot.visibility = View.GONE
+            heroView.playButton.visibility = View.GONE
+            heroView.detailsButton.visibility = View.GONE
+            heroView.heroProgressBar.visibility = View.GONE
+            heroView.heroArt.visibility = View.GONE
+            heroView.heroArtNext.visibility = View.GONE
+            heroView.heroLogo.visibility = View.GONE
+            heroView.heroDots.visibility = View.GONE
             return
         }
         featuredChannel = item.channel
         featuredPoster = item.poster
-        binding.heroBlock.headerTitle.text = item.title
+        heroView.headerTitle.text = item.title
 
         // The rating the catalogue already has, in an outlined chip. No rating, no chip: the line
         // then starts with the year.
         val rating = item.poster?.rating?.takeIf { it > 0.0 }
             ?.let { String.format(Locale.US, "%.1f", it) }
-        binding.heroBlock.heroRating.text = rating.orEmpty()
-        binding.heroBlock.heroRating.visibility = if (rating == null) View.GONE else View.VISIBLE
+        heroView.heroRating.text = rating.orEmpty()
+        heroView.heroRating.visibility = if (rating == null) View.GONE else View.VISIBLE
         val facts = if (item.isLive) listOfNotNull(item.meta.ifBlank { null }) else item.facts
         // Each fact keeps its own direction, so an Arabic line with Latin words in it still reads
         // from the right without the numbers jumping.
-        binding.heroBlock.heroMeta.text = facts.joinToString(" · ") { "\u2068" + it + "\u2069" }
-        binding.heroBlock.heroMeta.visibility = if (facts.isEmpty()) View.GONE else View.VISIBLE
-        (binding.heroBlock.heroMeta.layoutParams as? LinearLayout.LayoutParams)?.let { params ->
+        heroView.heroMeta.text = facts.joinToString(" · ") { "\u2068" + it + "\u2069" }
+        heroView.heroMeta.visibility = if (facts.isEmpty()) View.GONE else View.VISIBLE
+        (heroView.heroMeta.layoutParams as? LinearLayout.LayoutParams)?.let { params ->
             params.marginStart = if (rating == null) 0 else (10 * resources.displayMetrics.density).toInt()
-            binding.heroBlock.heroMeta.layoutParams = params
+            heroView.heroMeta.layoutParams = params
         }
 
-        binding.heroBlock.heroPlot.text = item.plot.orEmpty()
-        binding.heroBlock.heroPlot.visibility = if (item.plot.isNullOrBlank()) View.GONE else View.VISIBLE
+        heroView.heroPlot.text = item.plot.orEmpty()
+        heroView.heroPlot.visibility = if (item.plot.isNullOrBlank()) View.GONE else View.VISIBLE
 
         // One action, and it says what it will do: play, or carry on from where he stopped.
         val resuming = item.progress > 0.02f
-        binding.heroBlock.playButton.text = when {
+        heroView.playButton.text = when {
             resuming && item.resumeMinutes > 0 -> getString(R.string.continue_play) + " · " +
                 resumeText(item.resumeMinutes)
 
             resuming -> getString(R.string.continue_play)
             else -> getString(R.string.play)
         }
-        binding.heroBlock.playButton.visibility = View.VISIBLE
+        heroView.playButton.visibility = View.VISIBLE
         // A live channel has no page of its own, so there is nothing for Details to open.
-        binding.heroBlock.detailsButton.visibility = if (item.isLive) View.GONE else View.VISIBLE
+        heroView.detailsButton.visibility = if (item.isLive) View.GONE else View.VISIBLE
 
-        binding.heroBlock.heroProgressBar.visibility = if (resuming) View.VISIBLE else View.GONE
+        heroView.heroProgressBar.visibility = if (resuming) View.VISIBLE else View.GONE
         if (resuming) setHeroProgress(item.progress)
 
         // A channel has a small square logo and no artwork, so the hero shows that logo sharp over
         // a soft, enlarged copy of itself.
-        binding.heroBlock.heroLogo.visibility =
+        heroView.heroLogo.visibility =
             if (item.isLive && !item.image.isNullOrBlank()) View.VISIBLE else View.GONE
-        if (binding.heroBlock.heroLogo.visibility == View.VISIBLE) {
-            binding.heroBlock.heroLogo.load(item.image) {
+        if (heroView.heroLogo.visibility == View.VISIBLE) {
+            heroView.heroLogo.load(item.image) {
                 crossfade(true)
                 error(android.graphics.drawable.ColorDrawable(0x00000000))
             }
         }
         if (!item.isLive && item.image.isNullOrBlank()) {
             // No picture is no empty black: the title over a gradient of its own.
-            binding.heroBlock.heroArt.visibility = View.GONE
-            binding.heroBlock.heroArtNext.visibility = View.GONE
-            binding.heroBlock.hero.background = fallbackGradient(item.poster?.id ?: item.title)
+            heroView.heroArt.visibility = View.GONE
+            heroView.heroArtNext.visibility = View.GONE
+            heroView.hero.background = fallbackGradient(item.poster?.id ?: item.title)
         } else {
-            binding.heroBlock.hero.background = ContextCompat.getDrawable(this, R.drawable.bg_hero_slate)
+            heroView.hero.background = ContextCompat.getDrawable(this, R.drawable.bg_hero_slate)
             setHeroArtwork(item.image, animate, soft = item.isLive)
         }
         animateHeroText(animate)
@@ -2284,14 +2291,14 @@ class MainActivity : AppCompatActivity() {
 
     /** The resume hairline along the hero's bottom edge, filling from the reading edge. */
     private fun setHeroProgress(fraction: Float) {
-        val width = binding.heroBlock.hero.width
+        val width = heroView.hero.width
         if (width <= 0) {
-            binding.heroBlock.hero.post { setHeroProgress(fraction) }
+            heroView.hero.post { setHeroProgress(fraction) }
             return
         }
         val fill = (width * fraction.coerceIn(0f, 1f)).toInt()
-        binding.heroBlock.heroProgressFill.layoutParams =
-            binding.heroBlock.heroProgressFill.layoutParams.also { it.width = fill }
+        heroView.heroProgressFill.layoutParams =
+            heroView.heroProgressFill.layoutParams.also { it.width = fill }
     }
 
     /** One slide on, or one back, from a swipe. */
@@ -2304,8 +2311,8 @@ class MainActivity : AppCompatActivity() {
 
     /** Crossfades the artwork on the second layer, then makes it the front one. */
     private fun setHeroArtwork(image: String?, animate: Boolean, soft: Boolean) {
-        val front = if (heroFrontIsNext) binding.heroBlock.heroArtNext else binding.heroBlock.heroArt
-        val back = if (heroFrontIsNext) binding.heroBlock.heroArt else binding.heroBlock.heroArtNext
+        val front = if (heroFrontIsNext) heroView.heroArtNext else heroView.heroArt
+        val back = if (heroFrontIsNext) heroView.heroArt else heroView.heroArtNext
         if (image.isNullOrBlank()) {
             front.visibility = View.GONE
             back.visibility = View.GONE
@@ -2361,11 +2368,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun animateHeroText(animate: Boolean) {
         val views = listOf(
-            binding.heroBlock.headerTitle,
-            binding.heroBlock.heroRating,
-            binding.heroBlock.heroMeta,
-            binding.heroBlock.heroPlot,
-            binding.heroBlock.heroButtons
+            heroView.headerTitle,
+            heroView.heroRating,
+            heroView.heroMeta,
+            heroView.heroPlot,
+            heroView.heroButtons
         )
         if (!animate || !motionAllowed()) {
             views.forEach { it.alpha = 1f; it.translationY = 0f }
@@ -2384,12 +2391,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun bindHeroDots() {
-        binding.heroBlock.heroDots.removeAllViews()
+        heroView.heroDots.removeAllViews()
         if (heroItems.size < 2) {
-            binding.heroBlock.heroDots.visibility = View.GONE
+            heroView.heroDots.visibility = View.GONE
             return
         }
-        binding.heroBlock.heroDots.visibility = View.VISIBLE
+        heroView.heroDots.visibility = View.VISIBLE
         val size = (5 * resources.displayMetrics.density).toInt()
         val gap = (5 * resources.displayMetrics.density).toInt()
         heroItems.indices.forEach { index ->
@@ -2402,7 +2409,7 @@ class MainActivity : AppCompatActivity() {
                 shape = GradientDrawable.OVAL
                 setColor(colour)
             }
-            binding.heroBlock.heroDots.addView(dot)
+            heroView.heroDots.addView(dot)
         }
     }
 
@@ -2581,11 +2588,11 @@ class MainActivity : AppCompatActivity() {
         // it and the results begin underneath: the hero, the count line, the sort control and the
         // bottom bar all step out of the way.
         binding.searchHeader.visibility = if (on) View.VISIBLE else View.GONE
-        binding.heroBlock.hero.visibility = if (on) View.GONE else View.VISIBLE
+        heroView.hero.visibility = if (on) View.GONE else View.VISIBLE
         binding.bottomNav.visibility = if (on) View.GONE else View.VISIBLE
         binding.searchHeader.setPadding(0, if (on) statusBarHeight() else 0, 0, 0)
-        binding.heroBlock.countText.visibility = View.GONE
-        binding.heroBlock.sortButton.visibility = View.GONE
+        heroView.countText.visibility = View.GONE
+        heroView.sortButton.visibility = View.GONE
         // Results are always the three-across grid, whichever tab the search was opened from, so a
         // single movie is one card and never a poster stretched across the phone.
         binding.contentRecycler.layoutManager =
@@ -2639,7 +2646,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateCount(tab: Tab, items: List<HomeItem>) {
         // A search carries a count on each of its headings instead of one total line.
         if (searchOpen || (seeAll == null && pinned == null && tab.selected == null)) {
-            binding.heroBlock.countText.visibility = View.GONE
+            heroView.countText.visibility = View.GONE
             return
         }
         val count: Int
@@ -2647,8 +2654,8 @@ class MainActivity : AppCompatActivity() {
         if (query.isNotEmpty()) {
             count = items.size
             if (count == 0) {
-                binding.heroBlock.countText.text = getString(R.string.search_no_results, query)
-                binding.heroBlock.countText.visibility = View.VISIBLE
+                heroView.countText.text = getString(R.string.search_no_results, query)
+                heroView.countText.visibility = View.VISIBLE
                 return
             }
             text = plural(count)
@@ -2659,8 +2666,8 @@ class MainActivity : AppCompatActivity() {
             count = if (section == Section.LIVE) channelsOf(tab).size else sortedPosters(tab).size
             text = plural(count)
         }
-        binding.heroBlock.countText.text = text
-        binding.heroBlock.countText.visibility = View.VISIBLE
+        heroView.countText.text = text
+        heroView.countText.visibility = View.VISIBLE
     }
 
     private fun plural(count: Int): String = when (section) {
@@ -2727,13 +2734,13 @@ class MainActivity : AppCompatActivity() {
     private fun showLoading() {
         binding.progress.visibility = View.VISIBLE
         binding.emptyState.visibility = View.GONE
-        binding.heroBlock.countText.text = getString(R.string.loading)
-        binding.heroBlock.countText.visibility = View.VISIBLE
+        heroView.countText.text = getString(R.string.loading)
+        heroView.countText.visibility = View.VISIBLE
     }
 
     private fun showFailed() {
         binding.progress.visibility = View.GONE
-        binding.heroBlock.countText.visibility = View.GONE
+        heroView.countText.visibility = View.GONE
         binding.emptyState.visibility = View.VISIBLE
         binding.emptyText.text = getString(R.string.empty_failed_title)
         binding.emptyHint.text = getString(R.string.load_failed)
