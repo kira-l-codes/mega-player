@@ -19,7 +19,11 @@ class CatalogueStore(context: Context) {
         val extra: String?,
         val categoryId: String,
         val added: Long? = null,
-        val container: String? = null
+        val container: String? = null,
+        val rating: Double? = null,
+        val year: String? = null,
+        val genre: String? = null,
+        val plot: String? = null
     )
 
     data class Cached(
@@ -63,7 +67,7 @@ class CatalogueStore(context: Context) {
                 while (line != null) {
                     val parts = line.split('\t')
                     when (parts.firstOrNull()) {
-                        "v1", "v2", "v3" -> savedAt = parts.getOrNull(1)?.toLongOrNull() ?: 0L
+                        "v1", "v2", "v3", "v4" -> savedAt = parts.getOrNull(1)?.toLongOrNull() ?: 0L
                         "C" -> if (parts.size >= 3) {
                             categories.add(Category(parts[1], parts[2]))
                         }
@@ -77,7 +81,11 @@ class CatalogueStore(context: Context) {
                                     extra = parts[4].ifBlank { null },
                                     categoryId = parts[5],
                                     added = parts.getOrNull(6)?.toLongOrNull()?.takeIf { it > 0L },
-                                    container = parts.getOrNull(7)?.ifBlank { null }
+                                    container = parts.getOrNull(7)?.ifBlank { null },
+                                    rating = parts.getOrNull(8)?.toDoubleOrNull(),
+                                    year = parts.getOrNull(9)?.ifBlank { null },
+                                    genre = parts.getOrNull(10)?.ifBlank { null },
+                                    plot = parts.getOrNull(11)?.ifBlank { null }
                                 )
                             )
                         }
@@ -96,7 +104,7 @@ class CatalogueStore(context: Context) {
         val temp = File(dir, "$section.tmp")
         runCatching {
             temp.bufferedWriter().use { writer ->
-                writer.write("v3\t" + System.currentTimeMillis() + "\n")
+                writer.write("v4\t" + System.currentTimeMillis() + "\n")
                 for (category in categories) {
                     writer.write("C\t" + clean(category.id) + "\t" + clean(category.name) + "\n")
                 }
@@ -105,7 +113,11 @@ class CatalogueStore(context: Context) {
                         "I\t" + clean(item.id) + "\t" + clean(item.name) + "\t" +
                             clean(item.image.orEmpty()) + "\t" + clean(item.extra.orEmpty()) + "\t" +
                             clean(item.categoryId) + "\t" + (item.added ?: 0L) + "\t" +
-                            clean(item.container.orEmpty()) + "\n"
+                            clean(item.container.orEmpty()) + "\t" +
+                            (item.rating?.toString() ?: "") + "\t" +
+                            clean(item.year.orEmpty()) + "\t" +
+                            clean(item.genre.orEmpty()) + "\t" +
+                            clean(item.plot.orEmpty()) + "\n"
                     )
                 }
             }

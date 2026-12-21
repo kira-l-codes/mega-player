@@ -96,7 +96,7 @@
 
         </LinearLayout>
 
-        <!-- Artwork Led hero: artwork across the top, title and one action over its scrim. -->
+        <!-- Artwork Led hero: artwork full bleed from the top, the page melting into its foot. -->
         <FrameLayout
             android:id="@+id/hero"
             android:layout_width="match_parent"
@@ -200,14 +200,21 @@
                     android:textSize="12sp" />
             </LinearLayout>
 
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="120dp"
+                android:layout_gravity="bottom"
+                android:background="@drawable/bg_hero_fade" />
+
             <LinearLayout
+                android:id="@+id/heroText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="bottom"
                 android:orientation="vertical"
                 android:paddingStart="@dimen/hero_side"
                 android:paddingEnd="@dimen/hero_side"
-                android:paddingBottom="14dp">
+                android:paddingBottom="20dp">
 
                 <TextView
                     android:id="@+id/headerTitle"
@@ -221,52 +228,133 @@
                     android:shadowRadius="6"
                     android:text="@string/app_name"
                     android:textColor="@color/text"
+                    android:textDirection="locale"
                     android:textSize="@dimen/hero_title"
                     android:textStyle="bold" />
 
-                <TextView
-                    android:id="@+id/heroMeta"
+                <LinearLayout
+                    android:id="@+id/heroFactsRow"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:textColor="@color/text_dim"
-                    android:textSize="@dimen/hero_meta" />
+                    android:layout_marginTop="8dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/playButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="40dp"
-                    android:layout_marginTop="10dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minWidth="0dp"
-                    android:paddingStart="18dp"
-                    android:paddingEnd="18dp"
-                    android:text="@string/play"
-                    android:textAllCaps="false"
-                    android:textColor="@color/on_accent"
-                    android:textSize="14sp"
-                    android:textStyle="bold"
-                    app:backgroundTint="@color/accent"
-                    app:cornerRadius="10dp"
-                    app:icon="@drawable/ic_play"
-                    app:iconGravity="textStart"
-                    app:iconPadding="6dp"
-                    app:iconTint="@color/on_accent" />
+                    <TextView
+                        android:id="@+id/heroRating"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_rating_chip"
+                        android:paddingStart="7dp"
+                        android:paddingTop="2dp"
+                        android:paddingEnd="7dp"
+                        android:paddingBottom="2dp"
+                        android:textColor="@color/accent"
+                        android:textDirection="ltr"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/heroMeta"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textColor="#D9F4F6FA"
+                        android:textDirection="locale"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/heroPlot"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:ellipsize="end"
+                    android:lineSpacingExtra="2dp"
+                    android:maxLines="2"
+                    android:textColor="#B3F4F6FA"
+                    android:textDirection="locale"
+                    android:textSize="13sp" />
+
+                <LinearLayout
+                    android:id="@+id/heroButtons"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:layoutDirection="locale"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/playButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="44dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:paddingStart="22dp"
+                        android:paddingEnd="22dp"
+                        android:text="@string/play"
+                        android:textAllCaps="false"
+                        android:textColor="@color/on_accent"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        app:backgroundTint="@color/accent"
+                        app:cornerRadius="10dp"
+                        app:iconPadding="0dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/detailsButton"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="44dp"
+                        android:layout_marginStart="10dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:paddingStart="20dp"
+                        android:paddingEnd="20dp"
+                        android:text="@string/details"
+                        android:textAllCaps="false"
+                        android:textColor="@color/text"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        app:backgroundTint="#00000000"
+                        app:cornerRadius="10dp"
+                        app:strokeColor="#66FFFFFF"
+                        app:strokeWidth="1dp" />
+                </LinearLayout>
             </LinearLayout>
 
-            <LinearLayout
-                android:id="@+id/heroDots"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="bottom|end"
-                android:layout_marginEnd="18dp"
-                android:layout_marginBottom="18dp"
-                android:orientation="horizontal"
-                android:visibility="gone" />
+            <FrameLayout
+                android:id="@+id/heroProgressBar"
+                android:layout_width="match_parent"
+                android:layout_height="3dp"
+                android:layout_gravity="bottom"
+                android:background="#33FFFFFF"
+                android:visibility="gone">
+
+                <View
+                    android:id="@+id/heroProgressFill"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_gravity="start"
+                    android:background="@color/accent" />
+            </FrameLayout>
         </FrameLayout>
+
+        <LinearLayout
+            android:id="@+id/heroDots"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:layoutDirection="ltr"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal"
+            android:visibility="gone" />
 
         <LinearLayout
             android:layout_width="match_parent"

@@ -12,6 +12,8 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.GestureDetector
+import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.TextView
@@ -20,6 +22,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -40,6 +43,7 @@ import com.kiralcodes.megaplayer.data.TrendSource
 import com.kiralcodes.megaplayer.data.TrendStore
 import com.kiralcodes.megaplayer.data.UserDataStore
 import coil.load
+import kotlin.math.abs
 import com.kiralcodes.megaplayer.data.PlayerSettings
 import com.kiralcodes.megaplayer.data.RefreshSettings
 import com.kiralcodes.megaplayer.data.XtreamApi
@@ -187,8 +191,16 @@ class MainActivity : AppCompatActivity() {
         binding.searchButton.setOnClickListener { toggleSearch() }
         binding.playButton.setOnClickListener { playFeatured() }
 
+        binding.detailsButton.setOnClickListener { openHeroDetails() }
+
+        // The hero can be swiped: a finger moving sideways turns the slide, and touching it stops
+        // it from turning on its own until he has left it alone for a moment.
         binding.hero.setOnTouchListener { _, event ->
-            if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) pauseHeroRotation()
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> pauseHeroRotation()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> pauseHeroRotation()
+            }
+            heroGesture.onTouchEvent(event)
             false
         }
 
@@ -226,6 +238,7 @@ class MainActivity : AppCompatActivity() {
         binding.retryButton.setOnClickListener { reload() }
         binding.contentRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                if (dy != 0) pauseHeroRotation()
                 if (dy <= 0) return
                 val layoutManager = recyclerView.layoutManager ?: return
                 val last = when (layoutManager) {
@@ -897,7 +910,11 @@ class MainActivity : AppCompatActivity() {
                     isSeries = target == Section.SERIES,
                     categoryId = item.categoryId,
                     added = item.added,
-                    ext = item.container ?: "mp4"
+                    ext = item.container ?: "mp4",
+                    rating = item.rating,
+                    year = item.year,
+                    genre = item.genre,
+                    plot = item.plot
                 )
             }
             val groups = HashMap<String, List<PosterItem>>()
@@ -976,7 +993,8 @@ class MainActivity : AppCompatActivity() {
 
         is Loaded.Posters -> data.groups[ALL].orEmpty().map {
             CatalogueStore.Item(
-                it.id, it.title, it.image, it.subtitle, it.categoryId, it.added, it.ext
+                it.id, it.title, it.image, it.subtitle, it.categoryId, it.added, it.ext,
+                it.rating, it.year, it.genre, it.plot
             )
         }
     }
@@ -1019,7 +1037,8 @@ class MainActivity : AppCompatActivity() {
                     categoryId = movie.categoryId.orEmpty(),
                     added = movie.added,
                     rating = movie.ratingValue,
-                    ext = movie.containerExtension
+                    ext = movie.containerExtension,
+                    year = movie.year
                 )
             }
             val groups = HashMap<String, List<PosterItem>>()
@@ -1043,7 +1062,10 @@ class MainActivity : AppCompatActivity() {
                     isSeries = true,
                     categoryId = series.categoryId.orEmpty(),
                     added = series.added,
-                    rating = series.ratingValue
+                    rating = series.ratingValue,
+                    year = series.year,
+                    genre = series.genre,
+                    plot = series.plot
                 )
             }
             val groups = HashMap<String, List<PosterItem>>()
@@ -1497,8 +1519,8 @@ class MainActivity : AppCompatActivity() {
      * heading on the screen.
      */
     private fun applyHeroMode() {
-        val noArt = featuredPoster?.image.isNullOrBlank() && featuredChannel?.icon.isNullOrBlank()
-        val compact = seeAll != null || pinned != null || noArt
+        // No artwork is no reason to fold the hero away: it draws a gradient of its own instead.
+        val compact = seeAll != null || pinned != null
         val height = if (compact) {
             (56 * resources.displayMetrics.density).toInt() + statusBarHeight()
         } else {
@@ -1513,9 +1535,13 @@ class MainActivity : AppCompatActivity() {
         binding.heroArtNext.visibility = View.GONE
         binding.heroLogo.visibility = View.GONE
         binding.heroScrim.visibility = View.GONE
+        binding.heroRating.visibility = View.GONE
         binding.heroMeta.visibility = View.GONE
+        binding.heroPlot.visibility = View.GONE
+        binding.heroProgressBar.visibility = View.GONE
         binding.heroDots.visibility = View.GONE
         binding.playButton.visibility = View.GONE
+        binding.detailsButton.visibility = View.GONE
     }
 
     /** The tab he was last on, from the phone; Live when there is nothing saved. */
@@ -1560,14 +1586,19 @@ class MainActivity : AppCompatActivity() {
         updateEmpty(tab)
     }
 
-    /** One title the hero can show. */
+    /** One title the hero can show: what it is called, what it is, and how far in he is. */
     private data class Featured(
         val title: String,
         val meta: String,
         val image: String?,
         val isLive: Boolean,
         val channel: LiveChannel?,
-        val poster: PosterItem?
+        val poster: PosterItem?,
+        val card: WideCard? = null,
+        val facts: List<String> = emptyList(),
+        val plot: String? = null,
+        val progress: Float = 0f,
+        val resumeMinutes: Int = 0
     )
 
     private var searchMovies: List<PosterItem>? = null
@@ -1579,6 +1610,26 @@ class MainActivity : AppCompatActivity() {
     private var heroTick: Runnable? = null
     private var heroResume: Runnable? = null
 
+    /** A sideways swipe turns the hero's slide; nothing else on the hero is a gesture. */
+    private val heroGesture by lazy {
+        GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent): Boolean = true
+
+            override fun onFling(start: MotionEvent?, end: MotionEvent, vx: Float, vy: Float): Boolean {
+                if (start == null) return false
+                val dx = end.x - start.x
+                val dy = end.y - start.y
+                val reach = 40 * resources.displayMetrics.density
+                if (abs(dx) < reach || abs(dx) < abs(dy) * 1.4f) return false
+                val rtl = binding.hero.layoutDirection == View.LAYOUT_DIRECTION_RTL
+                // Towards the end of the reading order is forward, in either language.
+                val forward = if (rtl) dx > 0 else dx < 0
+                stepHero(if (forward) 1 else -1)
+                return true
+            }
+        })
+    }
+
     /**
      * Artwork Led: the hero shows a featured title from the current list, with one action. It moves
      * through a few of them on its own, and stops the moment a finger touches it.
@@ -1588,6 +1639,7 @@ class MainActivity : AppCompatActivity() {
         heroIndex = 0
         showHero(animate = false)
         startHeroRotation()
+        ensureHeroInfo()
     }
 
     /**
@@ -1621,7 +1673,8 @@ class MainActivity : AppCompatActivity() {
                             categoryId = movie.categoryId.orEmpty(),
                             added = movie.added,
                             rating = movie.ratingValue,
-                            ext = movie.containerExtension
+                            ext = movie.containerExtension,
+                            year = movie.year
                         )
                     }
                 }
@@ -1640,7 +1693,10 @@ class MainActivity : AppCompatActivity() {
                             isSeries = true,
                             categoryId = show.categoryId.orEmpty(),
                             added = show.added,
-                            rating = show.ratingValue
+                            rating = show.ratingValue,
+                            year = show.year,
+                            genre = show.genre,
+                            plot = show.plot
                         )
                     }
                 }
@@ -1660,9 +1716,17 @@ class MainActivity : AppCompatActivity() {
         isSeries = series,
         categoryId = categoryId,
         added = added,
-        ext = container ?: "mp4"
+        ext = container ?: "mp4",
+        rating = rating,
+        year = year,
+        genre = genre,
+        plot = plot
     )
 
+    /**
+     * What the hero shows, nearest him first: what he is in the middle of, then the chart, then the
+     * newest titles. Only a few, and only ones with a picture to show.
+     */
     private fun featuredItems(tab: Tab): List<Featured> {
         if (seeAll != null) return emptyList()
         if (section == Section.LIVE) {
@@ -1678,15 +1742,172 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     getString(R.string.hero_live_now) + " · " + category
                 }
-                Featured(card.title, meta, card.image, true, channel, null)
+                Featured(card.title, meta, card.image, true, channel, null, card = card)
             }
         }
-        return recentlyAdded(tab, Int.MAX_VALUE)
-            .filter { !it.image.isNullOrBlank() }
-            .take(HERO_ITEMS)
-            .map { poster ->
-                Featured(poster.title, poster.subtitle.orEmpty(), poster.image, false, null, poster)
+        val out = ArrayList<Featured>()
+        val seen = HashSet<String>()
+        continueCards(HERO_ITEMS).forEach { card ->
+            if (out.size >= HERO_ITEMS) return@forEach
+            if (!seen.add(card.type + ":" + card.id)) return@forEach
+            val recent = userData.recents().firstOrNull { it.type == card.type && it.id == card.id }
+            out.add(
+                Featured(
+                    title = card.title,
+                    meta = card.subtitle.orEmpty(),
+                    image = card.image,
+                    isLive = false,
+                    channel = null,
+                    poster = PosterItem(
+                        id = card.id,
+                        title = card.title,
+                        image = card.image,
+                        subtitle = card.subtitle,
+                        isSeries = card.type == "episode",
+                        categoryId = "",
+                        ext = card.ext
+                    ),
+                    card = card,
+                    facts = factsFromSubtitle(card.subtitle),
+                    progress = card.progress,
+                    resumeMinutes = recent?.let { minutesLeft(it) } ?: 0
+                )
+            )
+        }
+        val trending =
+            if (section == Section.SERIES) seriesTrends.map { it.poster } else movieTrends.map { it.poster }
+        trending.forEach { poster ->
+            if (out.size < HERO_ITEMS && seen.add(poster.key)) out.add(featuredOf(poster))
+        }
+        recentlyAdded(tab, Int.MAX_VALUE).forEach { poster ->
+            if (out.size < HERO_ITEMS && seen.add(poster.key)) out.add(featuredOf(poster))
+        }
+        return out
+    }
+
+    private fun featuredOf(poster: PosterItem): Featured {
+        val recent = userData.recents().firstOrNull { it.key == poster.key }
+        val filled = withHeroInfo(poster)
+        return Featured(
+            title = filled.title,
+            meta = filled.subtitle.orEmpty(),
+            image = filled.image,
+            isLive = false,
+            channel = null,
+            poster = filled,
+            facts = factsOf(filled),
+            plot = filled.plot,
+            progress = recent?.progress ?: 0f,
+            resumeMinutes = recent?.let { minutesLeft(it) } ?: 0
+        )
+    }
+
+    /** Year, genre and running time, in that order, whichever of them the panel gave us. */
+    private fun factsOf(poster: PosterItem): List<String> = listOfNotNull(
+        poster.year?.takeIf { it.isNotBlank() },
+        poster.genre?.takeIf { it.isNotBlank() },
+        poster.duration?.takeIf { it.isNotBlank() }
+    )
+
+    /** A resume card carries its facts in its second line, so they are read back from there. */
+    private fun factsFromSubtitle(subtitle: String?): List<String> =
+        subtitle.orEmpty().split(" · ")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && it.toDoubleOrNull() == null }
+
+    private fun minutesLeft(recent: Recent): Int {
+        if (recent.durationMs <= 0L) return 0
+        val left = (recent.durationMs - recent.positionMs) / 60_000L
+        return left.toInt().coerceAtLeast(0)
+    }
+
+    /** The hero's own facts are kept per account, so a title is asked about once and never again. */
+    private fun heroInfoPrefs() = getSharedPreferences("mega_hero_$accountKey", MODE_PRIVATE)
+
+    private fun withHeroInfo(poster: PosterItem): PosterItem {
+        if (poster.isSeries || !poster.genre.isNullOrBlank()) return poster
+        val raw = heroInfoPrefs().getString(poster.id, null) ?: return poster
+        val parts = raw.split('\u0001')
+        return poster.copy(
+            genre = parts.getOrNull(0)?.ifBlank { null } ?: poster.genre,
+            duration = parts.getOrNull(1)?.ifBlank { null } ?: poster.duration,
+            plot = parts.getOrNull(2)?.ifBlank { null } ?: poster.plot
+        )
+    }
+
+    private var heroInfoLoading = false
+
+    /**
+     * A movie's genre, running time and synopsis are only on its own page at the panel, so the few
+     * the hero can show are asked for once, kept on the phone, and the hero redraws when they land.
+     * It is four small requests at most, never the catalogue.
+     */
+    private fun ensureHeroInfo() {
+        if (heroInfoLoading) return
+        val wanted = heroItems.mapNotNull { it.poster }
+            .filter { !it.isSeries && it.genre.isNullOrBlank() && heroInfoPrefs().getString(it.id, null) == null }
+            .distinctBy { it.id }
+        println("HEROINFO wanted=" + wanted.map { it.id })
+        if (wanted.isEmpty()) return
+        heroInfoLoading = true
+        lifecycleScope.launch {
+            var learned = false
+            for (poster in wanted) {
+                val attempt = withContext(Dispatchers.IO) { runCatching { api.vodInfo(poster.id) } }
+                println("HEROINFO " + poster.id + " -> " + attempt)
+                val info = attempt.getOrNull() ?: continue
+                val genre = info.genre?.trim().orEmpty()
+                val duration = runtimeText(info.duration).orEmpty()
+                val plot = info.plot?.trim().orEmpty()
+                if (genre.isBlank() && duration.isBlank() && plot.isBlank()) continue
+                heroInfoPrefs().edit().putString(
+                    poster.id,
+                    listOf(genre, duration, plot).joinToString("\u0001") { it.replace('\u0001', ' ') }
+                ).apply()
+                learned = true
             }
+            heroInfoLoading = false
+            if (learned && !isFinishing) {
+                heroItems = heroItems.map { item ->
+                    val poster = item.poster
+                    if (poster == null || poster.isSeries) item else {
+                        val filled = withHeroInfo(poster)
+                        item.copy(poster = filled, facts = factsOf(filled), plot = filled.plot)
+                    }
+                }
+                showHero(animate = false)
+            }
+        }
+    }
+
+    /** "00:02:35:00" or "143" from the panel, in the words the screen uses. */
+    private fun runtimeText(raw: String?): String? {
+        val text = raw?.trim().orEmpty()
+        if (text.isEmpty()) return null
+        val numbers = text.split(':', ' ', '.', '-').mapNotNull { it.toIntOrNull() }
+        if (numbers.isEmpty()) return null
+        // "02:35:00" and "00:02:35:00" both mean hours first; "143" and "143 min" mean minutes.
+        val minutes = if (text.count { it == ':' } >= 2) {
+            numbers.first() * 60 + numbers.getOrElse(1) { 0 }
+        } else {
+            numbers.first()
+        }
+        if (minutes <= 0) return null
+        val hours = minutes / 60
+        val rest = minutes % 60
+        return if (hours > 0) {
+            getString(R.string.runtime_hours_minutes, num(hours), num(rest))
+        } else {
+            getString(R.string.runtime_minutes, num(rest))
+        }
+    }
+
+    /** No artwork is no empty black: a gradient built from the title itself, under the title. */
+    private fun fallbackGradient(seed: String): GradientDrawable {
+        val hue = ((seed.hashCode() % 360) + 360) % 360
+        val top = Color.HSVToColor(floatArrayOf(hue.toFloat(), 0.5f, 0.36f))
+        val bottom = Color.HSVToColor(floatArrayOf(((hue + 28) % 360).toFloat(), 0.72f, 0.09f))
+        return GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(top, bottom))
     }
 
     private fun showHero(animate: Boolean) {
@@ -1695,8 +1916,12 @@ class MainActivity : AppCompatActivity() {
             featuredChannel = null
             featuredPoster = null
             tabs[section]?.let { binding.headerTitle.text = headerText(it) }
+            binding.heroRating.visibility = View.GONE
             binding.heroMeta.visibility = View.GONE
+            binding.heroPlot.visibility = View.GONE
             binding.playButton.visibility = View.GONE
+            binding.detailsButton.visibility = View.GONE
+            binding.heroProgressBar.visibility = View.GONE
             binding.heroArt.visibility = View.GONE
             binding.heroArtNext.visibility = View.GONE
             binding.heroLogo.visibility = View.GONE
@@ -1706,12 +1931,48 @@ class MainActivity : AppCompatActivity() {
         featuredChannel = item.channel
         featuredPoster = item.poster
         binding.headerTitle.text = item.title
-        binding.heroMeta.text = item.meta
-        binding.heroMeta.visibility = if (item.meta.isBlank()) View.GONE else View.VISIBLE
+
+        // The rating the catalogue already has, in an outlined chip. No rating, no chip: the line
+        // then starts with the year.
+        val rating = item.poster?.rating?.takeIf { it > 0.0 }
+            ?.let { String.format(Locale.US, "%.1f", it) }
+        binding.heroRating.text = rating.orEmpty()
+        binding.heroRating.visibility = if (rating == null) View.GONE else View.VISIBLE
+        val facts = if (item.isLive) listOfNotNull(item.meta.ifBlank { null }) else item.facts
+        // Each fact keeps its own direction, so an Arabic line with Latin words in it still reads
+        // from the right without the numbers jumping.
+        binding.heroMeta.text = facts.joinToString(" · ") { "\u2068" + it + "\u2069" }
+        binding.heroMeta.visibility = if (facts.isEmpty()) View.GONE else View.VISIBLE
+        (binding.heroMeta.layoutParams as? LinearLayout.LayoutParams)?.let { params ->
+            params.marginStart = if (rating == null) 0 else (10 * resources.displayMetrics.density).toInt()
+            binding.heroMeta.layoutParams = params
+        }
+
+        binding.heroPlot.text = item.plot.orEmpty()
+        binding.heroPlot.visibility = if (item.plot.isNullOrBlank()) View.GONE else View.VISIBLE
+
+        // One action, and it says what it will do: play, or carry on from where he stopped.
+        val resuming = item.progress > 0.02f
+        binding.playButton.text = when {
+            resuming && item.resumeMinutes > 0 -> getString(R.string.continue_play) + " · " +
+                resources.getQuantityString(
+                    R.plurals.minutes_left,
+                    item.resumeMinutes,
+                    num(item.resumeMinutes)
+                )
+
+            resuming -> getString(R.string.continue_play)
+            else -> getString(R.string.play)
+        }
         binding.playButton.visibility = View.VISIBLE
+        // A live channel has no page of its own, so there is nothing for Details to open.
+        binding.detailsButton.visibility = if (item.isLive) View.GONE else View.VISIBLE
+
+        binding.heroProgressBar.visibility = if (resuming) View.VISIBLE else View.GONE
+        if (resuming) setHeroProgress(item.progress)
 
         // A channel has a small square logo and no artwork, so the hero shows that logo sharp over
-        // a soft, enlarged copy of itself. With no logo at all the slate stays empty: no glyph.
+        // a soft, enlarged copy of itself.
         binding.heroLogo.visibility =
             if (item.isLive && !item.image.isNullOrBlank()) View.VISIBLE else View.GONE
         if (binding.heroLogo.visibility == View.VISIBLE) {
@@ -1720,9 +1981,38 @@ class MainActivity : AppCompatActivity() {
                 error(android.graphics.drawable.ColorDrawable(0x00000000))
             }
         }
-        setHeroArtwork(item.image, animate, soft = item.isLive)
+        if (!item.isLive && item.image.isNullOrBlank()) {
+            // No picture is no empty black: the title over a gradient of its own.
+            binding.heroArt.visibility = View.GONE
+            binding.heroArtNext.visibility = View.GONE
+            binding.hero.background = fallbackGradient(item.poster?.id ?: item.title)
+        } else {
+            binding.hero.background = ContextCompat.getDrawable(this, R.drawable.bg_hero_slate)
+            setHeroArtwork(item.image, animate, soft = item.isLive)
+        }
         animateHeroText(animate)
         bindHeroDots()
+        ensureHeroInfo()
+    }
+
+    /** The resume hairline along the hero's bottom edge, filling from the reading edge. */
+    private fun setHeroProgress(fraction: Float) {
+        val width = binding.hero.width
+        if (width <= 0) {
+            binding.hero.post { setHeroProgress(fraction) }
+            return
+        }
+        val fill = (width * fraction.coerceIn(0f, 1f)).toInt()
+        binding.heroProgressFill.layoutParams =
+            binding.heroProgressFill.layoutParams.also { it.width = fill }
+    }
+
+    /** One slide on, or one back, from a swipe. */
+    private fun stepHero(delta: Int) {
+        if (heroItems.size < 2) return
+        heroIndex = ((heroIndex + delta) % heroItems.size + heroItems.size) % heroItems.size
+        showHero(animate = true)
+        pauseHeroRotation()
     }
 
     /** Crossfades the artwork on the second layer, then makes it the front one. */
@@ -1783,7 +2073,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun animateHeroText(animate: Boolean) {
-        val views = listOf(binding.headerTitle, binding.heroMeta, binding.playButton)
+        val views = listOf(
+            binding.headerTitle,
+            binding.heroRating,
+            binding.heroMeta,
+            binding.heroPlot,
+            binding.heroButtons
+        )
         if (!animate || !motionAllowed()) {
             views.forEach { it.alpha = 1f; it.translationY = 0f }
             return
@@ -1814,9 +2110,11 @@ class MainActivity : AppCompatActivity() {
             val params = LinearLayout.LayoutParams(size, size)
             params.marginStart = gap
             dot.layoutParams = params
-            dot.setBackgroundResource(R.drawable.bg_live_dot)
-            dot.alpha = if (index == heroIndex) 1f else 0.3f
-            dot.setBackgroundColor(getColor(if (index == heroIndex) R.color.accent else R.color.text_dim))
+            val colour = getColor(if (index == heroIndex) R.color.accent else R.color.text_dim)
+            dot.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(colour)
+            }
             binding.heroDots.addView(dot)
         }
     }
@@ -1869,9 +2167,87 @@ class MainActivity : AppCompatActivity() {
         return tab.categories.firstOrNull { it.id == id }?.name
     }
 
+    /** Play does what it says: the film, the show's next episode, or the channel, from where he is. */
     private fun playFeatured() {
-        featuredChannel?.let { openChannel(it); return }
-        featuredPoster?.let { openPoster(it) }
+        val item = heroItems.getOrNull(heroIndex) ?: return
+        item.channel?.let { openChannel(it); return }
+        val card = item.card
+        if (card != null) {
+            val url = when (card.type) {
+                "live" -> api.liveUrl(card.id)
+                "movie" -> api.movieUrl(card.id, card.ext)
+                else -> api.episodeUrl(card.id, card.ext)
+            }
+            PlayerActivity.start(
+                this,
+                PlaybackMedia(
+                    type = card.type,
+                    id = card.id,
+                    ext = card.ext,
+                    title = card.title,
+                    subtitle = card.subtitle,
+                    image = card.image,
+                    url = url
+                )
+            )
+            return
+        }
+        val poster = item.poster ?: return
+        if (poster.isSeries) {
+            playShowFromHero(poster)
+            return
+        }
+        PlayerActivity.start(
+            this,
+            PlaybackMedia(
+                type = "movie",
+                id = poster.id,
+                ext = poster.ext,
+                title = poster.title,
+                subtitle = poster.subtitle,
+                image = poster.image,
+                url = api.movieUrl(poster.id, poster.ext)
+            )
+        )
+    }
+
+    /** A show plays its first episode; the show's own page is one tap away under Details. */
+    private fun playShowFromHero(poster: PosterItem) {
+        lifecycleScope.launch {
+            val detail = withContext(Dispatchers.IO) { runCatching { api.seriesDetail(poster.id) }.getOrNull() }
+            val episode = detail?.episodes?.firstOrNull()
+            if (episode == null) {
+                openPoster(poster)
+                return@launch
+            }
+            PlayerActivity.start(
+                this@MainActivity,
+                PlaybackMedia(
+                    type = "episode",
+                    id = episode.id,
+                    ext = episode.containerExtension,
+                    title = poster.title,
+                    subtitle = getString(
+                        R.string.season_episode,
+                        num(episode.season),
+                        num(episode.number)
+                    ),
+                    image = poster.image,
+                    url = api.episodeUrl(episode.id, episode.containerExtension)
+                )
+            )
+        }
+    }
+
+    /** Details opens the title's own page: the one place with everything about it. */
+    private fun openHeroDetails() {
+        val item = heroItems.getOrNull(heroIndex) ?: return
+        val card = item.card
+        if (card != null && card.type == "episode" && !card.seriesId.isNullOrBlank()) {
+            SeriesDetailActivity.start(this, card.seriesId, card.title, card.image)
+            return
+        }
+        item.poster?.let { openPoster(it) }
     }
 
     /** True while the search screen is the one on the phone. */
@@ -2116,7 +2492,7 @@ class MainActivity : AppCompatActivity() {
         const val SEARCH_PER_KIND = 8
 
         /** The hero: how many titles it rotates through, and how it moves. */
-        const val HERO_ITEMS = 3
+        const val HERO_ITEMS = 4
         const val HERO_INTERVAL_MS = 6_000L
         const val HERO_PAUSE_MS = 8_000L
         const val HERO_FADE_MS = 600L

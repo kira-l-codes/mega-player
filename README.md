@@ -6,14 +6,16 @@ movies and series on your phone.
 Mega Player ships no content and is not affiliated with any provider. You need your own
 subscription: the app asks for the server address, username and password you were given.
 
-## What works today (0.11.0)
+## What works today (0.12.0)
 
 - Several Xtream accounts on one phone: add them with a connection test, switch from the profile
   menu, edit or remove them. Each account keeps its own catalogue, favourites and resume positions.
-- An artwork hero on every home: the channel logo for live, the poster for a movie or a series,
-  the title, one line of meta and a single Play button, with search in its top row. It rotates
-  through the first few Recently added titles with a crossfade and a slow zoom, stops when you touch
-  it, and can be turned off in Settings.
+- A full-bleed artwork hero on every home: the picture runs from the top of the screen and melts
+  into the page at its foot, with the title, the rating in an outlined chip, the year, genre and
+  running time, two lines of synopsis, Play (or Continue, with the time left) and Details over it, a
+  hairline resume bar on its bottom edge and page dots underneath. It turns itself with a slow zoom
+  and a crossfade, can be swiped by hand, holds still while you touch it or scroll, and can be
+  turned off in Settings. A title with no artwork gets a gradient of its own colours instead.
 - A tab opens its Home, and a category is a branch off it. Live, Movies and Series each land on
   their own home rather than on a wall of everything; a category opens its own screen with its name
   and count as the heading, the row you left off in, then that category's titles a page at a time as

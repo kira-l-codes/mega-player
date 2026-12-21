@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.12.0 — 2026-12-21
+
+- The hero is rebuilt to the approved design: the artwork runs full bleed from the top of the
+  screen, under the header, and melts into the page at its foot so there is no visible box edge.
+- Over it, on the reading edge: the title, a row with the rating in an outlined amber chip, the year,
+  the genre and the running time, two lines of the synopsis, then Play and Details. Play carries on
+  from where you stopped and says so, with the time left on the button. Details opens the title's
+  own page. A hairline bar along the hero's bottom edge shows how far in you are, and the page dots
+  sit centred underneath it.
+- No rating means no chip: the line starts with the year.
+- The hero turns itself every seven seconds, with a slow Ken Burns zoom and a crossfade, and the
+  text fades in with each slide. It can also be swiped left and right by hand, and it holds still
+  while a finger is on it or the page is scrolling, picking up again after a swipe or a moment of
+  stillness.
+- What it shows is what is nearest you: what you are in the middle of, then the chart, then the
+  newest titles.
+- A title with no artwork gets a gradient built from its own colours with its title large on it,
+  instead of an empty black box.
+- Arabic: everything mirrored, the text on the reading edge, the resume bar filling from the right,
+  the buttons mirrored, and the facts line isolated so Latin words and Western digits keep their
+  order.
+- The catalogue now keeps each title's rating, year, genre and synopsis, so the hero has its facts
+  the moment the app opens; a movie's genre and running time are read from the panel once and kept.
+
 ## 0.11.0 — 2026-12-21
 
 - The refresh control now opens a menu instead of firing a refresh: the last time the catalogue was
