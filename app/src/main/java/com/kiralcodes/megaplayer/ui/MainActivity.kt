@@ -1103,7 +1103,9 @@ class MainActivity : AppCompatActivity() {
             Section.SERIES -> "episode"
         }
         val seenShows = HashSet<String>()
-        val out = ArrayList<WideCard>(cap)
+        // The full list asks for no limit, which is Int.MAX_VALUE: pre-sizing with that threw
+        // before a single card was added. Pre-size with something sane and let the list grow.
+        val out = ArrayList<WideCard>(minOf(cap, 64))
         for (recent in userData.recents()) {
             if (recent.type != type) continue
             if (section != Section.LIVE && !recent.resumable) continue

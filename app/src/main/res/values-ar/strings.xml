@@ -222,8 +222,8 @@
     <string name="cast">طاقم التمثيل</string>
     <string name="trailer">الإعلان</string>
     <string name="continue_play">متابعة</string>
-    <string name="runtime_hours_minutes">%1$s\u200Fس %2$s\u200Fد</string>
-    <string name="runtime_minutes">%1$sد</string>
+    <string name="runtime_hours_minutes">%1$sh %2$sm</string>
+    <string name="runtime_minutes">%1$sm</string>
     <string name="settings_switch_account">تبديل الحساب</string>
     <string name="settings_appearance">المظهر واللغة</string>
     <string name="settings_storage">التخزين</string>

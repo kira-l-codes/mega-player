@@ -58,11 +58,12 @@ class PlaybackSettingsTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue(PlayerSettings(context).audioPassthrough)
 
+        // The stored default is 15 s, and the row steps on to 30 s from there.
         val seek = activity.findViewById<TextView>(R.id.seekValue)
-        assertEquals("10 s", seek.text.toString())
+        assertEquals("15 s", seek.text.toString())
         activity.findViewById<android.view.View>(R.id.seekRow).performClick()
         shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(15, PlayerSettings(context).seekSeconds)
-        assertEquals("15 s", seek.text.toString())
+        assertEquals(30, PlayerSettings(context).seekSeconds)
+        assertEquals("30 s", seek.text.toString())
     }
 }

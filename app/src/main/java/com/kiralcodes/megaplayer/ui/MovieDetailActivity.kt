@@ -217,6 +217,19 @@ class MovieDetailActivity : AppCompatActivity() {
                 director = found.director,
                 writer = found.writers.joinToString(", ").ifBlank { null }
             )
+            // When the panel sent nothing for the line, the same answer that filled the table
+            // fills it too: year, runtime and genres.
+            if (binding.metaText.text.isNullOrBlank()) {
+                val line = listOfNotNull(
+                    numericDate(found.year)?.takeLast(4),
+                    runtimeLabel(this@MovieDetailActivity, found.runtime),
+                    found.genres.joinToString(", ").ifBlank { null }
+                )
+                if (line.isNotEmpty()) {
+                    binding.metaText.text = line.joinToString(" · ")
+                    binding.metaText.visibility = View.VISIBLE
+                }
+            }
             showTrailer()
         }
     }

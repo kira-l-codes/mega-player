@@ -174,9 +174,9 @@
             android:paddingEnd="18dp"
             android:paddingBottom="4dp"
             android:text="@string/story"
-            android:textAllCaps="true"
-            android:textColor="@color/text_dim"
-            android:textSize="11sp"
+            
+            android:textColor="@color/text"
+            android:textSize="15sp"
             android:textStyle="bold" />
 
         <TextView
@@ -213,9 +213,9 @@
             android:paddingEnd="18dp"
             android:paddingBottom="4dp"
             android:text="@string/cast_label"
-            android:textAllCaps="true"
-            android:textColor="@color/text_dim"
-            android:textSize="11sp"
+            
+            android:textColor="@color/text"
+            android:textSize="15sp"
             android:textStyle="bold"
             android:visibility="gone" />
 
@@ -266,9 +266,9 @@
             android:paddingEnd="18dp"
             android:paddingBottom="6dp"
             android:text="@string/more_like_this"
-            android:textAllCaps="true"
-            android:textColor="@color/text_dim"
-            android:textSize="11sp"
+            
+            android:textColor="@color/text"
+            android:textSize="15sp"
             android:textStyle="bold"
             android:visibility="gone" />
 

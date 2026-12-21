@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.14.1 — 2026-12-21
+
+- Opening the full Continue watching list no longer crashes. The list was pre-sized with an
+  unlimited cap, which threw before a single card was added, so See all closed the app.
+- One heading style on the film and show pages: Story, Cast, Details and More like this all read
+  the same size and weight.
+- A length reads the same in every place and both languages: "2h 46m" in the meta line and in the
+  table, never a different order or a bare minute count.
+- A film or show whose panel sent no year, runtime or genres takes those three for its line from the
+  same source that filled the table below.
+- Episode rows show their own still, the show's backdrop when the episode has none, and close up
+  when there is neither.
+
 ## 0.14.0 — 2026-12-21
 
 - Film and show pages carry the full details layout: backdrop, title, rating chip, Play and Trailer,

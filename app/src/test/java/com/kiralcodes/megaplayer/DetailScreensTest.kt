@@ -64,7 +64,7 @@ class DetailScreensTest {
             {"info":{"plot":"In Japan in the year 1600, Lord Yoshii Toranaga fights for his life as his enemies unite against him.",
                      "cover":"","genre":"Drama, History","releaseDate":"2024-02-27","rating":"8.7","tmdb_id":"126308"},
              "episodes":{"1":[
-               {"id":"101","title":"Anjin","episode_num":1,"season":1,"container_extension":"mp4","info":{"duration":"1h 10m","releasedate":"2024-02-27","plot":"A ship washes ashore near a fishing village, and its lone survivor is taken prisoner by the local lord.","movie_image":""}},
+               {"id":"101","title":"Anjin","episode_num":1,"season":1,"container_extension":"mp4","info":{"duration":"1h 10m","releasedate":"2024-02-27","plot":"A ship washes ashore near a fishing village, and its lone survivor is taken prisoner by the local lord.","movie_image":"STILL"}},
                {"id":"102","title":"Servants of Two Masters","episode_num":2,"season":1,"container_extension":"mp4","info":{"duration":"1h 2m","releasedate":"2024-02-27","plot":"Toranaga weighs whether the Englishman can be trusted, while his rivals move against him."}},
                {"id":"103","title":"Tomorrow Is Tomorrow","episode_num":3,"season":1,"container_extension":"mp4","info":{"duration":"58m","releasedate":"2024-03-05"}},
                {"id":"104","title":"The Eightfold Fence","episode_num":4,"season":1,"container_extension":"mp4","info":{"duration":"1h 1m"}}
@@ -92,15 +92,34 @@ class DetailScreensTest {
         else -> "{}"
     }
 
+    /** Two small pictures on disk, one for an episode still and one for the show's backdrop. */
+    private fun artwork(name: String, color: Int): String {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val file = File(context.filesDir, "$name.png")
+        val bitmap = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(color)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = Color.WHITE; textSize = 36f }
+        canvas.drawText(name, 20f, 100f, paint)
+        FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return "file://" + file.absolutePath
+    }
+
+    private var stillUrl: String = ""
+    private var backdropUrl: String = ""
+
     @Before
     fun setUp() {
+        stillUrl = artwork("still", 0xFF1F3B57.toInt())
+        backdropUrl = artwork("backdrop", 0xFF4A2B12.toInt())
         server = MockWebServer()
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val action = request.requestUrl?.queryParameter("action").orEmpty()
                 val id = request.requestUrl?.queryParameter("vod_id").orEmpty()
-                val answer = if (action == "get_vod_info" && id == "2") body("get_vod_info_empty")
+                var answer = if (action == "get_vod_info" && id == "2") body("get_vod_info_empty")
                 else body(action)
+                answer = answer.replace("STILL", stillUrl).replace("BACKDROP", backdropUrl)
                 return MockResponse().setBody(answer)
             }
         }
@@ -258,12 +277,34 @@ class DetailScreensTest {
         val intent = Intent(ApplicationProvider.getApplicationContext(), SeriesDetailActivity::class.java)
             .putExtra("series_id", "1")
             .putExtra("series_name", "Shogun")
-            .putExtra("series_cover", "")
+            .putExtra("series_cover", backdropUrl)
         val activity = Robolectric.buildActivity(SeriesDetailActivity::class.java, intent)
             .setup().get()
         waitFor { activity.findViewById<View>(R.id.progress).visibility == View.GONE }
         idle(10)
         capture("142-series-details-en", activity.findViewById(R.id.detailRoot))
+    }
+
+    /** The Continue control still sits above the episode list with the details block in place. */
+    @Test
+    fun seriesDetailsWithResume() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        UserDataStore(context, accountId).touch(
+            com.kiralcodes.megaplayer.data.Recent(
+                "episode:102", "episode", "102", "Shogun", "S1 E2", null, "mp4",
+                900_000L, 3_720_000L, System.currentTimeMillis()
+            )
+        )
+        val intent = Intent(context, SeriesDetailActivity::class.java)
+            .putExtra("series_id", "1")
+            .putExtra("series_name", "Shogun")
+            .putExtra("series_cover", backdropUrl)
+        val activity = Robolectric.buildActivity(SeriesDetailActivity::class.java, intent)
+            .setup().get()
+        waitFor { activity.findViewById<View>(R.id.progress).visibility == View.GONE }
+        idle(10)
+        assertTrue(activity.findViewById<View>(R.id.resumeButton).visibility == View.VISIBLE)
+        capture("144-series-details-resume", activity.findViewById(R.id.detailRoot))
     }
 
     /** The panel knows the film by name only; OMDb fills the rest and never overwrites the panel. */

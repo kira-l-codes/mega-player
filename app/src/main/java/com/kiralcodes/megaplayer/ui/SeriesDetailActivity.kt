@@ -238,6 +238,16 @@ class SeriesDetailActivity : AppCompatActivity() {
                 director = found.director,
                 writer = found.writers.joinToString(", ").ifBlank { null }
             )
+            if (binding.metaText.text.isNullOrBlank()) {
+                val line = listOfNotNull(
+                    numericDate(found.year)?.takeLast(4),
+                    found.genres.joinToString(", ").ifBlank { null }
+                )
+                if (line.isNotEmpty()) {
+                    binding.metaText.text = line.joinToString(" · ")
+                    binding.metaText.visibility = View.VISIBLE
+                }
+            }
         }
     }
 
