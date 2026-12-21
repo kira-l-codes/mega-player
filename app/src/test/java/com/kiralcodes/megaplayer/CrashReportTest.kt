@@ -125,7 +125,7 @@ class CrashReportTest {
         assertTrue(report.contains("MpvEngine.event"))
         assertTrue(
             "the report grew past its cap",
-            report.lines().count { it.startsWith("  ") } <= CrashReport.MAX_LOCATIONS
+            report.lines().count { it.startsWith("  ") } <= CrashReport.MAX_APP_LOCATIONS + CrashReport.MAX_OTHER_LOCATIONS
         )
     }
 
