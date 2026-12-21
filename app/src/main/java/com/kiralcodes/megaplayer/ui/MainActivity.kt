@@ -41,6 +41,8 @@ import com.kiralcodes.megaplayer.data.TrendRead
 import com.kiralcodes.megaplayer.data.TrendReader
 import com.kiralcodes.megaplayer.data.TrendSource
 import com.kiralcodes.megaplayer.data.TrendStore
+import com.kiralcodes.megaplayer.data.TrendingStore
+import com.kiralcodes.megaplayer.data.WatchTitle
 import com.kiralcodes.megaplayer.data.UserDataStore
 import coil.load
 import kotlin.math.abs
@@ -104,6 +106,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var api: XtreamApi
     private lateinit var userData: UserDataStore
     private lateinit var trendStore: TrendStore
+    private lateinit var trendingStore: TrendingStore
+    private val trendRows = LinkedHashMap<String, TrendRow>()
+    private var trendingAsked = false
+    private val trendingLanguage by lazy { TrendingFeed.language(this) }
 
     /** The chart, filtered to this catalogue, split by kind. Empty until it has been read. */
     private var movieTrends: List<TrendCard> = emptyList()
@@ -156,6 +162,7 @@ class MainActivity : AppCompatActivity() {
         api = XtreamApi(account.server, account.username, account.password)
         userData = UserDataStore(this, account.id)
         trendStore = TrendStore(this, account.id)
+        trendingStore = TrendingStore(this, account.id)
         catalogue = CatalogueStore(this)
         accountKey = catalogue.accountKey(account.server, account.username)
 
@@ -172,7 +179,14 @@ class MainActivity : AppCompatActivity() {
                 if (trend != null) openTrend(trend) else openPoster(poster)
             },
             onResume = { card -> openWide(card) },
-            onSeeAll = { key -> seeAll = key; render() },
+            onSeeAll = { key ->
+                if (key.startsWith(SEE_ALL_TRENDING)) {
+                    TrendingActivity.start(this)
+                } else {
+                    seeAll = key
+                    render()
+                }
+            },
             onBack = {
                 if (pinned != null) pinned = null else seeAll = null
                 render()
@@ -533,6 +547,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun pickCategory(category: Category) {
+        if (category.id == PIN_TREND) {
+            TrendingActivity.start(this)
+            return
+        }
         if (category.id.startsWith(PIN_PREFIX)) {
             saveScroll()
             pinned = category.id
@@ -749,6 +767,7 @@ class MainActivity : AppCompatActivity() {
 
     /** The drawer's own four rows: what he saved, what is trending, what is new, what he watched. */
     private fun pinnedRows(): List<Category> = listOf(
+        Category(PIN_TREND, getString(R.string.pin_trend)),
         Category(PIN_FAVOURITES, getString(R.string.pin_favourites)),
         Category(PIN_WATCHED, getString(R.string.pin_watched))
     )
@@ -1390,31 +1409,7 @@ class MainActivity : AppCompatActivity() {
 
         addWatchedRow(tab, out)
 
-        if (section != Section.LIVE) {
-            val isSeries = section == Section.SERIES
-            val trends = if (isSeries) seriesTrends else movieTrends
-            val status = trendStore.status(isSeries)
-            // The row is never left out: with posters when it has them, and with a line saying
-            // what is happening when it does not. An empty row and a broken row look the same,
-            // and one of them is a bug.
-            out.add(HomeItem.Header(getString(R.string.trend_now), null))
-            when {
-                trends.isNotEmpty() -> out.add(
-                    HomeItem.PosterRow(trends.take(TREND_CAP).map { it.poster })
-                )
-
-                trendsReading.contains(isSeries) ->
-                    out.add(HomeItem.Note(getString(R.string.trend_reading)))
-
-                status.read == TrendRead.FAILED ->
-                    out.add(HomeItem.Note(trendFailedText(status.reason), trendRetryKey(isSeries)))
-
-                status.read == TrendRead.OK ->
-                    out.add(HomeItem.Note(getString(R.string.trend_none_match)))
-
-                else -> out.add(HomeItem.Note(getString(R.string.trend_reading)))
-            }
-        }
+        if (section == Section.MOVIES) addTrendingRows(out)
 
         if (section == Section.LIVE) {
             val recent = liveRecentlyAdded(tab)
@@ -1494,6 +1489,68 @@ class MainActivity : AppCompatActivity() {
                 setTrends(isSeries, cards)
             }
             render()
+        }
+    }
+
+    /**
+     * The section: one heading, then each provider's list with five posters and the line that says
+     * how many of that list's titles his catalogue holds. A list with nothing he can open is left
+     * out rather than drawn empty.
+     */
+    private fun addTrendingRows(out: MutableList<HomeItem>) {
+        if (trendRows.isEmpty()) {
+            if (!trendingAsked) loadTrending()
+            return
+        }
+        val ready = TREND_PROVIDERS.mapNotNull { provider ->
+            val row = trendRows[provider.key] ?: return@mapNotNull null
+            if (row.items.isEmpty()) return@mapNotNull null
+            provider to row
+        }
+        if (ready.isEmpty()) return
+        out.add(HomeItem.Header(getString(R.string.trending_section), SEE_ALL_TRENDING))
+        for ((provider, row) in ready) {
+            out.add(
+                HomeItem.Header(
+                    getString(provider.labelRes),
+                    SEE_ALL_TRENDING + ":" + provider.key,
+                    chevron = true
+                )
+            )
+            out.add(HomeItem.PosterStrip(row.items.take(TREND_ROW_CAP)))
+            out.add(HomeItem.Note(getString(R.string.trending_count, row.items.size, row.returned)))
+        }
+    }
+
+    /**
+     * What is stored draws first and the day's lists replace it as they arrive, one request per
+     * provider, so a provider that is slow or refusing costs its own row and nothing else.
+     */
+    private fun loadTrending() {
+        if (trendingAsked) return
+        trendingAsked = true
+        lifecycleScope.launch {
+            val shelf = withContext(Dispatchers.IO) {
+                TrendingFeed.catalogue(this@MainActivity, accountKey)
+            }
+            for (provider in TREND_PROVIDERS) {
+                val saved = trendingStore.entries(provider.key, trendingLanguage)
+                if (saved.isNotEmpty()) {
+                    trendRows[provider.key] = withContext(Dispatchers.Default) {
+                        matchTrends(saved, shelf)
+                    }
+                }
+            }
+            render()
+            for (provider in TREND_PROVIDERS) {
+                launch {
+                    val titles = TrendingFeed.row(trendingStore, provider, trendingLanguage)
+                    trendRows[provider.key] = withContext(Dispatchers.Default) {
+                        matchTrends(titles, shelf)
+                    }
+                    render()
+                }
+            }
         }
     }
 
@@ -2550,6 +2607,8 @@ class MainActivity : AppCompatActivity() {
         const val PIN_PREFIX = "#"
         const val PIN_FAVOURITES = "#favourites"
         const val PIN_TREND = "#trend"
+        const val SEE_ALL_TRENDING = "trend"
+        const val TREND_ROW_CAP = 5
         const val PIN_RECENT = "#recent"
         const val PIN_WATCHED = "#watched"
         private const val TREND_CAP = 20

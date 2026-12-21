@@ -1,13 +1,17 @@
 package com.kiralcodes.megaplayer.ui
 
+import android.graphics.Outline
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.kiralcodes.megaplayer.R
 import com.kiralcodes.megaplayer.data.LiveChannel
+import coil.load
 import com.kiralcodes.megaplayer.databinding.ItemChannelBinding
 
 /**
@@ -19,12 +23,17 @@ sealed class HomeItem {
     data class Header(
         val title: String,
         val seeAllKey: String?,
-        val count: Int? = null
+        val count: Int? = null,
+        /** A row whose own line of posters is the way in: one chevron, no words. */
+        val chevron: Boolean = false
     ) : HomeItem()
     data class Back(val title: String) : HomeItem()
     data class Resumes(val items: List<WideCard>) : HomeItem()
     data class ResumeCell(val card: WideCard) : HomeItem()
     data class PosterRow(val items: List<PosterItem>) : HomeItem()
+
+    /** The section's row: artwork only, small enough that five fit across a phone. */
+    data class PosterStrip(val items: List<PosterItem>) : HomeItem()
     data class ChannelLine(val channel: LiveChannel) : HomeItem()
     data class PosterCell(val poster: PosterItem) : HomeItem()
 
@@ -74,6 +83,7 @@ class HomeAdapter(
         is HomeItem.Resumes -> TYPE_RESUME_ROW
         is HomeItem.ResumeCell -> TYPE_RESUME_CELL
         is HomeItem.PosterRow -> TYPE_POSTER_ROW
+        is HomeItem.PosterStrip -> TYPE_POSTER_STRIP
         is HomeItem.ChannelLine -> TYPE_CHANNEL
         is HomeItem.PosterCell -> TYPE_POSTER
         is HomeItem.Note -> TYPE_NOTE
@@ -86,6 +96,7 @@ class HomeAdapter(
             TYPE_BACK -> BackHolder(inflater.inflate(R.layout.item_seeall_back, parent, false))
             TYPE_RESUME_ROW -> ResumeRowHolder(inflater.inflate(R.layout.item_row, parent, false))
             TYPE_POSTER_ROW -> PosterRowHolder(inflater.inflate(R.layout.item_row, parent, false))
+            TYPE_POSTER_STRIP -> StripHolder(inflater.inflate(R.layout.item_row, parent, false))
             TYPE_RESUME_CELL -> CellHolder(inflater.inflate(R.layout.item_resume_card, parent, false))
             TYPE_CHANNEL -> ChannelHolder(ItemChannelBinding.inflate(inflater, parent, false))
             TYPE_NOTE -> NoteHolder(inflater.inflate(R.layout.item_note, parent, false))
@@ -99,6 +110,7 @@ class HomeAdapter(
             is HomeItem.Back -> (holder as BackHolder).bind(item)
             is HomeItem.Resumes -> (holder as ResumeRowHolder).bind(item.items)
             is HomeItem.PosterRow -> (holder as PosterRowHolder).bind(item.items)
+            is HomeItem.PosterStrip -> (holder as StripHolder).bind(item.items)
             is HomeItem.ResumeCell -> (holder as CellHolder).bindResume(item.card)
             is HomeItem.ChannelLine -> (holder as ChannelHolder).bind(item.channel)
             is HomeItem.PosterCell -> (holder as CellHolder).bindPoster(item.poster)
@@ -127,6 +139,15 @@ class HomeAdapter(
                 key == null -> {
                     seeAll.visibility = View.GONE
                     seeAll.setOnClickListener(null)
+                }
+
+                item.chevron -> {
+                    seeAll.visibility = View.VISIBLE
+                    seeAll.text = "\u203A"
+                    seeAll.setTextColor(itemView.context.getColor(R.color.text_dim))
+                    seeAll.textSize = 18f
+                    seeAll.isClickable = true
+                    seeAll.setOnClickListener { onSeeAll(key) }
                 }
 
                 else -> {
@@ -158,6 +179,65 @@ class HomeAdapter(
         }
 
         fun bind(items: List<WideCard>) = adapter.setItems(items)
+    }
+
+    private inner class StripHolder(view: View) : RecyclerView.ViewHolder(view) {
+        private val adapter = StripAdapter()
+        private val list: RecyclerView = view.findViewById(R.id.rowRecycler)
+
+        init {
+            list.layoutManager = LinearLayoutManager(view.context, RecyclerView.HORIZONTAL, false)
+            list.adapter = adapter
+            val pad = (16 * view.context.resources.displayMetrics.density).toInt()
+            list.setPadding(pad, 0, pad, 0)
+            list.clipToPadding = false
+        }
+
+        fun bind(items: List<PosterItem>) = adapter.setItems(items)
+    }
+
+    /** A section poster carries artwork alone: the row's name is its heading, not a caption. */
+    private inner class StripAdapter : RecyclerView.Adapter<StripAdapter.Cell>() {
+        private val items = ArrayList<PosterItem>()
+
+        fun setItems(list: List<PosterItem>) {
+            items.clear()
+            items.addAll(list)
+            notifyDataSetChanged()
+        }
+
+        override fun getItemCount(): Int = items.size
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Cell {
+            val density = parent.context.resources.displayMetrics.density
+            val image = ImageView(parent.context)
+            image.layoutParams = RecyclerView.LayoutParams(
+                (58 * density).toInt(),
+                (87 * density).toInt()
+            )
+            image.scaleType = ImageView.ScaleType.CENTER_CROP
+            image.setBackgroundResource(R.drawable.bg_card)
+            image.clipToOutline = true
+            val radius = 8 * density
+            image.outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(v: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, v.width, v.height, radius)
+                }
+            }
+            return Cell(image)
+        }
+
+        override fun onBindViewHolder(holder: Cell, position: Int) {
+            val poster = items[position]
+            val cell = holder.itemView
+            val density = cell.context.resources.displayMetrics.density
+            (cell.layoutParams as? RecyclerView.LayoutParams)?.marginEnd = (8 * density).toInt()
+            (cell as ImageView).load(poster.image) { crossfade(true) }
+            cell.contentDescription = poster.title
+            cell.setOnClickListener { onPoster(poster) }
+        }
+
+        inner class Cell(view: View) : RecyclerView.ViewHolder(view)
     }
 
     private inner class PosterRowHolder(view: View) : RecyclerView.ViewHolder(view) {
@@ -213,6 +293,7 @@ class HomeAdapter(
         private const val TYPE_HEADER = 0
         private const val TYPE_BACK = 1
         private const val TYPE_RESUME_ROW = 2
+        private const val TYPE_POSTER_STRIP = 9
         private const val TYPE_POSTER_ROW = 3
         private const val TYPE_CHANNEL = 4
         private const val TYPE_POSTER = 5

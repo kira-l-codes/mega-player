@@ -318,4 +318,14 @@
     <string name="player_channels_now">الآن</string>
     <string name="player_channel_row">القناة %1$d، %2$s</string>
     <string name="player_channel_row_current">القناة %1$d، %2$s، قيد التشغيل الآن</string>
+    <string name="trending_section">الأكثر رواجًا الآن</string>
+    <string name="trending_count">%1$d من %2$d عندك</string>
+    <string name="trending_row_week">هذا الأسبوع</string>
+    <string name="trending_row_netflix">نتفليكس</string>
+    <string name="trending_row_prime">برايم فيديو</string>
+    <string name="trending_row_disney">ديزني+</string>
+    <string name="trending_row_shahid">شاهد VIP</string>
+    <string name="trending_row_osn">أو إس إن+</string>
+    <string name="trending_row_hbomax">إتش بي أو ماكس (US)</string>
+    <string name="trending_row_appletv">أبل تي في</string>
 </resources>

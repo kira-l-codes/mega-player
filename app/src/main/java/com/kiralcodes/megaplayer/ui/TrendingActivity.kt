@@ -1,0 +1,137 @@
+package com.kiralcodes.megaplayer.ui
+
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.view.View
+import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.kiralcodes.megaplayer.R
+import com.kiralcodes.megaplayer.data.AccountStore
+import com.kiralcodes.megaplayer.data.TrendProvider
+import com.kiralcodes.megaplayer.data.TrendingStore
+import com.kiralcodes.megaplayer.data.UserDataStore
+import com.kiralcodes.megaplayer.data.WatchTitle
+import com.kiralcodes.megaplayer.databinding.ActivityTrendingBinding
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * The whole section, on its own screen: every provider's list, in the order the section draws them,
+ * each one only showing titles his own catalogue holds. A provider whose list is empty or cannot be
+ * read is left out entirely - an empty heading would only say that something went wrong.
+ */
+class TrendingActivity : AppCompatActivity() {
+
+    companion object {
+        fun start(context: Context) {
+            context.startActivity(Intent(context, TrendingActivity::class.java))
+        }
+    }
+
+    private lateinit var binding: ActivityTrendingBinding
+    private lateinit var adapter: HomeAdapter
+    private lateinit var store: TrendingStore
+    private lateinit var userData: UserDataStore
+
+    private val accountId: String by lazy { AccountStore(this).active()?.id.orEmpty() }
+    private val language: String by lazy { TrendingFeed.language(this) }
+    private val rows = LinkedHashMap<String, TrendRow>()
+    private val lists = LinkedHashMap<String, List<WatchTitle>>()
+    private var catalogue: List<PosterItem> = emptyList()
+    private var loaded = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        binding = ActivityTrendingBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        store = TrendingStore(this, accountId)
+        userData = UserDataStore(this, accountId)
+
+        adapter = HomeAdapter(
+            onChannel = {},
+            onPoster = { poster -> openPoster(poster) },
+            onResume = {},
+            onSeeAll = {},
+            onBack = { finish() },
+            isFavourite = { key -> userData.isFavourite(key) },
+            onFavourite = { key -> userData.toggleFavourite(key); render() },
+            onNote = {}
+        )
+        binding.contentRecycler.layoutManager = LinearLayoutManager(this)
+        binding.contentRecycler.adapter = adapter
+        binding.backButton.setOnClickListener { finish() }
+
+        binding.progress.visibility = View.VISIBLE
+        lifecycleScope.launch {
+            catalogue = withContext(Dispatchers.IO) {
+                TrendingFeed.catalogue(this@TrendingActivity, accountId)
+            }
+            // What was read yesterday draws at once; today's lists replace it as they arrive.
+            val saved = TREND_PROVIDERS.associate { provider ->
+                provider.key to store.entries(provider.key, language)
+            }
+            apply(saved)
+            loaded = true
+            binding.progress.visibility = View.GONE
+            render()
+            refresh()
+        }
+    }
+
+    private fun refresh() {
+        for (provider in TREND_PROVIDERS) {
+            lifecycleScope.launch {
+                val titles = TrendingFeed.row(store, provider, language)
+                lists[provider.key] = titles
+                rows[provider.key] = withContext(Dispatchers.Default) {
+                    matchTrends(titles, catalogue)
+                }
+                render()
+            }
+        }
+    }
+
+    private fun apply(saved: Map<String, List<WatchTitle>>) {
+        for ((key, titles) in saved) {
+            if (titles.isEmpty()) continue
+            lists[key] = titles
+            rows[key] = matchTrends(titles, catalogue)
+        }
+    }
+
+    private fun render() {
+        val items = ArrayList<HomeItem>()
+        for (provider in TREND_PROVIDERS) {
+            val row = rows[provider.key] ?: continue
+            if (row.items.isEmpty()) continue
+            items.add(HomeItem.Header(getString(provider.labelRes), null))
+            items.add(HomeItem.PosterRow(row.items))
+            items.add(HomeItem.Note(getString(R.string.trending_count, row.items.size, row.returned)))
+        }
+        if (items.isEmpty() && loaded) {
+            items.add(HomeItem.Note(getString(R.string.trend_none_match)))
+        }
+        adapter.submit(items)
+    }
+
+    private fun openPoster(poster: PosterItem) {
+        if (poster.isSeries) {
+            SeriesDetailActivity.start(this, poster.id, poster.title, poster.image)
+        } else {
+            MovieDetailActivity.start(
+                this,
+                poster.id,
+                poster.title,
+                poster.image,
+                poster.subtitle,
+                poster.categoryId,
+                poster.ext
+            )
+        }
+    }
+}

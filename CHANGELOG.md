@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.14.4 — 2026-12-21
+
+- Trending Now: eight lists in one section on Movies, in this order - Trending this week, Netflix,
+  Prime Video, Disney+, Shahid VIP, OSN+, HBO Max (US), Apple TV. Five posters per row, the row's
+  name above them, and one quiet line under them that says how many of that list's titles your own
+  catalogue holds ("6 of 8 in your catalogue").
+- A title becomes a card only when the catalogue holds it: the name is matched after decoration is
+  stripped, in English and in Arabic, and the year has to agree within one. A list with nothing you
+  can open is left out rather than drawn empty, and a list that cannot be read today costs its own
+  row and nothing else.
+- Each list is kept a day and refreshed in the background, so the section is on the screen before
+  the network answers.
+- The single Apple chart row that sat on Movies and Series is gone: Apple TV is one row inside the
+  section now, in the order above.
+- The drawer's Trending Now opens the whole section on its own screen.
+
 ## 0.14.3 — 2026-12-21
 
 - A length reads in the same order in every place and both languages. The meta line on a film or

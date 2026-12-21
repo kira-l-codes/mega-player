@@ -24,7 +24,7 @@
     <string name="trend_choose">Choose which one to open · %1$s</string>
     <string name="trend_reading">Reading today\'s chart…</string>
     <string name="pin_favourites">Favorites List</string>
-    <string name="pin_trend">Trend Now</string>
+    <string name="pin_trend">Trending Now</string>
     <string name="pin_recent">Recently Added</string>
     <string name="pin_watched">Recently Watched</string>
     <string name="pin_favourites_empty">Nothing here yet. Tap the heart on a title or a channel to keep it here.</string>
@@ -293,4 +293,14 @@
     <string name="player_channels_now">Now</string>
     <string name="player_channel_row">Channel %1$d, %2$s</string>
     <string name="player_channel_row_current">Channel %1$d, %2$s, playing now</string>
+    <string name="trending_section">Trending Now</string>
+    <string name="trending_count">%1$d of %2$d in your catalogue</string>
+    <string name="trending_row_week">Trending this week</string>
+    <string name="trending_row_netflix">Netflix</string>
+    <string name="trending_row_prime">Prime Video</string>
+    <string name="trending_row_disney">Disney+</string>
+    <string name="trending_row_shahid">Shahid VIP</string>
+    <string name="trending_row_osn">OSN+</string>
+    <string name="trending_row_hbomax">HBO Max (US)</string>
+    <string name="trending_row_appletv">Apple TV</string>
 </resources>
