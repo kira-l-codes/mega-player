@@ -128,6 +128,13 @@ internal fun bindResumeCard(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         )).also { it.width = ViewGroup.LayoutParams.MATCH_PARENT }
+        // One shape for every card in a full width list: a 16:9 box, cropped to fill, so a wide
+        // still and a tall poster read as the same card instead of two different ones.
+        val box = view.findViewById<View>(R.id.imageBox)
+        if (box != null) {
+            val width = view.resources.displayMetrics.widthPixels
+            box.layoutParams = box.layoutParams.also { it.height = width * 9 / 16 }
+        }
     }
     view.setOnClickListener { onClick(card) }
 }

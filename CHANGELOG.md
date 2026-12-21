@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.9.0 — 2026-12-21
+
+- A category strip across the top of every browse screen: one line of the drawer's own sections,
+  the one he is in as an amber pill, the rest as outlines. A section is now one tap from the screen
+  he is on; the drawer keeps the search and the full list.
+- All is his own screen, not the library: Continue watching, Trending on Apple TV, Recently added,
+  Recently watched and the best rated. The per-category shelves are gone from it, because the strip
+  is now the way into a category and the first screen should not be the whole catalogue.
+- The app opens where he left off: the last tab and the last category are kept per account, and the
+  saved catalogue is what it opens from. Nothing waits on the network.
+- Recently Added is a window again: the newest titles only, capped at sixty, and the drawer's count
+  says that number instead of the size of the catalogue.
+- A row's own list (Continue watching, Favorites List, Trend Now, and the rest) loses the dead black
+  block above it, carries one heading instead of the same words twice, and every card in it is the
+  same 16:9 crop.
+- The line under a card in those lists takes the same edge as its title in Arabic.
+
 ## 0.8.1 — 2026-12-21
 
 - The line under a poster sits on the same edge as the title. In Arabic the title took the reading

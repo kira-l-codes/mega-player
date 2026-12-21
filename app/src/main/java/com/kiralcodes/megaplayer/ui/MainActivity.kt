@@ -112,6 +112,7 @@ class MainActivity : AppCompatActivity() {
     private var featuredChannel: LiveChannel? = null
     private var featuredPoster: PosterItem? = null
     private lateinit var drawerAdapter: DrawerCategoryAdapter
+    private lateinit var chipAdapter: CategoryChipAdapter
     private var accountKey: String = ""
 
     private val tabs = HashMap<Section, Tab>()
@@ -196,6 +197,12 @@ class MainActivity : AppCompatActivity() {
         }
         binding.drawerRecycler.layoutManager = LinearLayoutManager(this)
         binding.drawerRecycler.adapter = drawerAdapter
+        chipAdapter = CategoryChipAdapter { category ->
+            pickCategory(category)
+        }
+        binding.categoryStrip.layoutManager =
+            LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
+        binding.categoryStrip.adapter = chipAdapter
         binding.drawerSearch.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
@@ -275,7 +282,7 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        showSection(Section.LIVE)
+        showSection(lastSection())
         UpdateChecker.check(this, announceWhenCurrent = false)
     }
 
@@ -494,6 +501,7 @@ class MainActivity : AppCompatActivity() {
         section = next
         seeAll = null
         pinned = null
+        rememberLast()
         query = ""
         binding.searchField.setText("")
         binding.searchClear.visibility = View.GONE
@@ -533,6 +541,7 @@ class MainActivity : AppCompatActivity() {
         }
         pinned = null
         val tab = tabs.getOrPut(section) { Tab() }
+        rememberLast()
         saveScroll()
         tab.selected = category.id.ifBlank { null }
         seeAll = null
@@ -633,7 +642,7 @@ class MainActivity : AppCompatActivity() {
         val recent = when {
             tab == null -> 0
             section == Section.LIVE -> liveRecentlyAdded(tab, Int.MAX_VALUE).size
-            else -> recentlyAdded(tab, Int.MAX_VALUE).size
+            else -> recentlyAdded(tab, RECENT_WINDOW).size
         }
         return mapOf(
             PIN_FAVOURITES to userData.favourites().size,
@@ -715,6 +724,8 @@ class MainActivity : AppCompatActivity() {
         loadJob?.cancel()
         val token = ++requestId
         shown = PAGE_SIZE
+        val tab = tabs.getOrPut(target) { Tab() }
+        if (tab.selected == null && target == section) tab.selected = savedCategory()
 
         if (catalogue.exists(accountKey, target.name)) {
             loadJob = lifecycleScope.launch {
@@ -1078,7 +1089,7 @@ class MainActivity : AppCompatActivity() {
                 val recent = if (section == Section.LIVE) {
                     liveRecentlyAdded(tab, Int.MAX_VALUE)
                 } else {
-                    recentlyAdded(tab, Int.MAX_VALUE).map { poster ->
+                    recentlyAdded(tab, RECENT_WINDOW).map { poster ->
                         WideCard(
                             type = if (poster.isSeries) "series" else "movie",
                             id = poster.id,
@@ -1258,12 +1269,14 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Browsing without a category picked reads as shelves, one per category, each with the
-        // count beside it: the same idea as the drawer, laid out where the posters are.
+        // All is his own screen: what he played, what is trending, what is new, what he watched and
+        // the best rated. The catalogue's own categories are a tap away in the strip above, which is
+        // where a section is opened from now, so the first screen is never the whole library.
         if (section != Section.LIVE && (tab.selected ?: ALL) == ALL) {
-            shelves(tab).forEach { (name, items) ->
-                out.add(HomeItem.Header(name, null, items.size))
-                out.add(HomeItem.PosterRow(items.take(SHELF_CAP)))
+            val watched = watchedCards()
+            if (watched.isNotEmpty()) {
+                out.add(HomeItem.Header(getString(R.string.pin_watched), null, watched.size))
+                out.add(HomeItem.Resumes(watched.take(ROW_CAP)))
             }
             return out
         }
@@ -1344,11 +1357,73 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * A row's own list has no title of its own to show above it, so the artwork hero folds down to
+     * the top bar: no black block where a picture would be, and the row's heading is the only
+     * heading on the screen.
+     */
+    private fun applyHeroMode() {
+        val compact = seeAll != null || pinned != null
+        val height = if (compact) {
+            (56 * resources.displayMetrics.density).toInt() + statusBarHeight()
+        } else {
+            resources.getDimensionPixelSize(R.dimen.hero_height)
+        }
+        binding.hero.layoutParams = binding.hero.layoutParams.also { it.height = height }
+        // The row's own heading is the back row under the top bar, so the big title would be the
+        // same words twice.
+        binding.headerTitle.visibility = if (compact) View.GONE else View.VISIBLE
+        if (!compact) return
+        binding.heroArt.visibility = View.GONE
+        binding.heroArtNext.visibility = View.GONE
+        binding.heroLogo.visibility = View.GONE
+        binding.heroScrim.visibility = View.GONE
+        binding.heroMeta.visibility = View.GONE
+        binding.heroDots.visibility = View.GONE
+        binding.playButton.visibility = View.GONE
+    }
+
+    /**
+     * The strip mirrors the drawer's categories on the screen itself: one line, the section he is
+     * in as an amber pill, the rest as outlines. It stays out of the way while searching, and on a
+     * screen that already is one row's own list.
+     */
+    private fun showCategoryStrip(tab: Tab) {
+        val show = !searchOpen && seeAll == null && pinned == null && tab.categories.isNotEmpty()
+        binding.categoryStrip.visibility = if (show) View.VISIBLE else View.GONE
+        if (!show) return
+        val chips = listOf(Category("", getString(R.string.all_categories))) + tab.categories
+        chipAdapter.submit(chips, tab.selected ?: "")
+        val selected = chipAdapter.selectedPosition()
+        if (selected > 0) binding.categoryStrip.scrollToPosition(selected)
+    }
+
+    /** The tab he was last on, from the phone; Live when there is nothing saved. */
+    private fun lastSection(): Section {
+        val name = lastPrefs().getString("section_" + accountKey, null) ?: return Section.LIVE
+        return Section.values().firstOrNull { it.name == name } ?: Section.LIVE
+    }
+
+    private fun lastPrefs() = getSharedPreferences("mega_last", MODE_PRIVATE)
+
+    /** Remembers the tab and the category, so the next launch opens where he left off. */
+    private fun rememberLast() {
+        lastPrefs().edit()
+            .putString("section_" + accountKey, section.name)
+            .putString("category_" + accountKey, tabs[section]?.selected.orEmpty())
+            .apply()
+    }
+
+    /** The category he was in last time on this tab, applied when its catalogue arrives. */
+    private fun savedCategory(): String? =
+        lastPrefs().getString("category_" + accountKey, null)?.takeIf { it.isNotBlank() }
+
     private fun render() {
         val tab = tabs[section] ?: return
         if (!tab.loaded) return
         binding.progress.visibility = View.GONE
         bindHero(tab)
+        applyHeroMode()
         binding.sortButton.visibility =
             if (searchOpen || section == Section.LIVE || query.isNotEmpty() || seeAll != null ||
                 pinned != null
@@ -1358,6 +1433,7 @@ class MainActivity : AppCompatActivity() {
                 View.VISIBLE
             }
         binding.sortButton.text = sortLabel(tab.sort)
+        showCategoryStrip(tab)
 
         val items = buildItems(tab)
         homeAdapter.submit(items)
@@ -1911,6 +1987,7 @@ class MainActivity : AppCompatActivity() {
         const val PIN_WATCHED = "#watched"
         private const val TREND_CAP = 20
         private const val SHELF_CAP = 20
+        private const val RECENT_WINDOW = 60
         private const val SHELF_MIN = 4
         private const val MAX_SHELVES = 12
         const val ROW_RECENT = "recent"

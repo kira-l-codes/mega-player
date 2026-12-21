@@ -309,6 +309,109 @@ class DrawerPinnedTest {
         capture(activity, "84-trend-failure-line")
     }
 
+    private fun openContinueWatching(activity: MainActivity, content: RecyclerView) {
+        waitFor("the continue watching row") {
+            items(content).any { it is HomeItem.Resumes }
+        }
+        val header = items(content).indexOfFirst {
+            it is HomeItem.Header && it.seeAllKey == "continue"
+        }
+        if (header < 0) fail("no continue watching header")
+        layout(content)
+        val seeAll = content.findViewHolderForAdapterPosition(header)
+            ?.itemView?.findViewById<TextView>(R.id.seeAll)
+        seeAll?.performClick()
+        idle()
+        waitFor("the continue watching list") {
+            items(content).firstOrNull() is HomeItem.Back
+        }
+    }
+
+    private fun seedWatching(activity: MainActivity) {
+        val account = AccountStore(ApplicationProvider.getApplicationContext()).active()!!
+        val user = UserDataStore(activity, account.id)
+        val now = System.currentTimeMillis()
+        user.touch(
+            Recent(
+                key = "movie:1", type = "movie", id = "1", title = "Dune", subtitle = "2021",
+                image = null, ext = "mp4", positionMs = 60_000, durationMs = 600_000,
+                updatedAt = now
+            )
+        )
+        user.touch(
+            Recent(
+                key = "movie:2", type = "movie", id = "2", title = "Shelter", subtitle = "2021",
+                image = null, ext = "mp4", positionMs = 120_000, durationMs = 600_000,
+                updatedAt = now - 1000
+            )
+        )
+        user.touch(
+            Recent(
+                key = "movie:3", type = "movie", id = "3", title = "The Rainmaker",
+                subtitle = "2021", image = null, ext = "mp4", positionMs = 30_000,
+                durationMs = 600_000, updatedAt = now - 2000
+            )
+        )
+    }
+
+    @Test
+    fun captureHomeWithStrip() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val content = activity.findViewById<RecyclerView>(R.id.contentRecycler)
+        seedWatching(activity)
+        activity.findViewById<BottomNavigationView>(R.id.bottomNav).selectedItemId = R.id.tab_movies
+        waitForTrendRow(activity, content)
+        capture(activity, "91-home-strip")
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w360dp-h800dp-xhdpi")
+    fun captureHomeWithStripArabic() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val content = activity.findViewById<RecyclerView>(R.id.contentRecycler)
+        seedWatching(activity)
+        activity.findViewById<BottomNavigationView>(R.id.bottomNav).selectedItemId = R.id.tab_movies
+        waitForTrendRow(activity, content)
+        capture(activity, "92-home-strip-ar")
+    }
+
+    @Test
+    fun captureContinueWatching() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val content = activity.findViewById<RecyclerView>(R.id.contentRecycler)
+        seedWatching(activity)
+        activity.findViewById<BottomNavigationView>(R.id.bottomNav).selectedItemId = R.id.tab_movies
+        waitFor("the movies catalogue") { items(content).any { it is HomeItem.Resumes } }
+        openContinueWatching(activity, content)
+        capture(activity, "93-continue-watching")
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w360dp-h800dp-xhdpi")
+    fun captureContinueWatchingArabic() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val content = activity.findViewById<RecyclerView>(R.id.contentRecycler)
+        seedWatching(activity)
+        activity.findViewById<BottomNavigationView>(R.id.bottomNav).selectedItemId = R.id.tab_movies
+        waitFor("the movies catalogue") { items(content).any { it is HomeItem.Resumes } }
+        openContinueWatching(activity, content)
+        capture(activity, "94-continue-watching-ar")
+    }
+
+    @Test
+    fun captureCategoryStripSection() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val content = activity.findViewById<RecyclerView>(R.id.contentRecycler)
+        activity.findViewById<BottomNavigationView>(R.id.bottomNav).selectedItemId = R.id.tab_movies
+        waitForTrendRow(activity, content)
+        val strip = activity.findViewById<RecyclerView>(R.id.categoryStrip)
+        layout(strip, 720, 120)
+        strip.findViewHolderForAdapterPosition(1)?.itemView?.performClick()
+        idle()
+        waitFor("the category list") { items(content).any { it is HomeItem.PosterCell } }
+        capture(activity, "95-category-from-strip")
+    }
+
     @Test
     fun theFourRowsSitAboveAllWithTheirOwnCounts() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()

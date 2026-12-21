@@ -11,6 +11,7 @@
     android:paddingBottom="4dp">
 
     <FrameLayout
+        android:id="@+id/imageBox"
         android:layout_width="match_parent"
         android:layout_height="174dp"
         android:background="@drawable/bg_resume_card">
@@ -52,6 +53,8 @@
         android:layout_marginTop="6dp"
         android:ellipsize="end"
         android:maxLines="2"
+        android:textAlignment="viewStart"
+        android:textDirection="locale"
         android:textColor="@color/text"
         android:textSize="11sp" />
 
@@ -61,6 +64,8 @@
         android:layout_height="wrap_content"
         android:ellipsize="end"
         android:maxLines="1"
+        android:textAlignment="viewStart"
+        android:textDirection="locale"
         android:textColor="@color/text_dim"
         android:textSize="10sp" />
 </LinearLayout>
