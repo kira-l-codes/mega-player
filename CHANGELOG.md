@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.14.14 — 2026-12-22
+
+- Home: the artwork is the list's first item now, so it scrolls away with the rows instead of
+  collapsing in place. The bar takes the top the moment its bottom edge leaves the screen, has a
+  solid background and a short fade beneath it, and nothing about the list's layout changes on the
+  crossing.
+- The details pages scroll the same way: the backdrop is part of the page, and the bar carries the
+  show or film name.
+- Search opened from the bar shows the field instead of an empty screen. The bar was left up by the
+  scroll he opened the search from and it sat over the field.
+- Trending Now is on the Series tab as well as Movies: shows on one, films on the other. The
+  drawer's Trending screen still shows the whole chart.
+
 ## 0.14.13 — 2026-12-21
 
 - Episode rows: the panel carries no episode name, only its code, so the name now comes from OMDb

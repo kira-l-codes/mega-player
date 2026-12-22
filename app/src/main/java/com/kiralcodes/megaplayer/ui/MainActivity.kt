@@ -1595,7 +1595,9 @@ class MainActivity : AppCompatActivity() {
 
         addWatchedRow(tab, out)
 
-        if (section == Section.MOVIES) addTrendingRows(out)
+        // The section follows the tab it sits on: shows on Series, films on Movies. The drawer's own
+        // screen is untouched and still shows the whole chart.
+        if (section == Section.MOVIES || section == Section.SERIES) addTrendingRows(out)
 
         if (section == Section.LIVE) {
             val recent = liveRecentlyAdded(tab)
@@ -1712,14 +1714,24 @@ class MainActivity : AppCompatActivity() {
             }
             return
         }
+        val seriesOnly = section == Section.SERIES
         val ready = TREND_PROVIDERS.mapNotNull { provider ->
             val row = trendRows[provider.key] ?: return@mapNotNull null
-            if (row.items.isEmpty()) return@mapNotNull null
-            provider to row
+            // One chart, read once, drawn for the tab it is on: a film has no business on the
+            // Series tab and a show has none on Movies.
+            val items = row.items.filter { it.isSeries == seriesOnly }
+            if (items.isEmpty()) return@mapNotNull null
+            Triple(provider, row, items)
         }
-        if (ready.isEmpty()) return
+        if (ready.isEmpty()) {
+            // Today's chart has nothing for this tab: say it where the section would be, so the tab
+            // is never left wondering whether the section is missing or empty.
+            out.add(HomeItem.Header(getString(R.string.trending_section), SEE_ALL_TRENDING))
+            out.add(HomeItem.Note(getString(R.string.trend_none_match), null))
+            return
+        }
         out.add(HomeItem.Header(getString(R.string.trending_section), SEE_ALL_TRENDING))
-        for ((provider, row) in ready) {
+        for ((provider, row, items) in ready) {
             out.add(
                 HomeItem.Header(
                     getString(provider.labelRes),
@@ -1728,8 +1740,8 @@ class MainActivity : AppCompatActivity() {
                 )
             )
             // The row draws every title it counted: a count larger than the row is a lie.
-            out.add(HomeItem.PosterStrip(row.items))
-            out.add(HomeItem.Note(getString(R.string.trending_count, row.items.size, row.returned)))
+            out.add(HomeItem.PosterStrip(items))
+            out.add(HomeItem.Note(getString(R.string.trending_count, items.size, row.returned)))
         }
     }
 

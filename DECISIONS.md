@@ -321,3 +321,16 @@ so it needs only the bar and the fade wired to that scroll.
 
 Do them in that order, with the same test shape, and do not ship one of the two as "the details
 screen".
+
+## 2026-12-22 — One scroll, and the bar follows the backdrop's own position
+
+Home and both details pages keep the artwork inside the scrolling page and decide the bar from the
+backdrop's own bottom edge. A distance-based crossing was late, because a grid's scroll offset is an
+average across its children; a collapse changed the layout inside the scroll callback, which is what
+ate the gesture. Nothing about the layout changes on the crossing now, and the bar's short fade lets
+rows pass under it instead of being cut off.
+
+## 2026-12-22 — The Trending section follows the tab, the drawer does not
+
+One chart is read once and filtered where it is drawn: shows on the Series tab, films on the Movies
+tab. The drawer's own Trending screen is the whole chart, unfiltered, as it always was.
