@@ -167,6 +167,24 @@ class HomeHeroItemTest {
         assertNotNull(items.firstOrNull())
 
         // Scrolled well past the hero: it has moved out with the rows, not been resized.
+        // Open a row's See All the way he would: that is the one view that pages titles one item
+        // each, and the only page in this app long enough to scroll.
+        var clicked = false
+        for (i in 0 until content.childCount) {
+            val child = content.getChildAt(i)
+            val labels = ArrayList<android.widget.TextView>()
+            fun walk(view: View) {
+                if (view is android.widget.TextView) labels.add(view)
+                if (view is android.view.ViewGroup) {
+                    for (j in 0 until view.childCount) walk(view.getChildAt(j))
+                }
+            }
+            walk(child)
+            val seeAll = labels.firstOrNull { it.text?.toString() == "See All" }
+            if (seeAll != null) { seeAll.performClick(); clicked = true; break }
+        }
+        repeat(20) { idle(); Thread.sleep(20) }
+        println("ITEM seeAllClicked=" + clicked + " items=" + (content.adapter?.itemCount ?: -1))
         val manager = content.layoutManager as androidx.recyclerview.widget.LinearLayoutManager
         println("ITEM items=" + (content.adapter?.itemCount ?: -1) + " height=" + content.height +
             " range=" + content.computeVerticalScrollRange())
