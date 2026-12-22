@@ -598,12 +598,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * The bar takes the top once the hero is gone. It is driven by how far the list has scrolled,
-     * not by where the hero's view is: once the hero is off the screen its view is recycled and
-     * there is no position left to read, which is why the bar never appeared. The change is applied
-     * when it flips, once, so the list is never relaid out frame after frame.
+     * The bar takes the top once the hero is gone: the crossing is the hero's own bottom edge leaving
+     * the viewport. The change is applied when it flips, once, so the list is never relaid out frame
+     * after frame. While the search screen is up there is no bar at all: the field owns the top.
      */
     private fun updateHeroBar(recycler: RecyclerView) {
+        if (searchOpen) return
         // Where the hero actually is, not an estimate of how far the list has gone: a grid's scroll
         // offset is averaged across its children, so a tall hero among short rows made the crossing
         // arrive late. Once the item is recycled there is no position, and that means it is gone.
@@ -2657,6 +2657,8 @@ class MainActivity : AppCompatActivity() {
         hideKeyboard()
         setSearchMode(false)
         render()
+        // Back on the home page the bar follows the list again from wherever it is now.
+        updateHeroBar(binding.contentRecycler)
     }
 
     private fun hideKeyboard() {
@@ -2673,6 +2675,13 @@ class MainActivity : AppCompatActivity() {
         // it and the results begin underneath: the hero, the count line, the sort control and the
         // bottom bar all step out of the way.
         binding.searchHeader.visibility = if (on) View.VISIBLE else View.GONE
+        // The bar was left up by the scroll he opened the search from, and it sat over the field:
+        // the keyboard came up on an empty screen. Search is its own screen, so the bar steps out
+        // and the field is the first thing under the status bar.
+        if (on) {
+            heroBarShown = false
+            binding.stickyBar.visibility = View.GONE
+        }
         heroView.hero.visibility = if (on) View.GONE else View.VISIBLE
         binding.bottomNav.visibility = if (on) View.GONE else View.VISIBLE
         binding.searchHeader.setPadding(0, if (on) statusBarHeight() else 0, 0, 0)

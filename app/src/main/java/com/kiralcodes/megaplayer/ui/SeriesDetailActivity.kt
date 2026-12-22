@@ -88,10 +88,24 @@ class SeriesDetailActivity : AppCompatActivity() {
         binding.castRecycler.adapter = castAdapter
         binding.episodesRecycler.adapter = episodeAdapter
 
+        // The whole page scrolls as one now, backdrop included, so the bar is decided by where the
+        // backdrop actually is rather than by a collapse of its own.
+        binding.detailScroll.setOnScrollChangeListener { _, _, _, _, _ -> updateBar() }
+        // The first call happens before the page has been measured, when the backdrop's bottom is
+        // still zero; this one settles it as soon as there is a real position to read.
+        binding.heroBox.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateBar() }
+
         load()
     }
 
     private var heroFull = 0
+
+    /** The bar is up exactly while the backdrop's bottom is above the top of the page. */
+    internal fun updateBar() {
+        val gone = binding.heroBox.bottom - binding.detailScroll.scrollY <= 0
+        binding.stickyBar.alpha = if (gone) 1f else 0f
+        binding.stickyBar.visibility = if (gone) View.VISIBLE else View.GONE
+    }
 
     /** The one place this screen's backdrop and its bar are decided. */
     internal fun applyHeroCollapse(fraction: Float) {

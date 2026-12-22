@@ -97,10 +97,26 @@ class MovieDetailActivity : AppCompatActivity() {
 
         loadInfo(api)
         loadMore(account)
+
+        // The bar belongs to the page, not to a collapse: it takes the top the moment the backdrop's
+        // own bottom edge leaves it, exactly as the home page's does. Nothing about the page's layout
+        // changes when it appears, so the scroll keeps its own gesture.
+        binding.detailScroll.setOnScrollChangeListener { _, _, _, _, _ -> updateBar() }
+        // The first call happens before the page has been measured, when the backdrop's bottom is
+        // still zero; this one settles it as soon as there is a real position to read.
+        binding.heroBox.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateBar() }
+        updateBar()
     }
 
     /** The rating the panel gave, in the outlined chip. */
     private var heroFull = 0
+
+    /** The bar is up exactly while the backdrop's bottom is above the top of the page. */
+    internal fun updateBar() {
+        val gone = binding.heroBox.bottom - binding.detailScroll.scrollY <= 0
+        binding.stickyBar.alpha = if (gone) 1f else 0f
+        binding.stickyBar.visibility = if (gone) View.VISIBLE else View.GONE
+    }
 
     /** The one place this screen's backdrop and its bar are decided. */
     internal fun applyHeroCollapse(fraction: Float) {
