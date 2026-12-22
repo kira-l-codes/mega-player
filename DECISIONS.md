@@ -334,3 +334,11 @@ rows pass under it instead of being cut off.
 
 One chart is read once and filtered where it is drawn: shows on the Series tab, films on the Movies
 tab. The drawer's own Trending screen is the whole chart, unfiltered, as it always was.
+
+## 2026-12-22 — The bar floats, and it is solid, not glass
+
+The navigation floats over the page as one capsule: four fixed destinations, every one labelled, the
+active one in an amber pill, a hairline border, and a short fade above it. It is deliberately not a
+translucent glass sheet: it sits over bright artwork on every screen here, which is exactly where the
+3:1 contrast the icons and labels need disappears. The page keeps room for it on Home, both details
+pages and search, and it clears the gesture area.

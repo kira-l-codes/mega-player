@@ -133,6 +133,7 @@ class MainActivity : AppCompatActivity() {
     /** The section as it was last worked out: read first, refreshed behind him when it is old. */
     private val trendRowStore by lazy { TrendRowStore(this, accountKey) }
 
+
     /** The chart, filtered to this catalogue, split by kind. Empty until it has been read. */
     private var movieTrends: List<TrendCard> = emptyList()
     private var seriesTrends: List<TrendCard> = emptyList()
@@ -308,6 +309,30 @@ class MainActivity : AppCompatActivity() {
                 if (layoutManager.itemCount - last <= PREFETCH) appendPage()
             }
         })
+
+        // The bar floats over the page. The page keeps room for it, the capsule clears the gesture
+        // area, and the rows pass under the fade above it instead of being cut off.
+        val navSpace = (BAR_HEIGHT_DP + BAR_MARGIN_DP) * resources.displayMetrics.density
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(binding.navHost) { view, insets ->
+            val gesture = insets.getInsets(
+                androidx.core.view.WindowInsetsCompat.Type.systemGestures() or
+                    androidx.core.view.WindowInsetsCompat.Type.systemBars()
+            ).bottom
+            view.setPadding(0, 0, 0, gesture)
+            val bottom = (navSpace + gesture + 12 * resources.displayMetrics.density).toInt()
+            binding.contentRecycler.setPadding(
+                binding.contentRecycler.paddingLeft,
+                binding.contentRecycler.paddingTop,
+                binding.contentRecycler.paddingRight,
+                bottom
+            )
+            insets
+        }
+        androidx.core.view.ViewCompat.requestApplyInsets(binding.navHost)
+        // Tapping the tab he is already on takes him back to the top of it.
+        binding.bottomNav.setOnItemReselectedListener {
+            binding.contentRecycler.smoothScrollToPosition(0)
+        }
 
         binding.bottomNav.setOnItemSelectedListener { item ->
             when (item.itemId) {
@@ -2863,8 +2888,12 @@ class MainActivity : AppCompatActivity() {
 
     // endregion
 
-    private companion object {
+    internal companion object {
         const val ALL = "all"
+        /** The floating bar's own height and the margin it floats by, in dp. */
+        const val BAR_HEIGHT_DP = 64
+        const val BAR_MARGIN_DP = 12
+
         const val PAGE_SIZE = 120
         const val PREFETCH = 12
         const val MOVIE_EXTENSION = "mp4"

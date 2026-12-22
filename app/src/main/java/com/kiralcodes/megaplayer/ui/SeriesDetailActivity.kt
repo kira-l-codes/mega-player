@@ -91,6 +91,14 @@ class SeriesDetailActivity : AppCompatActivity() {
         // The whole page scrolls as one now, backdrop included, so the bar is decided by where the
         // backdrop actually is rather than by a collapse of its own.
         binding.detailScroll.setOnScrollChangeListener { _, _, _, _, _ -> updateBar() }
+        // The navigation floats over this page too, so the last row has room to clear it.
+        binding.detailContent.setPadding(
+            binding.detailContent.paddingLeft,
+            binding.detailContent.paddingTop,
+            binding.detailContent.paddingRight,
+            ((MainActivity.BAR_HEIGHT_DP + MainActivity.BAR_MARGIN_DP + 16) *
+                resources.displayMetrics.density).toInt()
+        )
         // The first call happens before the page has been measured, when the backdrop's bottom is
         // still zero; this one settles it as soon as there is a real position to read.
         binding.heroBox.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateBar() }

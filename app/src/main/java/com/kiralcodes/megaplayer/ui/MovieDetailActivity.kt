@@ -102,6 +102,15 @@ class MovieDetailActivity : AppCompatActivity() {
         // own bottom edge leaves it, exactly as the home page's does. Nothing about the page's layout
         // changes when it appears, so the scroll keeps its own gesture.
         binding.detailScroll.setOnScrollChangeListener { _, _, _, _, _ -> updateBar() }
+        // The navigation floats over this page too, so the last row has room to clear it.
+        val barSpace = ((MainActivity.BAR_HEIGHT_DP + MainActivity.BAR_MARGIN_DP + 16) *
+            resources.displayMetrics.density).toInt()
+        binding.detailRoot.setPadding(
+            binding.detailRoot.paddingLeft,
+            binding.detailRoot.paddingTop,
+            binding.detailRoot.paddingRight,
+            barSpace + (18 * resources.displayMetrics.density).toInt()
+        )
         // The first call happens before the page has been measured, when the backdrop's bottom is
         // still zero; this one settles it as soon as there is a real position to read.
         binding.heroBox.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateBar() }

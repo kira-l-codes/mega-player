@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.14.15 — 2026-12-22
+
+- The bottom navigation is a floating capsule now: one solid rounded bar over the page, inset from
+  the sides and clear of the gesture area, with a short fade above it so rows pass under it instead
+  of being cut off. Four destinations stay in their fixed places, each with its label, the active one
+  in an amber pill with a filled icon.
+- The page keeps room for the bar, on Home, on both details pages and in search, so nothing ends up
+  hidden behind it.
+- Tapping the tab you are already on takes you back to the top of it.
+
 ## 0.14.14 — 2026-12-22
 
 - Home: the artwork is the list's first item now, so it scrolls away with the rows instead of
