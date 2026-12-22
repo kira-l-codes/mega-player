@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One quiet line where a row would be: what the chart is doing, or why it is not there. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/noteText"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?attr/selectableItemBackground"
+    android:paddingStart="16dp"
+    android:paddingTop="10dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="12dp"
+    android:textAlignment="viewStart"
+    android:textColor="@color/text_dim"
+    android:textDirection="locale"
+    android:textSize="14sp" />

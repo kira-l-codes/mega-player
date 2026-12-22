@@ -31,18 +31,6 @@
                 android:layout_height="match_parent"
                 android:contentDescription="@null"
                 android:scaleType="centerCrop" />
-
-            <ImageButton
-                android:id="@+id/heart"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:layout_gravity="top|end"
-                android:layout_margin="1dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/favourite"
-                android:padding="7dp"
-                android:src="@drawable/ic_heart"
-                app:tint="@color/text" />
         </FrameLayout>
     </com.google.android.material.card.MaterialCardView>
 
@@ -55,7 +43,9 @@
         android:maxLines="1"
         android:textColor="@color/text"
         android:textSize="11sp"
-        app:layout_constraintEnd_toEndOf="parent"
+        android:textAlignment="viewStart"
+        android:textDirection="locale"
+                app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/card" />
 
@@ -67,7 +57,9 @@
         android:maxLines="1"
         android:textColor="@color/text_dim"
         android:textSize="10sp"
-        app:layout_constraintEnd_toEndOf="parent"
+        android:textAlignment="viewStart"
+        android:textDirection="locale"
+                app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/title" />
 </androidx.constraintlayout.widget.ConstraintLayout>

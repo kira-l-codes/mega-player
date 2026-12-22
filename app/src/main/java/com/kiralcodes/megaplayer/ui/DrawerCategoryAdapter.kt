@@ -72,7 +72,7 @@ class DrawerCategoryAdapter(
                 if (selected) R.color.accent else R.color.text_dim
             )
         )
-        binding.drawerRow.setOnClickListener { onClick(item) }
+        binding.root.setOnClickListener { onClick(item) }
     }
 
     class Holder(val binding: ItemDrawerCategoryBinding) :

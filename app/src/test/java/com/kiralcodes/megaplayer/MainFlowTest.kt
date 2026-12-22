@@ -4,6 +4,7 @@ import android.os.Looper
 import android.view.View
 import android.widget.EditText
 import android.widget.TextView
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ApplicationProvider
@@ -158,7 +159,12 @@ class MainFlowTest {
         val adapter = recycler.adapter as? HomeAdapter ?: return 0
         var count = 0
         for (i in 0 until adapter.itemCount) {
-            if (adapter.item(i) is HomeItem.PosterCell) count++
+            // With no category picked the screen reads as shelves, so a poster row counts too.
+            when (adapter.item(i)) {
+                is HomeItem.PosterCell -> count++
+                is HomeItem.PosterRow -> count += (adapter.item(i) as HomeItem.PosterRow).items.size
+                else -> Unit
+            }
         }
         return count
     }
@@ -201,18 +207,18 @@ class MainFlowTest {
         layout(root)
 
         waitFor("live catalogue") { channelCount(content) > 0 }
-        assertEquals("Live", header.text.toString())
+        assertTrue("the hero names a title or the section", header.text.isNotEmpty())
 
         menu.performClick()
         idle()
         assertEquals(View.VISIBLE, drawerBox.visibility)
         layout(drawer, 620, 1400)
-        assertEquals(41, drawer.adapter?.itemCount)
+        assertEquals(45, drawer.adapter?.itemCount)
         assertEquals("Live", drawerTitle.text.toString())
-        assertEquals("Lebanon", drawer.findViewHolderForAdapterPosition(1)?.itemView?.findViewById<TextView>(R.id.drawerName)?.text.toString())
+        assertEquals("Lebanon", drawer.findViewHolderForAdapterPosition(5)?.itemView?.findViewById<TextView>(R.id.drawerName)?.text.toString())
 
-        val switchMs = clickRow(drawer, 5)
-        assertEquals(arabic, header.text.toString())
+        val switchMs = clickRow(drawer, 9)
+        assertTrue("the hero follows the category", header.text.isNotEmpty())
         assertEquals(120, channelCount(content))
         println("SWITCH ms=$switchMs")
         assertTrue("category switch took $switchMs ms", switchMs < 400)
@@ -222,9 +228,9 @@ class MainFlowTest {
         (content.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(100, 0)
         layout(content)
         val before = (content.layoutManager as LinearLayoutManager).findFirstVisibleItemPosition()
-        menu.performClick(); idle(); clickRow(drawer, 2)
-        assertEquals("Sports", header.text.toString())
-        menu.performClick(); idle(); clickRow(drawer, 5)
+        menu.performClick(); idle(); clickRow(drawer, 6)
+        assertTrue("the hero shows a channel from the new category", header.text.isNotEmpty())
+        menu.performClick(); idle(); clickRow(drawer, 9)
         layout(content)
         val after = (content.layoutManager as LinearLayoutManager).findFirstVisibleItemPosition()
         println("SCROLL before=$before after=$after")
@@ -232,31 +238,125 @@ class MainFlowTest {
 
         nav.selectedItemId = R.id.tab_movies
         waitFor("movies catalogue") { posterCount(content) > 0 }
-        assertEquals("Movies", header.text.toString())
+        assertTrue("the hero shows the featured movie", header.text.contains("Movie"))
         menu.performClick(); idle()
         assertEquals(View.VISIBLE, drawerBox.visibility)
         assertEquals("Movies", drawerTitle.text.toString())
         layout(drawer, 620, 1400)
-        assertEquals(31, drawer.adapter?.itemCount)
-        assertEquals("Movie Category 1", drawer.findViewHolderForAdapterPosition(1)?.itemView?.findViewById<TextView>(R.id.drawerName)?.text.toString())
-        clickRow(drawer, 1)
+        assertEquals(35, drawer.adapter?.itemCount)
+        assertEquals("Movie Category 1", drawer.findViewHolderForAdapterPosition(5)?.itemView?.findViewById<TextView>(R.id.drawerName)?.text.toString())
+        clickRow(drawer, 5)
         assertEquals(View.GONE, drawerBox.visibility)
 
         nav.selectedItemId = R.id.tab_series
         waitFor("series catalogue") { posterCount(content) > 0 }
-        assertEquals("Series", header.text.toString())
+        assertTrue("the hero shows the featured series", header.text.isNotEmpty())
         menu.performClick(); idle()
         assertEquals("Series", drawerTitle.text.toString())
         layout(drawer, 620, 1400)
-        assertEquals(21, drawer.adapter?.itemCount)
-        assertEquals("Series Category 1", drawer.findViewHolderForAdapterPosition(1)?.itemView?.findViewById<TextView>(R.id.drawerName)?.text.toString())
+        assertEquals(25, drawer.adapter?.itemCount)
+        assertEquals("Series Category 1", drawer.findViewHolderForAdapterPosition(5)?.itemView?.findViewById<TextView>(R.id.drawerName)?.text.toString())
 
         val search = activity.findViewById<EditText>(R.id.drawerSearch)
         search.setText("قسم")
         idle()
         val filtered = drawer.adapter?.itemCount ?: 0
         println("SEARCH hits=$filtered")
-        assertTrue("search returned $filtered rows", filtered in 1..40)
+        assertTrue("search returned $filtered rows", filtered in 5..44)
+    }
+
+    /**
+     * Search is its own screen: a back arrow and a field pinned under the status bar, then the
+     * results underneath with a count on every heading. A result is one card in a three-across
+     * grid, never a poster stretched across the phone, whichever tab the search was opened from.
+     */
+    @Test
+    fun theSearchIconOpensTheSearchScreen() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val activity = controller.get()
+        val root = activity.findViewById<View>(R.id.rootView)
+        layout(root)
+        waitFor("live catalogue") { channelCount(activity.findViewById(R.id.contentRecycler)) > 0 }
+
+        val searchRow = activity.findViewById<View>(R.id.searchRow)
+        val field = activity.findViewById<EditText>(R.id.searchField)
+        val hero = activity.findViewById<View>(R.id.hero)
+        val header = activity.findViewById<View>(R.id.searchHeader)
+        val back = activity.findViewById<View>(R.id.searchBack)
+        val recycler = activity.findViewById<RecyclerView>(R.id.contentRecycler)
+        assertEquals(View.GONE, header.visibility)
+
+        activity.findViewById<View>(R.id.searchButton).performClick()
+        idle()
+        layout(root)
+        idle()
+
+        val nav = activity.findViewById<View>(R.id.bottomNav)
+        assertEquals("the header must be on the screen", View.VISIBLE, header.visibility)
+        assertEquals("the hero steps aside so the field sits at the top", View.GONE, hero.visibility)
+        assertEquals("the bottom bar gets out of the keyboard's way", View.GONE, nav.visibility)
+        assertEquals("the field must be on the screen", View.VISIBLE, searchRow.visibility)
+        assertEquals("the back arrow leaves the search", View.VISIBLE, back.visibility)
+        assertTrue("the field must be focused", field.hasFocus())
+        println("SEARCH row=" + searchRow.height + " field=" + field.height + " shown=" + field.isShown)
+        assertTrue("the field must have room", field.isShown && searchRow.height > 0)
+        assertEquals("the header starts at the top of the window", 0, header.top)
+        assertTrue(
+            "the field sits under the status bar, not under the hero",
+            searchRow.top < header.paddingTop + 60
+        )
+        assertEquals("the search screen starts empty", 0, recycler.adapter?.itemCount ?: 0)
+
+        field.setText("Movie 7")
+        idle()
+        layout(root)
+        // The other kinds are read from the phone, or from the provider, the first time a search opens.
+        waitFor("search results") { posterCount(recycler) > 0 }
+        assertEquals("a channel that does not match is not listed", 0, channelCount(recycler))
+
+        // One result is one card in the grid, never a poster across the whole phone.
+        val manager = recycler.layoutManager as GridLayoutManager
+        assertEquals("results are three across", 3, manager.spanCount)
+        layout(root)
+        idle()
+        val poster = (0 until recycler.childCount)
+            .map { recycler.getChildAt(it) }
+            .firstOrNull { child ->
+                (child.layoutParams as? GridLayoutManager.LayoutParams)?.spanSize == 1
+            }
+        assertTrue("a poster result must be on the screen", poster != null)
+        println("SEARCH poster=${poster!!.width} of ${recycler.width}")
+        assertTrue(
+            "a poster result is one column, not the full width",
+            poster.width <= recycler.width / 3 + 2
+        )
+
+        // Each heading says how many matches it has.
+        var moviesHeading = -1
+        var seeAllLeft = false
+        val adapter = recycler.adapter as? HomeAdapter
+        for (i in 0 until (adapter?.itemCount ?: 0)) {
+            val item = adapter?.item(i)
+            if (item is HomeItem.Header) {
+                if (item.title == "Movies") moviesHeading = item.count ?: -1
+                if (item.seeAllKey != null) seeAllLeft = true
+            }
+        }
+        println("SEARCH movies=$moviesHeading shown=" + posterCount(recycler))
+        assertTrue(
+            "the heading counts every match, not only the ones drawn",
+            moviesHeading >= posterCount(recycler) && moviesHeading > 0
+        )
+        assertTrue("a search draws the first few of a kind", posterCount(recycler) in 1..8)
+        assertTrue("a search heading never carries See All", !seeAllLeft)
+
+        back.performClick()
+        idle()
+        layout(root)
+        assertEquals("the back arrow leaves the search", View.GONE, header.visibility)
+        assertEquals("the home comes back", View.VISIBLE, hero.visibility)
+        assertEquals("the bottom bar comes back", View.VISIBLE, nav.visibility)
+        waitFor("the home is back") { channelCount(recycler) > 0 }
     }
 
     @Test

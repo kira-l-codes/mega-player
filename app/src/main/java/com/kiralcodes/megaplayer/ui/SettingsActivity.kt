@@ -11,7 +11,13 @@ import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.lifecycleScope
 import com.kiralcodes.megaplayer.BuildConfig
 import com.kiralcodes.megaplayer.R
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.kiralcodes.megaplayer.data.AccountStore
+import com.kiralcodes.megaplayer.data.OmdbKeyStore
+import com.kiralcodes.megaplayer.data.PlayerSettings
+import com.kiralcodes.megaplayer.data.TrendRead
+import com.kiralcodes.megaplayer.data.TrendReader
+import com.kiralcodes.megaplayer.data.TrendStore
 import com.kiralcodes.megaplayer.data.XtreamApi
 import com.kiralcodes.megaplayer.databinding.ActivitySettingsBinding
 import com.kiralcodes.megaplayer.update.UpdateChecker
@@ -26,6 +32,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySettingsBinding
     private lateinit var store: AccountStore
+    private lateinit var playerSettings: PlayerSettings
     private var updatingLanguage = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -40,26 +47,28 @@ class SettingsActivity : AppCompatActivity() {
         binding.root.applySystemBarInsets(includeTop = true, includeBottom = true)
 
         binding.backButton.setOnClickListener { finish() }
-        binding.versionText.text = getString(R.string.settings_version, BuildConfig.VERSION_NAME)
+        binding.versionText.text = BuildConfig.VERSION_NAME
 
         val account = store.active()
-        binding.serverValue.text =
-            getString(R.string.settings_server) + ": " + (account?.server ?: "-")
-        binding.usernameValue.text =
-            getString(R.string.settings_username) + ": " + (account?.username ?: "-")
+        binding.usernameValue.text = account?.username ?: "-"
+        binding.serverValue.text = account?.server ?: "-"
 
-        binding.changeAccountButton.text = getString(R.string.manage_accounts)
         binding.changeAccountButton.setOnClickListener {
             startActivity(Intent(this, AccountsActivity::class.java))
         }
         binding.checkUpdatesButton.setOnClickListener {
             UpdateChecker.check(this, announceWhenCurrent = true)
         }
+        binding.reportButton.setOnClickListener { CrashActivity.startDiagnostics(this) }
         binding.repoButton.setOnClickListener {
             UpdateChecker.open(this, "https://github.com/kira-l-codes/mega-player")
         }
 
+        setUpOutsideData()
         setUpLanguage()
+        setUpPlayback()
+        setUpCache()
+        setUpChart()
         showStoredExpiry()
         refreshExpiry()
     }
@@ -68,14 +77,14 @@ class SettingsActivity : AppCompatActivity() {
         super.onResume()
         if (!::store.isInitialized) return
         val account = store.active() ?: return
-        binding.serverValue.text = getString(R.string.settings_server) + ": " + account.server
-        binding.usernameValue.text = getString(R.string.settings_username) + ": " + account.username
+        binding.serverValue.text = account.server
+        binding.usernameValue.text = account.username
         showStoredExpiry()
     }
 
     private fun showStoredExpiry() {
         val expires = store.active()?.expiresAt
-        binding.expiresValue.text = getString(R.string.settings_expires) + ": " + expiryText(expires)
+        binding.expiresValue.text = getString(R.string.settings_expires) + " · " + expiryText(expires)
         binding.expiresValue.visibility = View.VISIBLE
     }
 
@@ -97,6 +106,166 @@ class SettingsActivity : AppCompatActivity() {
             store.save(account.copy(expiresAt = info.expiresAt))
             showStoredExpiry()
         }
+    }
+
+    /** The one optional field: an OMDb key, empty until the owner pastes one. */
+    private fun setUpOutsideData() {
+        val keys = OmdbKeyStore(this)
+        binding.omdbKeyField.setText(keys.key)
+        binding.omdbKeyField.addTextChangedListener(object :
+            android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun afterTextChanged(s: android.text.Editable?) {
+                keys.key = s?.toString().orEmpty()
+            }
+        })
+    }
+
+    /** The Playback section: the engine, and the switches the player reads when it opens a stream. */
+    private fun setUpPlayback() {
+        playerSettings = PlayerSettings(this)
+        binding.engineValue.text = engineLabel(playerSettings.engine)
+        binding.engineRow.setOnClickListener { chooseEngine() }
+
+        binding.switchAutoPlayNext.isChecked = playerSettings.autoPlayNext
+        binding.switchAutoPlayNext.setOnCheckedChangeListener { _, checked ->
+            playerSettings.autoPlayNext = checked
+        }
+        binding.switchPip.isChecked = playerSettings.pictureInPicture
+        binding.switchPip.setOnCheckedChangeListener { _, checked ->
+            playerSettings.pictureInPicture = checked
+        }
+        binding.switchPassthrough.isChecked = playerSettings.audioPassthrough
+        binding.switchPassthrough.setOnCheckedChangeListener { _, checked ->
+            playerSettings.audioPassthrough = checked
+        }
+        binding.switchHardware.isChecked = playerSettings.hardwareDecoding
+        binding.switchHardware.setOnCheckedChangeListener { _, checked ->
+            playerSettings.hardwareDecoding = checked
+        }
+        binding.switchHeroMotion.isChecked = playerSettings.heroMotion
+        binding.switchHeroMotion.setOnCheckedChangeListener { _, checked ->
+            playerSettings.heroMotion = checked
+        }
+        binding.switchOrientationLock.isChecked = playerSettings.orientationLock
+        binding.switchOrientationLock.setOnCheckedChangeListener { _, checked ->
+            playerSettings.orientationLock = checked
+        }
+        binding.switchSsa.isChecked = playerSettings.ssaSubtitles
+        binding.switchSsa.setOnCheckedChangeListener { _, checked ->
+            playerSettings.ssaSubtitles = checked
+        }
+
+        binding.seekValue.text = getString(R.string.seek_value, playerSettings.seekSeconds)
+        binding.seekRow.setOnClickListener {
+            val steps = listOf(5, 10, 15, 30)
+            val index = steps.indexOf(playerSettings.seekSeconds).let { if (it < 0) 1 else it }
+            val next = steps[(index + 1) % steps.size]
+            playerSettings.seekSeconds = next
+            binding.seekValue.text = getString(R.string.seek_value, next)
+        }
+    }
+
+    /** The image and catalogue caches: how much they hold, and a way to drop them. */
+    private fun setUpCache() {
+        showCacheSize()
+        binding.clearCacheRow.setOnClickListener {
+            runCatching { cacheDir.listFiles()?.forEach { file -> file.deleteRecursively() } }
+            runCatching { coil.Coil.imageLoader(this).diskCache?.clear() }
+            showCacheSize()
+        }
+    }
+
+    private fun showCacheSize() {
+        val bytes = cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        binding.cacheValue.text = when {
+            bytes <= 0L -> getString(R.string.settings_cache_empty)
+            bytes < 1024L * 1024L -> String.format(Locale.US, "%d KB", bytes / 1024L)
+            else -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
+        }
+    }
+
+    /**
+     * What the chart did the last time it was read, and a tap to read it now. The row on the home
+     * screen says the same thing; this line is where it can be checked without hunting for the row.
+     */
+    private fun setUpChart() {
+        showChartStatus()
+        binding.chartRow.setOnClickListener { readChart() }
+    }
+
+    private fun showChartStatus() {
+        val account = store.active()
+        if (account == null) {
+            binding.chartValue.text = getString(R.string.chart_never)
+            return
+        }
+        val trends = TrendStore(this, account.id)
+        val status = trends.status(isSeries = false)
+        binding.chartValue.text = when (status.read) {
+            TrendRead.NONE -> getString(R.string.chart_never)
+            TrendRead.OK -> getString(
+                R.string.chart_read,
+                clock(status.at),
+                trends.entries(isSeries = false).size
+            )
+
+            TrendRead.FAILED -> getString(
+                R.string.chart_failed,
+                clock(status.at),
+                chartReason(this, status.reason) ?: getString(R.string.reason_data)
+            )
+        }
+    }
+
+    private fun clock(at: Long): String =
+        if (at <= 0L) "" else SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(at))
+
+    private fun readChart() {
+        val account = store.active() ?: return
+        val trends = TrendStore(this, account.id)
+        binding.chartValue.text = getString(R.string.chart_reading)
+        lifecycleScope.launch {
+            val api = XtreamApi(account.server, account.username, account.password)
+            for (isSeries in listOf(false, true)) {
+                val result = TrendReader.read(api, isSeries)
+                val entries = result.getOrNull()
+                if (entries == null) {
+                    val error = result.exceptionOrNull() ?: Exception(TrendReader.DATA)
+                    trends.markFailed(isSeries, TrendReader.reason(error))
+                } else {
+                    trends.save(isSeries, entries)
+                }
+            }
+            showChartStatus()
+        }
+    }
+
+    private fun engineLabel(engine: String): String = getString(
+        when (engine) {
+            PlayerSettings.ENGINE_EXO -> R.string.engine_exo
+            PlayerSettings.ENGINE_MPV -> R.string.engine_mpv
+            else -> R.string.engine_auto
+        }
+    )
+
+    private fun chooseEngine() {
+        val values = arrayOf(
+            PlayerSettings.ENGINE_AUTO,
+            PlayerSettings.ENGINE_EXO,
+            PlayerSettings.ENGINE_MPV
+        )
+        val labels = values.map { engineLabel(it) }.toTypedArray()
+        val current = values.indexOf(playerSettings.engine).coerceAtLeast(0)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.engine_label)
+            .setSingleChoiceItems(labels, current) { dialog, which ->
+                playerSettings.engine = values[which]
+                binding.engineValue.text = labels[which]
+                dialog.dismiss()
+            }
+            .show()
     }
 
     private fun setUpLanguage() {

@@ -34,6 +34,10 @@ object AccountEditorDialog {
         val errorText: TextView = view.findViewById(R.id.errorText)
         val progress: ProgressBar = view.findViewById(R.id.progress)
         val deleteButton: TextView = view.findViewById(R.id.deleteButton)
+        val testButton: android.widget.Button = view.findViewById(R.id.testButton)
+        val testResult: View = view.findViewById(R.id.testResult)
+        val testTitle: TextView = view.findViewById(R.id.testTitle)
+        val testDetail: TextView = view.findViewById(R.id.testDetail)
 
         title.text = activity.getString(
             if (account == null) R.string.add_account else R.string.edit_account
@@ -53,6 +57,43 @@ object AccountEditorDialog {
             .create()
 
         var working = false
+
+        testButton.setOnClickListener {
+            val server = serverInput.text?.toString()?.trim().orEmpty()
+            val username = usernameInput.text?.toString()?.trim().orEmpty()
+            val password = passwordInput.text?.toString().orEmpty()
+            if (server.isEmpty() || username.isEmpty() || password.isEmpty()) {
+                errorText.text = activity.getString(R.string.login_missing_fields)
+                errorText.visibility = View.VISIBLE
+                return@setOnClickListener
+            }
+            errorText.visibility = View.GONE
+            testResult.visibility = View.GONE
+            progress.visibility = View.VISIBLE
+            activity.lifecycleScope.launch {
+                val info = withContext(Dispatchers.IO) {
+                    runCatching { XtreamApi(server, username, password).authenticate() }.getOrNull()
+                }
+                progress.visibility = View.GONE
+                if (info == null) {
+                    errorText.text = activity.getString(R.string.login_failed)
+                    errorText.visibility = View.VISIBLE
+                    return@launch
+                }
+                testTitle.text = activity.getString(R.string.connected)
+                testDetail.text = if (info.expiresAt == null || info.expiresAt <= 0L) {
+                    activity.getString(R.string.connected_no_expiry, info.username)
+                } else {
+                    activity.getString(
+                        R.string.connected_detail,
+                        info.username,
+                        java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale.US)
+                            .format(java.util.Date(info.expiresAt * 1000L))
+                    )
+                }
+                testResult.visibility = View.VISIBLE
+            }
+        }
 
         fun setWorking(value: Boolean) {
             working = value

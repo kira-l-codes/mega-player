@@ -10,4 +10,7 @@
     <color name="live">#FF4D4F</color>
     <color name="divider">#232936</color>
     <color name="scrim">#CC000000</color>
+    <color name="track">#3A4152</color>
+    <color name="track_buffered">#5A6373</color>
+    <color name="player_slate">#E61D222D</color>
 </resources>

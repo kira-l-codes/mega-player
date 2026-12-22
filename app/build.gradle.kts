@@ -18,8 +18,8 @@ android {
         applicationId = "com.kiralcodes.megaplayer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.4.2"
+        versionCode = 56
+        versionName = "0.14.14"
         ndk {
             // Kira's phone is arm64; one ABI keeps the two engines small.
             abiFilters += listOf("arm64-v8a")
@@ -78,6 +78,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:1.11.1")
     implementation("androidx.media3:media3-ui:1.11.1")
     implementation("io.put:media3-ffmpeg-decoder:1.11.1+2")
+    implementation("dev.jdtech.mpv:libmpv:0.4.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt:coil:2.7.0")
 

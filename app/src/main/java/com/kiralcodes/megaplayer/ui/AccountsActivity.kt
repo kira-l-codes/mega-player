@@ -10,7 +10,7 @@ import android.widget.TextView
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.card.MaterialCardView
 import com.kiralcodes.megaplayer.R
@@ -22,8 +22,8 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * The accounts on this phone: a card each with the initial, the name, the account type and the
- * expiry, a gear to edit, and a dashed tile to add one. The active card is outlined.
+ * The accounts on this phone: one row each with the name, the server and the expiry, a check on
+ * the active one, and an overflow that edits it. Add account sits at the bottom.
  *
  * This screen is only ever opened from the profile menu; the app never starts here.
  */
@@ -50,7 +50,8 @@ class AccountsActivity : AppCompatActivity() {
             onGear = { account -> edit(account) },
             onAdd = { edit(null) }
         )
-        binding.accountsRecycler.layoutManager = GridLayoutManager(this, 2)
+        binding.accountsRecycler.layoutManager = LinearLayoutManager(this)
+        binding.addButton.setOnClickListener { edit(null) }
         binding.accountsRecycler.adapter = adapter
     }
 
@@ -62,9 +63,8 @@ class AccountsActivity : AppCompatActivity() {
     private fun render() {
         val accounts = store.accounts()
         val activeId = store.active()?.id
-        val entries = accounts.map { AccountsAdapter.Entry(it, it.id == activeId) } +
-            AccountsAdapter.Entry(null, false)
-        adapter.submit(entries)
+        binding.countText.text = getString(R.string.accounts_count, accounts.size)
+        adapter.submit(accounts.map { AccountsAdapter.Entry(it, it.id == activeId) })
     }
 
     private fun pick(account: Account) {
@@ -97,61 +97,47 @@ class AccountsAdapter(
 
     override fun getItemCount(): Int = items.size
 
-    override fun getItemViewType(position: Int): Int =
-        if (items[position].account == null) TYPE_ADD else TYPE_CARD
-
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
-        val inflater = LayoutInflater.from(parent.context)
-        return if (viewType == TYPE_ADD) {
-            AddHolder(inflater.inflate(R.layout.item_account_add, parent, false))
-        } else {
-            CardHolder(inflater.inflate(R.layout.item_account_card, parent, false))
-        }
+        return CardHolder(
+            LayoutInflater.from(parent.context)
+                .inflate(R.layout.item_account_card, parent, false)
+        )
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         val entry = items[position]
-        if (holder is CardHolder && entry.account != null) {
-            holder.bind(entry.account, entry.active)
-        }
+        val account = entry.account ?: return
+        (holder as CardHolder).bind(account, entry.active)
     }
 
     private inner class CardHolder(view: View) : RecyclerView.ViewHolder(view) {
         private val card: MaterialCardView = view.findViewById(R.id.card)
-        private val initial: TextView = view.findViewById(R.id.initial)
         private val name: TextView = view.findViewById(R.id.accountName)
-        private val type: TextView = view.findViewById(R.id.accountType)
+        private val server: TextView = view.findViewById(R.id.accountServer)
         private val expiry: TextView = view.findViewById(R.id.accountExpiry)
-        private val gear: ImageButton = view.findViewById(R.id.gear)
+        private val status: ImageButton = view.findViewById(R.id.statusIcon)
 
         fun bind(account: Account, active: Boolean) {
-            initial.text = AccountStore.initial(account.label)
             name.text = account.label
-            type.text = itemView.context.getString(R.string.xtream_codes)
+            server.text = account.server
             expiry.text = when {
                 account.expiresAt == null || account.expiresAt <= 0L ->
                     itemView.context.getString(R.string.account_no_expiry)
 
                 else -> itemView.context.getString(
                     R.string.account_expiry,
-                    SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date(account.expiresAt * 1000L))
+                    SimpleDateFormat("d MMM yyyy", Locale.US).format(Date(account.expiresAt * 1000L))
                 )
             }
             card.strokeColor = itemView.context.getColor(if (active) R.color.accent else R.color.divider)
             card.strokeWidth = if (active) (2 * itemView.resources.displayMetrics.density).toInt() else 1
+            status.setImageResource(if (active) R.drawable.ic_check else R.drawable.ic_more)
+            status.imageTintList = android.content.res.ColorStateList.valueOf(
+                itemView.context.getColor(if (active) R.color.accent else R.color.text_dim)
+            )
             card.setOnClickListener { onCard(account) }
-            gear.setOnClickListener { onGear(account) }
+            status.setOnClickListener { onGear(account) }
         }
     }
 
-    private inner class AddHolder(view: View) : RecyclerView.ViewHolder(view) {
-        init {
-            view.setOnClickListener { onAdd() }
-        }
-    }
-
-    private companion object {
-        const val TYPE_CARD = 0
-        const val TYPE_ADD = 1
-    }
 }

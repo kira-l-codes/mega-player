@@ -16,7 +16,12 @@ data class PosterItem(
     val categoryId: String,
     val added: Long? = null,
     val rating: Double? = null,
-    val ext: String = "mp4"
+    val ext: String = "mp4",
+    /** What the hero's second line needs, when the catalogue has it. */
+    val year: String? = null,
+    val genre: String? = null,
+    val plot: String? = null,
+    val duration: String? = null
 ) {
     val key: String get() = (if (isSeries) "series:" else "movie:") + id
 }

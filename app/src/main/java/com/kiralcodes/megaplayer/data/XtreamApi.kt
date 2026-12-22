@@ -47,11 +47,15 @@ class XtreamApi(server: String, private val username: String, private val passwo
         return builder.build()
     }
 
-    private fun get(url: HttpUrl, retries: Int = RETRIES): String {
+    private fun get(
+        url: HttpUrl,
+        retries: Int = RETRIES,
+        client: OkHttpClient = this.client
+    ): String {
         var attempt = 0
         while (true) {
             try {
-                return execute(url)
+                return execute(url, client)
             } catch (error: AuthException) {
                 throw error
             } catch (error: IOException) {
@@ -62,7 +66,7 @@ class XtreamApi(server: String, private val username: String, private val passwo
         }
     }
 
-    private fun execute(url: HttpUrl): String {
+    private fun execute(url: HttpUrl, client: OkHttpClient = this.client): String {
         gate.acquire()
         try {
             val request = Request.Builder()
@@ -78,6 +82,19 @@ class XtreamApi(server: String, private val username: String, private val passwo
         } finally {
             gate.release()
         }
+    }
+
+    /**
+     * A public feed outside the panel: no account involved, and its own short deadline. The
+     * catalogue's read timeout is a minute and a half because a panel can be slow; a chart that
+     * has not answered in fifteen seconds is not coming, and the row must not wait on it.
+     */
+    fun chart(url: String): String {
+        val target = url.toHttpUrlOrNull() ?: throw IOException("Bad chart address")
+        val feed = client.newBuilder()
+            .callTimeout(CHART_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .build()
+        return get(target, retries = CHART_RETRIES, client = feed)
     }
 
     fun authenticate(): AccountInfo =
@@ -102,6 +119,9 @@ class XtreamApi(server: String, private val username: String, private val passwo
     fun series(): List<Series> =
         XtreamParser.parseSeries(get(apiUrl("get_series"), retries = CATALOG_RETRIES))
 
+    /** The panel's own answer for one film, untouched: the diagnostic export sends this back. */
+
+
     fun vodInfo(streamId: String): VodInfo =
         XtreamParser.parseVodInfo(get(apiUrl("get_vod_info", mapOf("vod_id" to streamId))))
             ?: throw IOException("No movie info")
@@ -109,6 +129,17 @@ class XtreamApi(server: String, private val username: String, private val passwo
     fun seriesDetail(seriesId: String): SeriesDetail =
         XtreamParser.parseSeriesDetail(get(apiUrl("get_series_info", mapOf("series_id" to seriesId))))
             ?: throw IOException("Series not found")
+
+    /**
+     * The next programmes on a channel, for the hero line and the channel info screen.
+     * Servers that carry no EPG answer with an empty list rather than an error.
+     */
+    fun shortEpg(streamId: String, limit: Int = 12): List<EpgProgramme> =
+        XtreamParser.parseEpg(get(apiUrl("get_short_epg", mapOf("stream_id" to streamId, "limit" to limit.toString()))))
+
+    /** The channel's whole day of programmes. */
+    fun daySchedule(streamId: String): List<EpgProgramme> =
+        XtreamParser.parseEpg(get(apiUrl("get_simple_data_table", mapOf("stream_id" to streamId))))
 
     fun liveUrl(streamId: String): String = "$base/live/$username/$password/$streamId.m3u8"
 
@@ -123,5 +154,7 @@ class XtreamApi(server: String, private val username: String, private val passwo
         const val RETRIES = 3
         const val CATALOG_RETRIES = 1
         const val CATALOG_TIMEOUT_SECONDS = 90L
+        const val CHART_TIMEOUT_SECONDS = 15L
+        const val CHART_RETRIES = 1
     }
 }

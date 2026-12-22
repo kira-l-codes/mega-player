@@ -1,18 +1,28 @@
 package com.kiralcodes.megaplayer.ui
 
+import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import android.view.animation.LinearInterpolator
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.GestureDetector
+import android.view.MotionEvent
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -27,7 +37,18 @@ import com.kiralcodes.megaplayer.data.CatalogueStore
 import com.kiralcodes.megaplayer.data.Category
 import com.kiralcodes.megaplayer.data.LiveChannel
 import com.kiralcodes.megaplayer.data.Recent
+import com.kiralcodes.megaplayer.data.TrendRead
+import com.kiralcodes.megaplayer.data.TrendReader
+import com.kiralcodes.megaplayer.data.TrendSource
+import com.kiralcodes.megaplayer.data.TrendStore
+import com.kiralcodes.megaplayer.data.TrendRowStore
+import com.kiralcodes.megaplayer.data.TrendingStore
+import com.kiralcodes.megaplayer.data.WatchTitle
 import com.kiralcodes.megaplayer.data.UserDataStore
+import coil.load
+import kotlin.math.abs
+import com.kiralcodes.megaplayer.data.PlayerSettings
+import com.kiralcodes.megaplayer.data.RefreshSettings
 import com.kiralcodes.megaplayer.data.XtreamApi
 import com.kiralcodes.megaplayer.databinding.ActivityMainBinding
 import com.kiralcodes.megaplayer.update.UpdateChecker
@@ -64,6 +85,7 @@ class MainActivity : AppCompatActivity() {
         var signature: String = ""
         var sort: Sort = Sort.PROVIDER
         var sorted: List<PosterItem>? = null
+        var recent: List<PosterItem>? = null
     }
 
     private sealed class Loaded {
@@ -84,8 +106,47 @@ class MainActivity : AppCompatActivity() {
     private lateinit var account: Account
     private lateinit var api: XtreamApi
     private lateinit var userData: UserDataStore
+    private lateinit var trendStore: TrendStore
+    private lateinit var trendingStore: TrendingStore
+    private val trendRows = LinkedHashMap<String, TrendRow>()
+    private var heroCollapse = 0f
+
+    /**
+     * The hero's own views. Today they are the block included by Home; when the hero becomes the
+     * list's first item this is the one place that changes, because everything goes through it.
+     */
+    private lateinit var heroView: com.kiralcodes.megaplayer.databinding.ViewHomeHeroBinding
+
+    /** How far he has scrolled into the hero, in pixels: the one value the collapse is made from. */
+    private var heroOffset = 0f
+
+    /** Whether the bar is up, so the layout changes on the crossing and not on every frame. */
+    private var heroBarShown = false
+
+    /** The hero's room moves in these steps; its drawing moves with every pixel of scroll. */
+    private val HERO_HEIGHT_STEPS = 6f
+    private var trendingAsked = false
+    private var trendingDone = false
+    private var trendingFailed = 0
+    private val trendingLanguage by lazy { TrendingFeed.language(this) }
+
+    /** The section as it was last worked out: read first, refreshed behind him when it is old. */
+    private val trendRowStore by lazy { TrendRowStore(this, accountKey) }
+
+    /** The chart, filtered to this catalogue, split by kind. Empty until it has been read. */
+    private var movieTrends: List<TrendCard> = emptyList()
+    private var seriesTrends: List<TrendCard> = emptyList()
+
+    /** Per kind: the chart was already asked for, and a read is in flight right now. */
+    private val trendsAsked = HashSet<Boolean>()
+    private val trendsReading = HashSet<Boolean>()
     private lateinit var catalogue: CatalogueStore
+    private lateinit var playerSettings: PlayerSettings
+    private lateinit var refreshSettings: RefreshSettings
+    private var refreshMenu: View? = null
     private lateinit var homeAdapter: HomeAdapter
+    private var featuredChannel: LiveChannel? = null
+    private var featuredPoster: PosterItem? = null
     private lateinit var drawerAdapter: DrawerCategoryAdapter
     private var accountKey: String = ""
 
@@ -102,6 +163,9 @@ class MainActivity : AppCompatActivity() {
     private var drawerOpen = false
     private var drawerAll: List<Category> = emptyList()
 
+    /** One of the drawer's four own screens, or null while a section's own list is on. */
+    private var pinned: String? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
@@ -109,6 +173,8 @@ class MainActivity : AppCompatActivity() {
         )
         super.onCreate(savedInstanceState)
         accounts = AccountStore(this)
+        playerSettings = PlayerSettings(this)
+        refreshSettings = RefreshSettings(this)
         val active = accounts.active()
         if (active == null) {
             goToLogin(signedOut = false)
@@ -117,29 +183,70 @@ class MainActivity : AppCompatActivity() {
         account = active
         api = XtreamApi(account.server, account.username, account.password)
         userData = UserDataStore(this, account.id)
+        trendStore = TrendStore(this, account.id)
+        trendingStore = TrendingStore(this, account.id)
         catalogue = CatalogueStore(this)
         accountKey = catalogue.accountKey(account.server, account.username)
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        binding.contentRoot.applySystemBarInsets(includeTop = true, includeBottom = false)
+        // The hero is the list's first item now, so it is inflated once here and attached when that
+        // item binds: it scrolls with the rows and nothing resizes it while the list moves.
+        heroView = com.kiralcodes.megaplayer.databinding.ViewHomeHeroBinding
+            .inflate(layoutInflater)
+        binding.contentRoot.applySystemBarInsets(includeTop = false, includeBottom = false)
+        heroView.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
         binding.drawerPanel.applySystemBarInsets(includeTop = true, includeBottom = true)
+        binding.stickyBar.applySystemBarInsets(includeTop = true, includeBottom = false)
+        binding.stickySearch.setOnClickListener { openSearch() }
 
         homeAdapter = HomeAdapter(
             onChannel = { channel -> openChannel(channel) },
-            onPoster = { poster -> openPoster(poster) },
+            onPoster = { poster ->
+                val trend = (movieTrends + seriesTrends).firstOrNull { it.poster.id == poster.id }
+                if (trend != null) openTrend(trend) else openPoster(poster)
+            },
             onResume = { card -> openWide(card) },
-            onSeeAll = { key -> seeAll = key; render() },
-            onBack = { seeAll = null; render() },
+            onSeeAll = { key ->
+                if (key.startsWith(SEE_ALL_TRENDING)) {
+                    TrendingActivity.start(this)
+                } else {
+                    seeAll = key
+                    render()
+                }
+            },
+            onBack = {
+                if (pinned != null) pinned = null else seeAll = null
+                render()
+            },
             isFavourite = { key -> userData.isFavourite(key) },
-            onFavourite = { key -> userData.toggleFavourite(key) }
+            onFavourite = { key -> userData.toggleFavourite(key) },
+            channelSubtitle = { channel -> categoryNameOf(channel) },
+            onChannelLongClick = { channel -> openChannelInfo(channel) },
+            onHeroSlot = { slot -> attachHero(slot) },
+            onNote = { key ->
+                when {
+                    key.endsWith(":lists") -> retryTrending()
+                    key.startsWith(ROW_TREND_RETRY) -> retryTrends(key.endsWith(":s"))
+                }
+            }
         )
 
-        binding.accountChip.text = account.label
-        binding.accountChip.setOnClickListener { showProfile() }
-        binding.refreshButton.setOnClickListener { refresh(section, silent = true) }
+        heroView.accountChip.text = account.label
+        heroView.accountChip.setOnClickListener { showProfile() }
+        heroView.refreshButton.setOnClickListener { toggleRefreshMenu() }
+        binding.menuScrim.setOnClickListener { closeRefreshMenu() }
+        heroView.searchButton.setOnClickListener { toggleSearch() }
+        heroView.playButton.setOnClickListener { playFeatured() }
 
-        binding.menuButton.setOnClickListener { openDrawer() }
+        heroView.detailsButton.setOnClickListener { openHeroDetails() }
+
+        // The hero turns by hand: the frame under it reports a sideways drag from anywhere on the
+        // hero, and holding a finger on it stops the automatic turn for a moment.
+        heroView.hero.onSwipe = { delta -> stepHero(delta) }
+        heroView.hero.onTouch = { pauseHeroRotation() }
+
+        heroView.menuButton.setOnClickListener { openDrawer() }
         binding.drawerClose.setOnClickListener { closeDrawer() }
         binding.drawerScrim.setOnClickListener { closeDrawer() }
 
@@ -160,17 +267,37 @@ class MainActivity : AppCompatActivity() {
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
             override fun afterTextChanged(s: Editable?) {
                 query = s?.toString()?.trim().orEmpty()
+                if (query.isNotEmpty()) ensureSearchCatalogues()
                 binding.searchClear.visibility = if (query.isEmpty()) View.GONE else View.VISIBLE
                 shown = PAGE_SIZE
                 render()
             }
         })
         binding.searchClear.setOnClickListener { binding.searchField.setText("") }
-        binding.sortButton.setOnClickListener { showSort() }
+        binding.searchBack.setOnClickListener { closeSearch() }
+        heroView.sortButton.setOnClickListener { showSort() }
 
         binding.retryButton.setOnClickListener { reload() }
+        // The hero gives its room to the rows as he reads down, and takes it back on the way up.
+        // The hero is inside the list, so the scroll carries it. Only its drawing is touched here,
+        // and the bar is raised when the list comes to rest, never mid-gesture.
+        binding.contentRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recycler: RecyclerView, dx: Int, dy: Int) {
+                fadeHeroWithScroll(recycler)
+                updateHeroBar(recycler)
+            }
+
+            override fun onScrollStateChanged(recycler: RecyclerView, newState: Int) {
+                if (newState == RecyclerView.SCROLL_STATE_IDLE) updateHeroBar(recycler)
+            }
+        })
+        // The hero does not move while he scrolls: the collapse that changed its height inside
+        // onScrolled relaid the screen out mid-gesture and ate the scroll. Until it is rebuilt as a
+        // single scrolling container, the hero stays whole and the list keeps the gesture.
+
         binding.contentRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                if (dy != 0) pauseHeroRotation()
                 if (dy <= 0) return
                 val layoutManager = recyclerView.layoutManager ?: return
                 val last = when (layoutManager) {
@@ -217,7 +344,7 @@ class MainActivity : AppCompatActivity() {
                         render()
                     }
 
-                    query.isNotEmpty() -> binding.searchField.setText("")
+                    searchOpen -> closeSearch()
                     else -> {
                         isEnabled = false
                         onBackPressedDispatcher.onBackPressed()
@@ -226,12 +353,19 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        showSection(Section.LIVE)
+        showSection(lastSection())
         UpdateChecker.check(this, announceWhenCurrent = false)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        // Nothing animates while the screen is not the one being looked at.
+        if (::binding.isInitialized) stopHeroRotation()
     }
 
     override fun onResume() {
         super.onResume()
+        if (::binding.isInitialized) startHeroRotation()
         if (!::accounts.isInitialized) return
         val active = accounts.active()
         if (active == null) {
@@ -243,7 +377,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         account = active
-        binding.accountChip.text = active.label
+        heroView.accountChip.text = active.label
         // Coming back from the player: the resume row and the hearts may have changed.
         render()
     }
@@ -265,26 +399,62 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    /** Long press on a live row: the channel's own page, with what is on now and the day ahead. */
+    private fun openChannelInfo(channel: LiveChannel) {
+        ChannelInfoActivity.start(
+            this,
+            channel.id,
+            channel.name,
+            channel.icon,
+            categoryNameOf(channel)
+        )
+    }
+
+    /** A chart poster is not a title yet: it may answer to several entries in the catalogue. */
+    private fun openTrend(card: TrendCard) {
+        if (card.matches.isEmpty()) return
+        val choices = card.matches.map { item ->
+            TrendChoice(
+                title = listOfNotNull(item.title, item.subtitle?.takeIf { it.isNotBlank() })
+                    .joinToString(" · "),
+                category = posterCategoryName(item.categoryId)
+            )
+        }
+        trendChooser(this, choices.size, choices) { which ->
+            card.matches.getOrNull(which)?.let { openPoster(it) }
+        }
+    }
+
+    /** The category's own name, for the line under a title in the chooser. */
+    private fun posterCategoryName(id: String): String? {
+        if (id.isBlank()) return null
+        val categories = tabs[if (section == Section.SERIES) Section.SERIES else Section.MOVIES]
+            ?.categories
+            .orEmpty()
+        return categories.firstOrNull { it.id == id }?.name
+    }
+
     private fun openPoster(poster: PosterItem) {
         if (poster.isSeries) {
             SeriesDetailActivity.start(this, poster.id, poster.title, poster.image)
         } else {
-            PlayerActivity.start(
+            MovieDetailActivity.start(
                 this,
-                PlaybackMedia(
-                    type = "movie",
-                    id = poster.id,
-                    ext = poster.ext,
-                    title = poster.title,
-                    subtitle = poster.subtitle,
-                    image = poster.image,
-                    url = api.movieUrl(poster.id, poster.ext)
-                )
+                poster.id,
+                poster.title,
+                poster.image,
+                poster.subtitle,
+                poster.categoryId,
+                poster.ext
             )
         }
     }
 
     private fun openWide(card: WideCard) {
+        // Continue watching is a way back into a title, not a play button: a film or an episode
+        // opens its own page, where he reads what it is and decides to play. A live channel has no
+        // such page, so it still starts straight away.
+        if (startWideTap(this, wideTap(card, ::seriesIdFor))) return
         val url = when (card.type) {
             "live" -> api.liveUrl(card.id)
             "movie" -> api.movieUrl(card.id, card.ext)
@@ -297,11 +467,29 @@ class MainActivity : AppCompatActivity() {
                 id = card.id,
                 ext = card.ext,
                 title = card.title,
-                subtitle = card.subtitle,
+                // The card's line already carries a time left; storing it again would double it
+                // on the next visit to the row.
+                subtitle = withoutTimeLeft(this, card.subtitle),
                 image = card.image,
                 url = url
             )
         )
+    }
+
+    /**
+     * The show behind an episode card. Newer cards carry the id; a card saved before it was
+     * stored is matched by the show's name in the catalogue that is already loaded.
+     */
+    private fun seriesIdFor(name: String): String? {
+        val wanted = name.trim()
+        if (wanted.isEmpty()) return null
+        val lists = listOfNotNull(
+            tabs[Section.SERIES]?.posterGroups?.values?.flatten(),
+            searchSeries
+        )
+        return lists.asSequence().flatten()
+            .firstOrNull { it.isSeries && it.title.equals(wanted, ignoreCase = true) }
+            ?.id
     }
 
     private fun openSettings() {
@@ -379,10 +567,149 @@ class MainActivity : AppCompatActivity() {
 
     // endregion
 
+    /**
+     * How far the hero has given way, 0 at rest and 1 fully collapsed: a continuous fraction of the
+     * list's own scroll, so the motion follows the finger instead of jumping at a threshold.
+     */
+    /** The hero is attached to the list's first item when that item binds. */
+    private fun attachHero(slot: android.widget.FrameLayout) {
+        val root = heroView.root
+        if (root.parent === slot) return
+        (root.parent as? android.view.ViewGroup)?.removeView(root)
+        slot.addView(
+            root,
+            android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+    }
+
+    /** The hero's drawing as it leaves: no layout, no measurement, only what is on the screen. */
+    private fun fadeHeroWithScroll(recycler: RecyclerView) {
+        val manager = recycler.layoutManager as? LinearLayoutManager ?: return
+        val top = manager.findViewByPosition(0)?.top ?: return
+        val full = resources.getDimensionPixelSize(R.dimen.hero_height).toFloat().coerceAtLeast(1f)
+        val out = (-top / full).coerceIn(0f, 1f)
+        heroView.root.alpha = (1f - out * 0.9f).coerceIn(0.1f, 1f)
+        heroView.root.scaleX = 1f - 0.05f * out
+        heroView.root.scaleY = 1f - 0.05f * out
+        heroView.root.translationY = -full * 0.05f * out
+    }
+
+    /**
+     * The bar takes the top once the hero is gone: the crossing is the hero's own bottom edge leaving
+     * the viewport. The change is applied when it flips, once, so the list is never relaid out frame
+     * after frame. While the search screen is up there is no bar at all: the field owns the top.
+     */
+    private fun updateHeroBar(recycler: RecyclerView) {
+        if (searchOpen) return
+        // Where the hero actually is, not an estimate of how far the list has gone: a grid's scroll
+        // offset is averaged across its children, so a tall hero among short rows made the crossing
+        // arrive late. Once the item is recycled there is no position, and that means it is gone.
+        val manager = recycler.layoutManager as? LinearLayoutManager ?: return
+        val itemHeight = heroView.root.height.takeIf { it > 0 }
+            ?: resources.getDimensionPixelSize(R.dimen.hero_height)
+        val first = manager.findFirstVisibleItemPosition()
+        if (first == RecyclerView.NO_POSITION) return
+        val heroItem = manager.findViewByPosition(0)
+        val gone = when {
+            heroItem != null -> heroItem.top + itemHeight <= 0
+            // Its row is no longer laid out at all: the list has moved past it.
+            first > 0 -> true
+            // Laid out but the hero's row is not among the children yet: fall back to the offset.
+            else -> recycler.computeVerticalScrollOffset() >= itemHeight
+        }
+        if (gone == heroBarShown) return
+        heroBarShown = gone
+        // The bar sits over the list and never changes its height, so showing it cannot change the
+        // scroll offset and the state cannot flicker back and forth. Its own alpha is set here too:
+        // the space was being reserved while the contents stayed at the alpha the old collapse left.
+        binding.stickyBar.alpha = if (gone) 1f else 0f
+        binding.stickyBar.visibility = if (gone) View.VISIBLE else View.GONE
+        // The rows pass under the bar and fade into it rather than being pushed down: padding the
+        // list would move the very thing this decision is read from, so the crossing could flip
+        // back and forth on the boundary. The bar's own background and fade do that work instead,
+        // and nothing about the list's layout changes on the crossing.
+    }
+
+    /** What the finger has done: the only input the collapse has, down or up. */
+    internal fun heroScrolled(dy: Int) {
+        if (dy == 0) return
+        heroOffset = (heroOffset + dy).coerceIn(0f, heroCollapseDistance())
+        applyHeroCollapse(heroOffset / heroCollapseDistance())
+    }
+
+    /** The list came to rest: at the top the screen is exactly what it is at rest. */
+    internal fun heroSettled(atTop: Boolean, atBottom: Boolean = false) {
+        if (atTop) {
+            heroOffset = 0f
+            applyHeroCollapse(0f)
+        } else if (atBottom || heroOffset >= heroCollapseDistance()) {
+            heroOffset = heroCollapseDistance()
+            applyHeroCollapse(1f)
+        }
+    }
+
+    /** True when the list has no more to give: its content fits, or it is at the end. */
+    private fun atEnd(recycler: RecyclerView): Boolean {
+        val range = recycler.computeVerticalScrollRange() - recycler.height
+        if (range <= 0) return true
+        return recycler.computeVerticalScrollOffset() >= range - 1
+    }
+
+    /** How far the finger travels before the hero has given all of its room away. */
+    private fun heroCollapseDistance(): Float {
+        val wanted = resources.getDimensionPixelSize(R.dimen.hero_height) * 0.55f
+        // A tab whose list is shorter than that distance still has to finish the collapse, so the
+        // distance never exceeds what the list can actually scroll.
+        val range = binding.contentRecycler.computeVerticalScrollRange() -
+            binding.contentRecycler.height
+        val usable = if (range > 0) minOf(wanted, range.toFloat()) else wanted
+        return usable.coerceAtLeast(1f)
+    }
+
+    /** The one place the hero's size and the sticky bar's presence are decided. */
+    internal fun applyHeroCollapse(fraction: Float) {
+        if (!::binding.isInitialized) return
+        val collapsed = fraction.coerceIn(0f, 1f)
+        heroCollapse = collapsed
+        val full = resources.getDimensionPixelSize(R.dimen.hero_height)
+        // It keeps a sliver rather than going to nothing: a view that vanishes makes the rows jump.
+        // It gives up its room faster than it fades, so there is never a band of empty dark where
+        // the artwork used to be.
+        // The hero's room moves in a handful of steps, its drawing moves with every pixel of scroll:
+        // a relayout on each scroll frame is what stutters on a small phone.
+        val step = (collapsed * HERO_HEIGHT_STEPS).toInt() / HERO_HEIGHT_STEPS
+        val height = (full * (1f - step)).toInt()
+        if (heroView.hero.layoutParams.height != height) {
+            heroView.hero.layoutParams.height = height
+            heroView.hero.requestLayout()
+        }
+        // Drawing only from here: no measure, no layout, no child touched.
+        // The hero's own controls leave first, so the sticky bar takes over a clear top rather than
+        // sharing it: two search buttons and two titles over each other reads as a fault.
+        val scale = 1f - 0.08f * collapsed
+        heroView.hero.scaleX = scale
+        heroView.hero.scaleY = scale
+        heroView.hero.translationY = -full * 0.04f * collapsed
+        heroView.hero.alpha = (1f - collapsed * 2.4f).coerceIn(0f, 1f)
+        heroView.heroDots.alpha = (1f - collapsed * 2.4f).coerceIn(0f, 1f)
+        heroView.heroTopRow.alpha = (1f - collapsed * 3f).coerceIn(0f, 1f)
+        binding.stickyBar.alpha = ((collapsed - 0.42f) / 0.45f).coerceIn(0f, 1f)
+        binding.stickyBar.visibility = if (collapsed > 0.4f) View.VISIBLE else View.GONE
+    }
+
     private fun showSection(next: Section) {
         saveScroll()
         section = next
+        heroOffset = 0f
+        heroBarShown = false
+        binding.stickyBar.visibility = View.GONE
+        applyHeroCollapse(0f)
         seeAll = null
+        pinned = null
+        rememberLast()
         query = ""
         binding.searchField.setText("")
         binding.searchClear.visibility = View.GONE
@@ -393,7 +720,7 @@ class MainActivity : AppCompatActivity() {
         if (tab.loaded) {
             render()
         } else {
-            binding.headerTitle.text = sectionTitle(next)
+            heroView.headerTitle.text = sectionTitle(next)
             loadTab(next)
         }
     }
@@ -407,7 +734,25 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun pickCategory(category: Category) {
+        if (category.id == PIN_TREND) {
+            TrendingActivity.start(this)
+            return
+        }
+        if (category.id.startsWith(PIN_PREFIX)) {
+            saveScroll()
+            pinned = category.id
+            seeAll = null
+            query = ""
+            shown = PAGE_SIZE
+            drawerAdapter.select(category.id)
+            if (category.id == PIN_FAVOURITES) ensureSearchCatalogues()
+            render()
+            binding.contentRecycler.scrollToPosition(0)
+            return
+        }
+        pinned = null
         val tab = tabs.getOrPut(section) { Tab() }
+        rememberLast()
         saveScroll()
         tab.selected = category.id.ifBlank { null }
         seeAll = null
@@ -430,6 +775,129 @@ class MainActivity : AppCompatActivity() {
         loadTab(section)
     }
 
+    // region refresh menu
+
+    /**
+     * The refresh icon opens a small menu instead of refreshing straight away: when the catalogue
+     * was last read, the one primary action, and how often to read it. One setting for the app.
+     */
+    private fun toggleRefreshMenu() {
+        if (refreshMenu != null) {
+            closeRefreshMenu()
+            return
+        }
+        val view = layoutInflater.inflate(R.layout.popup_refresh, binding.menuHost, false)
+        view.layoutDirection = View.LAYOUT_DIRECTION_LOCALE
+        binding.menuHost.removeAllViews()
+        binding.menuHost.addView(view)
+        bindRefreshMenu(view)
+        binding.menuScrim.visibility = View.VISIBLE
+        binding.menuHost.visibility = View.VISIBLE
+        refreshMenu = view
+        placeRefreshMenu(view)
+    }
+
+    private fun closeRefreshMenu() {
+        refreshMenu = null
+        binding.menuHost.removeAllViews()
+        binding.menuHost.visibility = View.GONE
+        binding.menuScrim.visibility = View.GONE
+    }
+
+    /**
+     * Under the refresh icon, on the icon's own side of the screen, and never past the edge in
+     * either direction.
+     */
+    private fun placeRefreshMenu(view: View) {
+        val width = (248 * resources.displayMetrics.density).toInt()
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.UNSPECIFIED
+        )
+        val anchor = heroView.refreshButton
+        val screen = resources.displayMetrics.widthPixels
+        val rtl = isRtlLayout()
+        // Flush with the header's own edge on that side, which is where the icon lives, and never
+        // past either edge of the screen.
+        val left = (screen - width - 8).coerceAtLeast(8)
+        val top = anchor.getLocationOnScreen(IntArray(2).also { anchor.getLocationOnScreen(it) })
+            .let { _ ->
+                val y = IntArray(2).also { anchor.getLocationOnScreen(it) }[1]
+                y + anchor.height + (4 * resources.displayMetrics.density).toInt()
+            }
+        val params = binding.menuHost.layoutParams as android.widget.FrameLayout.LayoutParams
+        params.width = width
+        params.height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+        // Absolute gravity, so the margin is the same edge in both reading directions and the
+        // panel cannot be pushed off the screen by the layout mirroring itself.
+        params.gravity = android.view.Gravity.TOP or android.view.Gravity.LEFT
+        params.leftMargin = left
+        params.topMargin = top
+        binding.menuHost.layoutParams = params
+    }
+
+    private fun bindRefreshMenu(view: View) {
+        view.findViewById<TextView>(R.id.lastUpdated).text = lastUpdatedText()
+        view.findViewById<View>(R.id.refreshNow).setOnClickListener {
+            closeRefreshMenu()
+            refresh(section, silent = true)
+        }
+        val rows = listOf(
+            Triple(R.id.intervalHourly, R.id.checkHourly, R.id.labelHourly),
+            Triple(R.id.intervalDaily, R.id.checkDaily, R.id.labelDaily),
+            Triple(R.id.intervalThreeDays, R.id.checkThreeDays, R.id.labelThreeDays)
+        )
+        val values = listOf(
+            RefreshSettings.HOURLY,
+            RefreshSettings.DAILY,
+            RefreshSettings.THREE_DAYS
+        )
+        for ((index, row) in rows.withIndex()) {
+            val chosen = values[index] == refreshSettings.interval
+            val check = view.findViewById<TextView>(row.second)
+            val label = view.findViewById<TextView>(row.third)
+            check.visibility = if (chosen) View.VISIBLE else View.GONE
+            label.setTextColor(getColor(if (chosen) R.color.accent else R.color.text))
+            view.findViewById<View>(row.first).setOnClickListener {
+                refreshSettings.interval = values[index]
+                closeRefreshMenu()
+                val tab = tabs[section]
+                val stale = tab == null || !tab.loaded ||
+                    System.currentTimeMillis() - refreshSettings.lastRefreshAt >
+                    refreshSettings.intervalMs()
+                if (stale) refresh(section, silent = true)
+            }
+        }
+    }
+
+    /** When the catalogue was last read, in words: "Last updated 5 min ago", or never. */
+    private fun lastUpdatedText(): String {
+        val at = refreshSettings.lastRefreshAt
+        if (at <= 0L) return getString(R.string.updated_never)
+        val minutes = (System.currentTimeMillis() - at) / 60_000L
+        if (minutes < 1L) return getString(R.string.updated_just_now)
+        val ago = when {
+            minutes < 60L -> resources.getQuantityString(
+                R.plurals.minutes_ago,
+                minutes.toInt(),
+                num(minutes.toInt())
+            )
+
+            minutes < 24L * 60L -> {
+                val hours = (minutes / 60L).toInt()
+                resources.getQuantityString(R.plurals.hours_ago, hours, num(hours))
+            }
+
+            else -> {
+                val days = (minutes / (24L * 60L)).toInt()
+                resources.getQuantityString(R.plurals.days_ago, days, num(days))
+            }
+        }
+        return getString(R.string.updated_ago, ago)
+    }
+
+    // endregion
+
     // region drawer
 
     private fun openDrawer() {
@@ -449,9 +917,8 @@ class MainActivity : AppCompatActivity() {
         binding.drawerPanel.animate().translationX(0f).setDuration(180).start()
         binding.drawerScrim.animate().alpha(1f).setDuration(180).start()
 
-        drawerAll = listOf(Category("", getString(R.string.all_categories))) +
-            (tab?.categories ?: emptyList())
-        drawerAdapter.submit(drawerAll, tab?.selected, countsFor(tab))
+        drawerAll = pinnedRows() + (tab?.categories ?: emptyList())
+        drawerAdapter.submit(drawerAll, pinned ?: tab?.selected, countsFor(tab) + pinnedCounts())
         val selected = drawerAdapter.selectedPosition()
         if (selected > 0) binding.drawerRecycler.scrollToPosition(selected)
     }
@@ -474,13 +941,45 @@ class MainActivity : AppCompatActivity() {
         val filtered = if (trimmed.isEmpty()) {
             drawerAll
         } else {
-            drawerAll.filter { it.name.contains(trimmed, ignoreCase = true) }
+            pinnedRows() + drawerAll.filter {
+                !it.id.startsWith(PIN_PREFIX) && it.name.contains(trimmed, ignoreCase = true)
+            }
         }
-        drawerAdapter.submit(filtered, tab?.selected, countsFor(tab))
+        drawerAdapter.submit(filtered, pinned ?: tab?.selected, countsFor(tab) + pinnedCounts())
         if (trimmed.isEmpty()) {
             val selected = drawerAdapter.selectedPosition()
             if (selected > 0) binding.drawerRecycler.scrollToPosition(selected)
         }
+    }
+
+    /** The drawer's own four rows: what he saved, what is trending, what is new, what he watched. */
+    private fun pinnedRows(): List<Category> = listOf(
+        Category(PIN_TREND, getString(R.string.pin_trend)),
+        Category(PIN_FAVOURITES, getString(R.string.pin_favourites)),
+        Category(PIN_WATCHED, getString(R.string.pin_watched))
+    )
+
+    private fun pinnedTitle(pin: String): String = when (pin) {
+        PIN_FAVOURITES -> getString(R.string.pin_favourites)
+        PIN_TREND -> getString(R.string.pin_trend)
+        PIN_RECENT -> getString(R.string.pin_recent)
+        else -> getString(R.string.pin_watched)
+    }
+
+    /** Each of the four counts its own list, for the section on the screen. */
+    private fun pinnedCounts(): Map<String, Int> {
+        val tab = tabs[section]
+        val trend = if (section == Section.SERIES) seriesTrends else movieTrends
+        val recent = when {
+            tab == null -> 0
+            section == Section.LIVE -> liveRecentlyAdded(tab, Int.MAX_VALUE).size
+            else -> recentlyAdded(tab, RECENT_WINDOW).size
+        }
+        return mapOf(
+            PIN_FAVOURITES to userData.favourites().size,
+            PIN_RECENT to recent,
+            PIN_WATCHED to watchedCards().size
+        )
     }
 
     private fun countsFor(tab: Tab?): Map<String, Int> {
@@ -488,7 +987,6 @@ class MainActivity : AppCompatActivity() {
         val groups: Map<String, List<*>> =
             if (section == Section.LIVE) tab.channelGroups else tab.posterGroups
         val counts = HashMap<String, Int>()
-        counts[""] = groups[ALL]?.size ?: 0
         for ((key, value) in groups) {
             if (key != ALL) counts[key] = value.size
         }
@@ -555,6 +1053,8 @@ class MainActivity : AppCompatActivity() {
         loadJob?.cancel()
         val token = ++requestId
         shown = PAGE_SIZE
+        val tab = tabs.getOrPut(target) { Tab() }
+        if (tab.selected == null && target == section) tab.selected = savedCategory()
 
         if (catalogue.exists(accountKey, target.name)) {
             loadJob = lifecycleScope.launch {
@@ -568,7 +1068,7 @@ class MainActivity : AppCompatActivity() {
                     return@launch
                 }
                 applyCached(target, cached)
-                if (System.currentTimeMillis() - cached.savedAt > STALE_MS) {
+                if (System.currentTimeMillis() - cached.savedAt > refreshSettings.intervalMs()) {
                     refresh(target, silent = true)
                 }
             }
@@ -609,7 +1109,11 @@ class MainActivity : AppCompatActivity() {
                     isSeries = target == Section.SERIES,
                     categoryId = item.categoryId,
                     added = item.added,
-                    ext = item.container ?: "mp4"
+                    ext = item.container ?: "mp4",
+                    rating = item.rating,
+                    year = item.year,
+                    genre = item.genre,
+                    plot = item.plot
                 )
             }
             val groups = HashMap<String, List<PosterItem>>()
@@ -622,6 +1126,7 @@ class MainActivity : AppCompatActivity() {
         tab.loaded = true
         tab.signature = signatureOf(tab)
         tab.sorted = null
+        tab.recent = null
         if (target == section) render()
     }
 
@@ -652,6 +1157,7 @@ class MainActivity : AppCompatActivity() {
                 tab.loaded = true
                 tab.signature = signatureOf(tab)
                 tab.sorted = null
+                tab.recent = null
                 withContext(Dispatchers.IO) {
                     runCatching { catalogue.save(accountKey, target.name, data.categories, itemsFor(data)) }
                 }
@@ -659,6 +1165,9 @@ class MainActivity : AppCompatActivity() {
                     if (silent) saveScroll()
                     render()
                 }
+                refreshSettings.lastRefreshAt = System.currentTimeMillis()
+                // The chart is filtered against this kind's own catalogue, so it is read as soon
+                // as that catalogue is on the phone: the other tab has nothing to do with it.
             }.onFailure { error ->
                 if (error is AuthException) {
                     goToLogin(signedOut = true)
@@ -670,8 +1179,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setRefreshing(active: Boolean) {
-        binding.refreshProgress.visibility = if (active) View.VISIBLE else View.GONE
-        binding.refreshButton.visibility = if (active) View.INVISIBLE else View.VISIBLE
+        heroView.refreshProgress.visibility = if (active) View.VISIBLE else View.GONE
+        heroView.refreshButton.visibility = if (active) View.INVISIBLE else View.VISIBLE
     }
 
     private fun itemsFor(data: Loaded): List<CatalogueStore.Item> = when (data) {
@@ -681,7 +1190,8 @@ class MainActivity : AppCompatActivity() {
 
         is Loaded.Posters -> data.groups[ALL].orEmpty().map {
             CatalogueStore.Item(
-                it.id, it.title, it.image, it.subtitle, it.categoryId, it.added, it.ext
+                it.id, it.title, it.image, it.subtitle, it.categoryId, it.added, it.ext,
+                it.rating, it.year, it.genre, it.plot
             )
         }
     }
@@ -717,14 +1227,15 @@ class MainActivity : AppCompatActivity() {
                     id = movie.id,
                     title = movie.name,
                     image = movie.poster,
-                    subtitle = listOfNotNull(movie.year, movie.rating?.let { "★ $it" })
+                    subtitle = listOfNotNull(movie.year, stars(movie.rating))
                         .joinToString(" · ")
                         .ifBlank { null },
                     isSeries = false,
                     categoryId = movie.categoryId.orEmpty(),
                     added = movie.added,
                     rating = movie.ratingValue,
-                    ext = movie.containerExtension
+                    ext = movie.containerExtension,
+                    year = movie.year
                 )
             }
             val groups = HashMap<String, List<PosterItem>>()
@@ -748,7 +1259,10 @@ class MainActivity : AppCompatActivity() {
                     isSeries = true,
                     categoryId = series.categoryId.orEmpty(),
                     added = series.added,
-                    rating = series.ratingValue
+                    rating = series.ratingValue,
+                    year = series.year,
+                    genre = series.genre,
+                    plot = series.plot
                 )
             }
             val groups = HashMap<String, List<PosterItem>>()
@@ -791,11 +1305,20 @@ class MainActivity : AppCompatActivity() {
             Section.MOVIES -> "movie"
             Section.SERIES -> "episode"
         }
-        return userData.recents()
-            .filter { it.type == type }
-            .filter { section == Section.LIVE || it.resumable }
-            .take(cap)
-            .map { recent ->
+        val seenShows = HashSet<String>()
+        // The full list asks for no limit, which is Int.MAX_VALUE: pre-sizing with that threw
+        // before a single card was added. Pre-size with something sane and let the list grow.
+        val out = ArrayList<WideCard>(minOf(cap, 64))
+        for (recent in userData.recents()) {
+            if (recent.type != type) continue
+            if (section != Section.LIVE && !recent.resumable) continue
+            // A show he is two episodes into is one card, not two: the episode he watched last
+            // stands for the show, with its own progress. A film is always its own card.
+            if (recent.type == "episode") {
+                val show = recent.seriesId?.takeIf { it.isNotBlank() } ?: recent.title
+                if (!seenShows.add(show)) continue
+            }
+            out.add(
                 WideCard(
                     type = recent.type,
                     id = recent.id,
@@ -804,31 +1327,60 @@ class MainActivity : AppCompatActivity() {
                     subtitle = subtitleFor(recent),
                     image = recent.image,
                     progress = recent.progress,
-                    showProgress = section != Section.LIVE
+                    showProgress = section != Section.LIVE,
+                    seriesId = recent.seriesId
                 )
-            }
+            )
+            if (out.size >= cap) break
+        }
+        return out
     }
 
     private fun subtitleFor(recent: Recent): String? {
         val minutes = ((recent.durationMs - recent.positionMs) / 60_000L).toInt()
         val left = if (recent.durationMs > 0L && minutes > 0) {
-            getString(R.string.minutes_left, minutes)
+            resources.getQuantityString(R.plurals.minutes_left, minutes, num(minutes))
         } else {
             null
         }
-        return listOfNotNull(recent.subtitle, left).joinToString(" · ").ifBlank { null }
+        return listOfNotNull(withoutTimeLeft(this, recent.subtitle), left)
+            .distinct()
+            .joinToString(" · ")
+            .ifBlank { null }
     }
 
+    /**
+     * The newest titles, worked out once when the catalogue arrives and kept, so a screen never
+     * sorts tens of thousands of titles just to draw a row of twelve.
+     */
     private fun recentlyAdded(tab: Tab, cap: Int = ROW_CAP): List<PosterItem> {
-        val list = sortedPosters(tab).filter { (it.added ?: 0L) > 0L }
-        if (list.size < 2) return emptyList()
-        return list.sortedByDescending { it.added }.take(cap)
+        val newest = tab.recent ?: sortedPosters(tab)
+            .filter { (it.added ?: 0L) > 0L }
+            .sortedByDescending { it.added }
+            .also { tab.recent = it }
+        if (newest.size < 2) return emptyList()
+        return newest.take(cap)
     }
 
     private fun topRated(tab: Tab, cap: Int = ROW_CAP): List<PosterItem> {
         val list = sortedPosters(tab).filter { (it.rating ?: 0.0) > 0.0 }
         if (list.size < 2) return emptyList()
         return list.sortedByDescending { it.rating }.take(cap)
+    }
+
+    /** Top rated first when there is enough of it, then the panel's own categories in its order. */
+    private fun shelves(tab: Tab): List<Pair<String, List<PosterItem>>> {
+        val out = ArrayList<Pair<String, List<PosterItem>>>()
+        val top = topRated(tab, Int.MAX_VALUE)
+        if (top.size >= SHELF_MIN) out.add(getString(R.string.top_rated) to top)
+        for (category in tab.categories) {
+            if (out.size >= MAX_SHELVES) break
+            if (category.id == ALL) continue
+            val items = tab.posterGroups[category.id].orEmpty()
+            if (items.size < SHELF_MIN) continue
+            out.add(category.name to items)
+        }
+        return out
     }
 
     private fun liveRecentlyAdded(tab: Tab, cap: Int = ROW_CAP): List<WideCard> {
@@ -848,20 +1400,176 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * One of the drawer's four screens, in the content area the rows already use: a way back, then
+     * the list itself. A favourite resolves against the catalogues on the phone, so a heart he
+     * tapped on Movies is still there when he opens the list from Series.
+     */
+    private fun buildPinned(pin: String, tab: Tab, out: MutableList<HomeItem>) {
+        out.add(HomeItem.Back(pinnedTitle(pin)))
+        when (pin) {
+            PIN_FAVOURITES -> {
+                val items = favouriteItems()
+                if (items.isEmpty()) {
+                    out.add(HomeItem.Note(getString(R.string.pin_favourites_empty)))
+                } else {
+                    items.forEach {
+                        when (it) {
+                            is LiveChannel -> out.add(HomeItem.ChannelLine(it))
+                            is PosterItem -> out.add(HomeItem.PosterCell(it))
+                            else -> Unit
+                        }
+                    }
+                }
+            }
+
+            PIN_TREND -> {
+                val isSeries = section == Section.SERIES
+                val cards = if (isSeries) seriesTrends else movieTrends
+                val status = trendStore.status(isSeries)
+                when {
+                    cards.isNotEmpty() -> cards.forEach { out.add(HomeItem.PosterCell(it.poster)) }
+                    trendsReading.contains(isSeries) ->
+                        out.add(HomeItem.Note(getString(R.string.trend_reading)))
+
+                    status.read == TrendRead.FAILED -> out.add(
+                        HomeItem.Note(trendFailedText(status.reason), trendRetryKey(isSeries))
+                    )
+
+                    status.read == TrendRead.OK ->
+                        out.add(HomeItem.Note(getString(R.string.trend_none_match)))
+
+                    else -> out.add(HomeItem.Note(getString(R.string.trend_reading)))
+                }
+            }
+
+            PIN_RECENT -> {
+                val recent = if (section == Section.LIVE) {
+                    liveRecentlyAdded(tab, Int.MAX_VALUE)
+                } else {
+                    recentlyAdded(tab, RECENT_WINDOW).map { poster ->
+                        WideCard(
+                            type = if (poster.isSeries) "series" else "movie",
+                            id = poster.id,
+                            ext = poster.ext,
+                            title = poster.title,
+                            subtitle = poster.subtitle,
+                            image = poster.image,
+                            progress = 0f,
+                            showProgress = false
+                        )
+                    }
+                }
+                if (recent.isEmpty()) {
+                    out.add(HomeItem.Note(getString(R.string.pin_recent_empty)))
+                } else {
+                    recent.forEach { out.add(HomeItem.ResumeCell(it)) }
+                }
+            }
+
+            else -> {
+                val watched = watchedCards()
+                if (watched.isEmpty()) {
+                    out.add(HomeItem.Note(getString(R.string.pin_watched_empty)))
+                } else {
+                    watched.forEach { out.add(HomeItem.ResumeCell(it)) }
+                }
+            }
+        }
+    }
+
+    /** Everything this section has watched, finished or not, newest first. */
+    private fun watchedCards(): List<WideCard> {
+        val type = when (section) {
+            Section.LIVE -> "live"
+            Section.MOVIES -> "movie"
+            Section.SERIES -> "episode"
+        }
+        return userData.recents().filter { it.type == type }.map { recent ->
+            WideCard(
+                type = recent.type,
+                id = recent.id,
+                ext = recent.ext,
+                title = recent.title,
+                subtitle = subtitleFor(recent),
+                image = recent.image,
+                progress = recent.progress,
+                showProgress = section != Section.LIVE,
+                seriesId = recent.seriesId
+            )
+        }
+    }
+
+    /** His hearts, as the titles and channels they point at, resolved on the phone. */
+    private fun favouriteItems(): List<Any> {
+        val keys = userData.favourites()
+        if (keys.isEmpty()) return emptyList()
+        val catalogues = ArrayList<PosterItem>()
+        searchMovies?.let { catalogues.addAll(it) }
+        searchSeries?.let { catalogues.addAll(it) }
+        if (searchMovies == null) {
+            catalogues.addAll(tabs[Section.MOVIES]?.posterGroups?.get(ALL).orEmpty())
+        }
+        if (searchSeries == null) {
+            catalogues.addAll(tabs[Section.SERIES]?.posterGroups?.get(ALL).orEmpty())
+        }
+        val posters = catalogues.filter { keys.contains(it.key) }.distinctBy { it.key }
+        val channels = tabs[Section.LIVE]?.channelGroups?.get(ALL).orEmpty()
+            .filter { keys.contains("live:" + it.id) }
+        return channels + posters
+    }
+
     private fun buildItems(tab: Tab): List<HomeItem> {
         val out = ArrayList<HomeItem>()
+        // The search screen starts empty: no home rows show through under the field.
+        if (searchOpen && query.isEmpty()) return out
+        // The hero leads the page, in the list, so it leaves with the scroll instead of above it.
+        if (query.isEmpty() && seeAll == null && pinned == null) out.add(HomeItem.Hero)
         if (query.isNotEmpty()) {
+            // One search, every kind: the channels, the movies and the series that match, each
+            // under its own heading, so a name is never missed because it sat in another tab.
             val q = query
+            val perKind = if (shown > SEARCH_PER_KIND) SEARCH_PER_KIND else shown
+            // Every heading carries how many matches it has, so a section never looks short
+            // because only its first few are on the screen.
+            val channels = channelsOf(tabs[Section.LIVE] ?: tab)
+                .filter { it.name.contains(q, ignoreCase = true) }
+            if (channels.isNotEmpty()) {
+                out.add(HomeItem.Header(getString(R.string.search_channels), null, channels.size))
+                channels.take(perKind).forEach { out.add(HomeItem.ChannelLine(it)) }
+            }
+            val movies = (searchMovies ?: sortedPosters(tabs[Section.MOVIES] ?: tab))
+                .filter { !it.isSeries && it.title.contains(q, ignoreCase = true) }
+            if (movies.isNotEmpty()) {
+                out.add(HomeItem.Header(getString(R.string.search_movies), null, movies.size))
+                movies.take(perKind).forEach { out.add(HomeItem.PosterCell(it)) }
+            }
+            val series = (searchSeries ?: sortedPosters(tabs[Section.SERIES] ?: tab))
+                .filter { it.isSeries && it.title.contains(q, ignoreCase = true) }
+            if (series.isNotEmpty()) {
+                out.add(HomeItem.Header(getString(R.string.search_series), null, series.size))
+                series.take(perKind).forEach { out.add(HomeItem.PosterCell(it)) }
+            }
+            return out
+        }
+
+        val pin = pinned
+        if (pin != null) {
+            buildPinned(pin, tab, out)
+            return out
+        }
+
+        // A category is a branch off its tab's home: its own heading, the row he left off in, then
+        // that category's titles a page at a time.
+        val category = tab.selected
+        if (category != null) {
+            val total = if (section == Section.LIVE) channelsOf(tab).size else postersOf(tab).size
+            out.add(HomeItem.Header(currentTitle(tab), null, total))
+            addWatchedRow(tab, out)
             if (section == Section.LIVE) {
-                channelsOf(tab).asSequence()
-                    .filter { it.name.contains(q, ignoreCase = true) }
-                    .take(shown)
-                    .forEach { out.add(HomeItem.ChannelLine(it)) }
+                channelsOf(tab).take(shown).forEach { out.add(HomeItem.ChannelLine(it)) }
             } else {
-                sortedPosters(tab).asSequence()
-                    .filter { it.title.contains(q, ignoreCase = true) }
-                    .take(shown)
-                    .forEach { out.add(HomeItem.PosterCell(it)) }
+                sortedPosters(tab).take(shown).forEach { out.add(HomeItem.PosterCell(it)) }
             }
             return out
         }
@@ -885,11 +1593,11 @@ class MainActivity : AppCompatActivity() {
             return out
         }
 
-        val continueRow = continueCards()
-        if (continueRow.isNotEmpty()) {
-            out.add(HomeItem.Header(getString(R.string.continue_watching), ROW_CONTINUE))
-            out.add(HomeItem.Resumes(continueRow))
-        }
+        addWatchedRow(tab, out)
+
+        // The section follows the tab it sits on: shows on Series, films on Movies. The drawer's own
+        // screen is untouched and still shows the whole chart.
+        if (section == Section.MOVIES || section == Section.SERIES) addTrendingRows(out)
 
         if (section == Section.LIVE) {
             val recent = liveRecentlyAdded(tab)
@@ -903,35 +1611,1103 @@ class MainActivity : AppCompatActivity() {
                 out.add(HomeItem.Header(getString(R.string.recently_added), ROW_RECENT))
                 out.add(HomeItem.PosterRow(recent))
             }
-            val top = topRated(tab)
-            if (top.isNotEmpty()) {
-                out.add(HomeItem.Header(getString(R.string.top_rated), ROW_TOP))
-                out.add(HomeItem.PosterRow(top))
-            }
-        }
-
-        out.add(HomeItem.Header(currentTitle(tab), null))
-        if (section == Section.LIVE) {
-            channelsOf(tab).take(shown).forEach { out.add(HomeItem.ChannelLine(it)) }
-        } else {
-            sortedPosters(tab).take(shown).forEach { out.add(HomeItem.PosterCell(it)) }
         }
         return out
     }
+
+    /**
+     * The row he left off in, at the top of a home and of every category: what he was watching, or
+     * the channels he watched last on Live. It comes from his own history, so it costs nothing.
+     */
+    private fun addWatchedRow(tab: Tab, out: MutableList<HomeItem>) {
+        if (section == Section.LIVE) {
+            val watched = watchedCards()
+            if (watched.isNotEmpty()) {
+                out.add(HomeItem.Header(getString(R.string.pin_watched), null, watched.size))
+                out.add(HomeItem.Resumes(watched.take(ROW_CAP)))
+            }
+            return
+        }
+        val continueRow = continueCards()
+        if (continueRow.isNotEmpty()) {
+            out.add(HomeItem.Header(getString(R.string.continue_watching), ROW_CONTINUE))
+            out.add(HomeItem.Resumes(continueRow))
+        }
+    }
+
+    /**
+     * One kind's row, from that kind's own catalogue. What was read last time shows at once; the
+     * chart is re-read in the background when the saved copy is a day old, and a read that fails
+     * leaves the reason on the row instead of an empty space.
+     */
+    private fun loadTrends(isSeries: Boolean) {
+        val target = if (isSeries) Section.SERIES else Section.MOVIES
+        val tab = tabs[target] ?: return
+        if (!tab.loaded) return
+        val catalogue = sortedPosters(tab)
+        val saved = trendStore.entries(isSeries)
+        val asked = trendsAsked.contains(isSeries)
+        val reading = trendsReading.contains(isSeries)
+        if (saved.isEmpty()) {
+            if (!asked && !reading) readTrends(isSeries, catalogue)
+            return
+        }
+        lifecycleScope.launch {
+            setTrends(isSeries, withContext(Dispatchers.Default) { trendCards(saved, catalogue) })
+            render()
+            val stale = trendStore.isStale(isSeries)
+            if (!asked && !reading && stale) readTrends(isSeries, catalogue)
+        }
+    }
+
+    private fun readTrends(isSeries: Boolean, catalogue: List<PosterItem>) {
+        if (!trendsAsked.add(isSeries)) return
+        trendsReading.add(isSeries)
+        render()
+        lifecycleScope.launch {
+            val result = TrendReader.read(api, isSeries)
+            trendsReading.remove(isSeries)
+            val entries = result.getOrNull()
+            if (entries == null) {
+                val error = result.exceptionOrNull() ?: Exception(TrendReader.DATA)
+                trendStore.markFailed(isSeries, TrendReader.reason(error))
+            } else {
+                val cards = withContext(Dispatchers.Default) { trendCards(entries, catalogue) }
+                trendStore.save(isSeries, entries)
+                setTrends(isSeries, cards)
+            }
+            render()
+        }
+    }
+
+    /**
+     * The section: one heading, then each provider's list with five posters and the line that says
+     * how many of that list's titles his catalogue holds. A list with nothing he can open is left
+     * out rather than drawn empty.
+     */
+    private fun addTrendingRows(out: MutableList<HomeItem>) {
+        // A screen that was rebuilt, or a tab that comes back to this one, takes the rows that are
+        // already worked out instead of starting from an empty gap of its own.
+        if (trendRows.isEmpty()) {
+            val warm = TrendSession.get(TrendSession.key(accountKey, trendingLanguage))
+            if (warm != null && warm.rows.isNotEmpty()) {
+                trendRows.putAll(warm.rows)
+                trendingAsked = true
+                trendingDone = true
+            }
+        }
+        if (trendRows.isEmpty()) {
+            if (!trendingAsked) loadTrending()
+            // While the index and the day's lists are being read, the section says it is reading
+            // rather than leaving a gap where it will be.
+            if (trendingAsked && !trendingDone && trendingFailed == 0) {
+                out.add(HomeItem.Header(getString(R.string.trending_section), null))
+                out.add(HomeItem.Note(getString(R.string.trending_loading), null))
+                return
+            }
+            // A section that cannot be read says so, in the place it would have been.
+            if (trendingDone && trendingFailed > 0) {
+                out.add(HomeItem.Header(getString(R.string.trending_section), null))
+                out.add(
+                    HomeItem.Note(getString(R.string.trending_failed), ROW_TREND_RETRY + "lists")
+                )
+            }
+            return
+        }
+        val seriesOnly = section == Section.SERIES
+        val ready = TREND_PROVIDERS.mapNotNull { provider ->
+            val row = trendRows[provider.key] ?: return@mapNotNull null
+            // One chart, read once, drawn for the tab it is on: a film has no business on the
+            // Series tab and a show has none on Movies.
+            val items = row.items.filter { it.isSeries == seriesOnly }
+            if (items.isEmpty()) return@mapNotNull null
+            Triple(provider, row, items)
+        }
+        if (ready.isEmpty()) {
+            // Today's chart has nothing for this tab: say it where the section would be, so the tab
+            // is never left wondering whether the section is missing or empty.
+            out.add(HomeItem.Header(getString(R.string.trending_section), SEE_ALL_TRENDING))
+            out.add(HomeItem.Note(getString(R.string.trend_none_match), null))
+            return
+        }
+        out.add(HomeItem.Header(getString(R.string.trending_section), SEE_ALL_TRENDING))
+        for ((provider, row, items) in ready) {
+            out.add(
+                HomeItem.Header(
+                    getString(provider.labelRes),
+                    SEE_ALL_TRENDING + ":" + provider.key,
+                    chevron = true
+                )
+            )
+            // The row draws every title it counted: a count larger than the row is a lie.
+            out.add(HomeItem.PosterStrip(items))
+            out.add(HomeItem.Note(getString(R.string.trending_count, items.size, row.returned)))
+        }
+    }
+
+    /**
+     * What is stored draws first and the day's lists replace it as they arrive, one request per
+     * provider, so a provider that is slow or refusing costs its own row and nothing else.
+     */
+    /** The section's own tap when no list could be read: forget the attempt and ask again. */
+    private fun retryTrending() {
+        trendingAsked = false
+        trendingDone = false
+        trendingFailed = 0
+        trendRows.clear()
+        // A tap on the section asks for today's answer, not the stored one.
+        trendRowStore.clear(trendingLanguage)
+        loadTrending()
+        render()
+    }
+
+    private fun loadTrending() {
+        if (trendingAsked) return
+        trendingAsked = true
+        // Before any request: the section the last run worked out, off the disk, so it is on the
+        // first frame of a cold start instead of appearing after a catalogue read and eight lists.
+        if (trendRows.isEmpty()) {
+            val stored = trendRowStore.read(trendingLanguage)
+            if (stored.isNotEmpty()) {
+                for ((providerKey, row) in stored) trendRows[providerKey] = row.toRow()
+                trendingDone = true
+                // This is reached from inside a render pass, so the new rows are drawn on the next
+                // one: asking for a render here would be undone by the pass that is already running.
+                binding.contentRecycler.post { render() }
+            }
+        }
+        // Fresh enough: nothing to ask for, and the index is not even built.
+        if (trendRows.isNotEmpty() && trendRowStore.ageMs(trendingLanguage) <= TREND_FRESH_MS) return
+        lifecycleScope.launch {
+            val built = withContext(Dispatchers.Default) {
+                TrendIndex(TrendingFeed.catalogue(this@MainActivity, accountKey))
+            }
+            // The section screen opens from this work rather than repeating it: same shelf, same
+            // rows, handed over in memory.
+            val sessionKey = TrendSession.key(accountKey, trendingLanguage)
+            val snapshot = TrendSession.get(sessionKey)
+                ?: TrendSnapshot(sessionKey, built).also { TrendSession.put(it) }
+            val index = snapshot.index
+            for (provider in TREND_PROVIDERS) {
+                val saved = trendingStore.entries(provider.key, trendingLanguage)
+                if (saved.isNotEmpty()) {
+                    val row = withContext(Dispatchers.Default) { index.match(saved) }
+                    trendRows[provider.key] = row
+                    snapshot.rows[provider.key] = row
+                }
+            }
+            render()
+            for (provider in TREND_PROVIDERS) {
+                launch {
+                    val result = TrendingFeed.rowResult(trendingStore, provider, trendingLanguage)
+                    val titles = result.getOrDefault(emptyList())
+                    if (titles.isEmpty() && result.isFailure) trendingFailed++
+                    val row = withContext(Dispatchers.Default) { index.match(titles) }
+                    trendRows[provider.key] = row
+                    snapshot.rows[provider.key] = row
+                    trendRowStore.save(
+                        trendingLanguage,
+                        trendRows.mapValues { (_, value) -> value.toSnapshot() }
+                    )
+                    trendingDone = true
+                    render()
+                }
+            }
+        }
+    }
+
+    private fun setTrends(isSeries: Boolean, cards: List<TrendCard>) {
+        if (isSeries) seriesTrends = cards else movieTrends = cards
+    }
+
+    /** The row's own tap: forget the failed attempt and ask the feed again, now. */
+    private fun retryTrends(isSeries: Boolean) {
+        trendsAsked.remove(isSeries)
+        trendsReading.remove(isSeries)
+        loadTrends(isSeries)
+    }
+
+    private fun trendRetryKey(isSeries: Boolean) = ROW_TREND_RETRY + if (isSeries) ":s" else ":m"
+
+    private fun trendFailedText(reason: String?): String {
+        val words = chartReason(this, reason)
+        return if (words == null) {
+            getString(R.string.trend_failed)
+        } else {
+            getString(R.string.trend_failed_why, words)
+        }
+    }
+
+    /**
+     * A row's own list has no title of its own to show above it, so the artwork hero folds down to
+     * the top bar: no black block where a picture would be, and the row's heading is the only
+     * heading on the screen.
+     */
+    private fun applyHeroMode() {
+        // No artwork is no reason to fold the hero away: it draws a gradient of its own instead.
+        val compact = seeAll != null || pinned != null
+        val height = if (compact) {
+            (56 * resources.displayMetrics.density).toInt() + statusBarHeight()
+        } else {
+            resources.getDimensionPixelSize(R.dimen.hero_height)
+        }
+        heroView.hero.layoutParams = heroView.hero.layoutParams.also { it.height = height }
+        // The row's own heading is the back row under the top bar, so the big title would be the
+        // same words twice.
+        heroView.headerTitle.visibility = if (compact) View.GONE else View.VISIBLE
+        if (!compact) return
+        heroView.heroArt.visibility = View.GONE
+        heroView.heroArtNext.visibility = View.GONE
+        heroView.heroLogo.visibility = View.GONE
+        heroView.heroScrim.visibility = View.GONE
+        heroView.heroRating.visibility = View.GONE
+        heroView.heroMeta.visibility = View.GONE
+        heroView.heroPlot.visibility = View.GONE
+        heroView.heroProgressBar.visibility = View.GONE
+        heroView.heroDots.visibility = View.GONE
+        heroView.playButton.visibility = View.GONE
+        heroView.detailsButton.visibility = View.GONE
+    }
+
+    /** The tab he was last on, from the phone; Live when there is nothing saved. */
+    private fun lastSection(): Section {
+        val name = lastPrefs().getString("section_" + accountKey, null) ?: return Section.LIVE
+        return Section.values().firstOrNull { it.name == name } ?: Section.LIVE
+    }
+
+    private fun lastPrefs() = getSharedPreferences("mega_last", MODE_PRIVATE)
+
+    /** Remembers the tab and the category, so the next launch opens where he left off. */
+    private fun rememberLast() {
+        lastPrefs().edit()
+            .putString("section_" + accountKey, section.name)
+            .putString("category_" + accountKey, tabs[section]?.selected.orEmpty())
+            .apply()
+    }
+
+    /** The category he was in last time on this tab, applied when its catalogue arrives. */
+    private fun savedCategory(): String? =
+        lastPrefs().getString("category_" + accountKey, null)?.takeIf { it.isNotBlank() }
 
     private fun render() {
         val tab = tabs[section] ?: return
         if (!tab.loaded) return
         binding.progress.visibility = View.GONE
-        binding.headerTitle.text = headerText(tab)
-        binding.sortButton.visibility =
-            if (section == Section.LIVE || query.isNotEmpty() || seeAll != null) View.GONE else View.VISIBLE
-        binding.sortButton.text = sortLabel(tab.sort)
+        bindHero(tab)
+        applyHeroMode()
+        heroView.sortButton.visibility =
+            if (searchOpen || section == Section.LIVE || query.isNotEmpty() || seeAll != null ||
+                pinned != null
+            ) {
+                View.GONE
+            } else {
+                View.VISIBLE
+            }
+        heroView.sortButton.text = sortLabel(tab.sort)
 
         val items = buildItems(tab)
         homeAdapter.submit(items)
         updateCount(tab, items)
         updateEmpty(tab)
+    }
+
+    /** One title the hero can show: what it is called, what it is, and how far in he is. */
+    private data class Featured(
+        val title: String,
+        val meta: String,
+        val image: String?,
+        val isLive: Boolean,
+        val channel: LiveChannel?,
+        val poster: PosterItem?,
+        val card: WideCard? = null,
+        val facts: List<String> = emptyList(),
+        val plot: String? = null,
+        val progress: Float = 0f,
+        val resumeMinutes: Int = 0,
+        /** For a show, the show's own id: an episode card carries its episode, not the show. */
+        val seriesKey: String? = null
+    )
+
+    private var searchMovies: List<PosterItem>? = null
+    private var searchSeries: List<PosterItem>? = null
+    private var heroItems: List<Featured> = emptyList()
+    private var heroIndex = 0
+    private var heroFrontIsNext = false
+    private val heroHandler = Handler(Looper.getMainLooper())
+    private var heroTick: Runnable? = null
+    private var heroResume: Runnable? = null
+
+    /**
+     * Artwork Led: the hero shows a featured title from the current list, with one action. It moves
+     * through a few of them on its own, and stops the moment a finger touches it.
+     */
+    private fun bindHero(tab: Tab) {
+        heroItems = featuredItems(tab)
+        heroIndex = 0
+        showHero(animate = false)
+        startHeroRotation()
+        ensureHeroInfo()
+    }
+
+    /**
+     * The hero rotates through the first few Recently added titles that actually have artwork, in
+     * the order the row shows them, so it never lands on an empty frame.
+     */
+    /**
+     * A search covers every kind, so the movies and the series have to be readable even when their
+     * tabs were never opened. They are already saved on the phone, so they are read once, kept in
+     * memory for the next search, and the list is rebuilt when they arrive.
+     */
+    private fun ensureSearchCatalogues() {
+        if (searchMovies != null && searchSeries != null) return
+        lifecycleScope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                val savedMovies = runCatching { catalogue.load(accountKey, Section.MOVIES.name) }
+                    .getOrNull()?.items.orEmpty()
+                val movies = if (savedMovies.isNotEmpty()) {
+                    savedMovies.map { it.toSearchPoster(series = false) }
+                } else {
+                    runCatching { api.movies() }.getOrDefault(emptyList()).map { movie ->
+                        PosterItem(
+                            id = movie.id,
+                            title = movie.name,
+                            image = movie.poster,
+                            subtitle = listOfNotNull(
+                                movie.year,
+                                stars(movie.rating)
+                            ).joinToString(" · ").ifBlank { null },
+                            isSeries = false,
+                            categoryId = movie.categoryId.orEmpty(),
+                            added = movie.added,
+                            rating = movie.ratingValue,
+                            ext = movie.containerExtension,
+                            year = movie.year
+                        )
+                    }
+                }
+                val savedSeries = runCatching { catalogue.load(accountKey, Section.SERIES.name) }
+                    .getOrNull()?.items.orEmpty()
+                val series = if (savedSeries.isNotEmpty()) {
+                    savedSeries.map { it.toSearchPoster(series = true) }
+                } else {
+                    runCatching { api.series() }.getOrDefault(emptyList()).map { show ->
+                        PosterItem(
+                            id = show.id,
+                            title = show.name,
+                            image = show.cover,
+                            subtitle = listOfNotNull(show.year, show.genre)
+                                .joinToString(" · ").ifBlank { null },
+                            isSeries = true,
+                            categoryId = show.categoryId.orEmpty(),
+                            added = show.added,
+                            rating = show.ratingValue,
+                            year = show.year,
+                            genre = show.genre,
+                            plot = show.plot
+                        )
+                    }
+                }
+                movies to series
+            }
+            if (searchMovies == null) searchMovies = loaded.first
+            if (searchSeries == null) searchSeries = loaded.second
+            if (query.isNotEmpty() || pinned == PIN_FAVOURITES) render()
+        }
+    }
+
+    private fun CatalogueStore.Item.toSearchPoster(series: Boolean) = PosterItem(
+        id = id,
+        title = name,
+        image = image,
+        subtitle = extra?.ifBlank { null },
+        isSeries = series,
+        categoryId = categoryId,
+        added = added,
+        ext = container ?: "mp4",
+        rating = rating,
+        year = year,
+        genre = genre,
+        plot = plot
+    )
+
+    /**
+     * What the hero shows, nearest him first: what he is in the middle of, then the chart, then the
+     * newest titles. Only a few, and only ones with a picture to show.
+     */
+    private fun featuredItems(tab: Tab): List<Featured> {
+        if (seeAll != null) return emptyList()
+        if (section == Section.LIVE) {
+            val channels = liveRecentlyAdded(tab, Int.MAX_VALUE)
+                .filter { !it.image.isNullOrBlank() }
+                .take(HERO_ITEMS)
+            return channels.map { card ->
+                val channel = channelsOf(tab).firstOrNull { it.id == card.id }
+                val category = channel?.let { categoryNameOf(it) }
+                val sectionLabel = currentTitle(tab)
+                val meta = if (category.isNullOrBlank() || category.equals(sectionLabel, true)) {
+                    getString(R.string.hero_live_now)
+                } else {
+                    getString(R.string.hero_live_now) + " · " + category
+                }
+                Featured(card.title, meta, card.image, true, channel, null, card = card)
+            }
+        }
+        val out = ArrayList<Featured>()
+        val seen = HashSet<String>()
+        continueCards(HERO_ITEMS).forEach { card ->
+            if (out.size >= HERO_ITEMS) return@forEach
+            if (!seen.add(card.type + ":" + card.id)) return@forEach
+            val recent = userData.recents().firstOrNull { it.type == card.type && it.id == card.id }
+            // The row he is in the middle of still carries the title's own facts, so the hero shows
+            // the rating and the year it would show if he had never started it.
+            val known = sortedPosters(tab).firstOrNull {
+                it.id == card.id && it.isSeries == (card.type == "episode")
+            }
+            val poster = withHeroInfo(
+                known ?: PosterItem(
+                    id = card.id,
+                    title = card.title,
+                    image = card.image,
+                    subtitle = card.subtitle,
+                    isSeries = card.type == "episode",
+                    categoryId = "",
+                    ext = card.ext
+                )
+            )
+            out.add(
+                Featured(
+                    title = card.title,
+                    meta = card.subtitle.orEmpty(),
+                    image = card.image,
+                    isLive = false,
+                    channel = null,
+                    poster = poster,
+                    card = card,
+                    facts = if (poster.isSeries) {
+                        seriesFacts(poster, seriesId = card.seriesId)
+                    } else {
+                        factsOf(poster)
+                    },
+                    plot = poster.plot,
+                    progress = card.progress,
+                    resumeMinutes = recent?.let { minutesLeft(it) } ?: 0,
+                    seriesKey = if (poster.isSeries) card.seriesId ?: poster.id else null
+                )
+            )
+        }
+        val trending =
+            if (section == Section.SERIES) seriesTrends.map { it.poster } else movieTrends.map { it.poster }
+        trending.forEach { poster ->
+            if (out.size < HERO_ITEMS && seen.add(poster.key)) out.add(featuredOf(poster))
+        }
+        recentlyAdded(tab, Int.MAX_VALUE).forEach { poster ->
+            if (out.size < HERO_ITEMS && seen.add(poster.key)) out.add(featuredOf(poster))
+        }
+        return out
+    }
+
+    /**
+     * A show often comes without a rating or a genre, which would leave the hero a bare title. What
+     * is always known is filled in instead: where he stopped in it, how much is left, and how many
+     * episodes the show has.
+     */
+    private fun seriesFacts(poster: PosterItem, seriesId: String? = null): List<String> {
+        val out = ArrayList(factsOf(poster))
+        val show = seriesId?.takeIf { it.isNotBlank() } ?: poster.id
+        val recent = userData.recents()
+            .firstOrNull { it.type == "episode" && it.seriesId == show }
+        if (recent != null) {
+            val where = withoutTimeLeft(this, recent.subtitle)
+            if (!where.isNullOrBlank()) out.add(where)
+            val minutes = minutesLeft(recent)
+            if (minutes > 0) out.add(resumeText(minutes))
+        }
+        val count = seriesCount(show)
+        if (count > 0) out.add(getString(R.string.episodes_count, num(count)))
+        return out
+    }
+
+    private fun seriesCount(id: String): Int =
+        heroInfoPrefs().getString("s:" + id, null)?.split('\u0001')?.getOrNull(2)?.toIntOrNull() ?: 0
+
+    private fun featuredOf(poster: PosterItem): Featured {
+        val recent = userData.recents().firstOrNull { it.key == poster.key }
+        val filled = withHeroInfo(poster)
+        return Featured(
+            title = filled.title,
+            meta = filled.subtitle.orEmpty(),
+            image = filled.image,
+            isLive = false,
+            channel = null,
+            poster = filled,
+            facts = if (filled.isSeries) seriesFacts(filled) else factsOf(filled),
+            plot = filled.plot,
+            progress = recent?.progress ?: 0f,
+            resumeMinutes = recent?.let { minutesLeft(it) } ?: 0,
+            seriesKey = if (filled.isSeries) filled.id else null
+        )
+    }
+
+    /** Year, genre and running time, in that order, whichever of them the panel gave us. */
+    private fun factsOf(poster: PosterItem): List<String> = listOfNotNull(
+        poster.year?.takeIf { it.isNotBlank() },
+        poster.genre?.takeIf { it.isNotBlank() },
+        poster.duration?.takeIf { it.isNotBlank() }
+    )
+
+    /** A resume card carries its facts in its second line, so they are read back from there. */
+    private fun factsFromSubtitle(subtitle: String?): List<String> =
+        subtitle.orEmpty().split(" · ")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && it.toDoubleOrNull() == null }
+
+    private fun minutesLeft(recent: Recent): Int {
+        if (recent.durationMs <= 0L) return 0
+        val left = (recent.durationMs - recent.positionMs) / 60_000L
+        return left.toInt().coerceAtLeast(0)
+    }
+
+    /** The hero's own facts are kept per account, so a title is asked about once and never again. */
+    private fun heroInfoPrefs() = getSharedPreferences("mega_hero_$accountKey", MODE_PRIVATE)
+
+    private fun withHeroInfo(poster: PosterItem): PosterItem {
+        if (poster.isSeries) {
+            val raw = heroInfoPrefs().getString("s:" + poster.id, null) ?: return poster
+            val parts = raw.split('\u0001')
+            return poster.copy(
+                genre = parts.getOrNull(0)?.ifBlank { null } ?: poster.genre,
+                plot = parts.getOrNull(1)?.ifBlank { null } ?: poster.plot
+            )
+        }
+        if (!poster.genre.isNullOrBlank()) return poster
+        val raw = heroInfoPrefs().getString(poster.id, null) ?: return poster
+        val parts = raw.split('\u0001')
+        return poster.copy(
+            genre = parts.getOrNull(0)?.ifBlank { null } ?: poster.genre,
+            duration = parts.getOrNull(1)?.ifBlank { null } ?: poster.duration,
+            plot = parts.getOrNull(2)?.ifBlank { null } ?: poster.plot
+        )
+    }
+
+    private var heroInfoLoading = false
+
+    /**
+     * A movie's genre, running time and synopsis are only on its own page at the panel, so the few
+     * the hero can show are asked for once, kept on the phone, and the hero redraws when they land.
+     * It is four small requests at most, never the catalogue.
+     */
+    private fun ensureHeroInfo() {
+        if (heroInfoLoading) return
+        // A show is asked about by its own id: an episode card carries the episode, not the show.
+        val wanted = heroItems.mapNotNull { item ->
+            val poster = item.poster ?: return@mapNotNull null
+            if (poster.isSeries) {
+                val show = item.seriesKey ?: poster.id
+                if (heroInfoPrefs().getString("s:" + show, null) == null) show to true else null
+            } else {
+                if (poster.genre.isNullOrBlank() && heroInfoPrefs().getString(poster.id, null) == null) {
+                    poster.id to false
+                } else {
+                    null
+                }
+            }
+        }.distinctBy { it.first }
+        if (wanted.isEmpty()) return
+        heroInfoLoading = true
+        lifecycleScope.launch {
+            var learned = false
+            for ((id, isShow) in wanted) {
+                if (isShow) {
+                    val detail = withContext(Dispatchers.IO) {
+                        runCatching { api.seriesDetail(id) }.getOrNull()
+                    } ?: continue
+                    val genre = detail.genre?.trim().orEmpty()
+                    val plot = detail.plot?.trim().orEmpty()
+                    val count = detail.episodes.size
+                    if (genre.isBlank() && plot.isBlank() && count == 0) continue
+                    heroInfoPrefs().edit().putString(
+                        "s:" + id,
+                        listOf(genre, plot, count.toString())
+                            .joinToString("\u0001") { it.replace('\u0001', ' ') }
+                    ).apply()
+                    learned = true
+                    continue
+                }
+                val info = withContext(Dispatchers.IO) { runCatching { api.vodInfo(id) }.getOrNull() }
+                    ?: continue
+                val genre = info.genre?.trim().orEmpty()
+                val duration = runtimeText(info.duration).orEmpty()
+                val plot = info.plot?.trim().orEmpty()
+                if (genre.isBlank() && duration.isBlank() && plot.isBlank()) continue
+                heroInfoPrefs().edit().putString(
+                    id,
+                    listOf(genre, duration, plot).joinToString("\u0001") { it.replace('\u0001', ' ') }
+                ).apply()
+                learned = true
+            }
+            heroInfoLoading = false
+            if (learned && !isFinishing) {
+                heroItems = heroItems.map { item ->
+                    val poster = item.poster
+                    if (poster == null) item else {
+                        val filled = withHeroInfo(poster)
+                        item.copy(
+                            poster = filled,
+                            facts = if (filled.isSeries) {
+                                seriesFacts(filled, seriesId = item.seriesKey)
+                            } else {
+                                factsOf(filled)
+                            },
+                            plot = filled.plot
+                        )
+                    }
+                }
+                showHero(animate = false)
+            }
+        }
+    }
+
+    /** "00:02:35:00" or "143" from the panel, in the words the screen uses. */
+    private fun runtimeText(raw: String?): String? {
+        val text = raw?.trim().orEmpty()
+        if (text.isEmpty()) return null
+        val numbers = text.split(':', ' ', '.', '-').mapNotNull { it.toIntOrNull() }
+        if (numbers.isEmpty()) return null
+        // "02:35:00" and "00:02:35:00" both mean hours first; "143" and "143 min" mean minutes.
+        val minutes = if (text.count { it == ':' } >= 2) {
+            numbers.first() * 60 + numbers.getOrElse(1) { 0 }
+        } else {
+            numbers.first()
+        }
+        if (minutes <= 0) return null
+        val hours = minutes / 60
+        val rest = minutes % 60
+        return if (hours > 0) {
+            getString(R.string.runtime_hours_minutes, num(hours), num(rest))
+        } else {
+            getString(R.string.runtime_minutes, num(rest))
+        }
+    }
+
+    /** No artwork is no empty black: a gradient built from the title itself, under the title. */
+    private fun fallbackGradient(seed: String): GradientDrawable {
+        val hue = ((seed.hashCode() % 360) + 360) % 360
+        val top = Color.HSVToColor(floatArrayOf(hue.toFloat(), 0.5f, 0.36f))
+        val bottom = Color.HSVToColor(floatArrayOf(((hue + 28) % 360).toFloat(), 0.72f, 0.09f))
+        return GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(top, bottom))
+    }
+
+    private fun showHero(animate: Boolean) {
+        val item = heroItems.getOrNull(heroIndex)
+        if (item == null) {
+            featuredChannel = null
+            featuredPoster = null
+            tabs[section]?.let { heroView.headerTitle.text = headerText(it) }
+            heroView.heroRating.visibility = View.GONE
+            heroView.heroMeta.visibility = View.GONE
+            heroView.heroPlot.visibility = View.GONE
+            heroView.playButton.visibility = View.GONE
+            heroView.detailsButton.visibility = View.GONE
+            heroView.heroProgressBar.visibility = View.GONE
+            heroView.heroArt.visibility = View.GONE
+            heroView.heroArtNext.visibility = View.GONE
+            heroView.heroLogo.visibility = View.GONE
+            heroView.heroDots.visibility = View.GONE
+            return
+        }
+        featuredChannel = item.channel
+        featuredPoster = item.poster
+        heroView.headerTitle.text = item.title
+
+        // The rating the catalogue already has, in an outlined chip. No rating, no chip: the line
+        // then starts with the year.
+        val rating = item.poster?.rating?.takeIf { it > 0.0 }
+            ?.let { String.format(Locale.US, "%.1f", it) }
+        heroView.heroRating.text = rating.orEmpty()
+        heroView.heroRating.visibility = if (rating == null) View.GONE else View.VISIBLE
+        val facts = if (item.isLive) listOfNotNull(item.meta.ifBlank { null }) else item.facts
+        // Each fact keeps its own direction, so an Arabic line with Latin words in it still reads
+        // from the right without the numbers jumping.
+        heroView.heroMeta.text = facts.joinToString(" · ") { "\u2068" + it + "\u2069" }
+        heroView.heroMeta.visibility = if (facts.isEmpty()) View.GONE else View.VISIBLE
+        (heroView.heroMeta.layoutParams as? LinearLayout.LayoutParams)?.let { params ->
+            params.marginStart = if (rating == null) 0 else (10 * resources.displayMetrics.density).toInt()
+            heroView.heroMeta.layoutParams = params
+        }
+
+        heroView.heroPlot.text = item.plot.orEmpty()
+        heroView.heroPlot.visibility = if (item.plot.isNullOrBlank()) View.GONE else View.VISIBLE
+
+        // One action, and it says what it will do: play, or carry on from where he stopped.
+        val resuming = item.progress > 0.02f
+        heroView.playButton.text = when {
+            resuming && item.resumeMinutes > 0 -> getString(R.string.continue_play) + " · " +
+                resumeText(item.resumeMinutes)
+
+            resuming -> getString(R.string.continue_play)
+            else -> getString(R.string.play)
+        }
+        heroView.playButton.visibility = View.VISIBLE
+        // A live channel has no page of its own, so there is nothing for Details to open.
+        heroView.detailsButton.visibility = if (item.isLive) View.GONE else View.VISIBLE
+
+        heroView.heroProgressBar.visibility = if (resuming) View.VISIBLE else View.GONE
+        if (resuming) setHeroProgress(item.progress)
+
+        // A channel has a small square logo and no artwork, so the hero shows that logo sharp over
+        // a soft, enlarged copy of itself.
+        heroView.heroLogo.visibility =
+            if (item.isLive && !item.image.isNullOrBlank()) View.VISIBLE else View.GONE
+        if (heroView.heroLogo.visibility == View.VISIBLE) {
+            heroView.heroLogo.load(item.image) {
+                crossfade(true)
+                error(android.graphics.drawable.ColorDrawable(0x00000000))
+            }
+        }
+        if (!item.isLive && item.image.isNullOrBlank()) {
+            // No picture is no empty black: the title over a gradient of its own.
+            heroView.heroArt.visibility = View.GONE
+            heroView.heroArtNext.visibility = View.GONE
+            heroView.hero.background = fallbackGradient(item.poster?.id ?: item.title)
+        } else {
+            heroView.hero.background = ContextCompat.getDrawable(this, R.drawable.bg_hero_slate)
+            setHeroArtwork(item.image, animate, soft = item.isLive)
+        }
+        animateHeroText(animate)
+        bindHeroDots()
+        ensureHeroInfo()
+    }
+
+    /** The time left on the Continue button: hours and minutes when there is an hour or more. */
+    private fun resumeText(minutes: Int): String =
+        if (minutes >= 60) {
+            getString(R.string.runtime_hours_minutes, num(minutes / 60), num(minutes % 60))
+        } else {
+            getString(R.string.runtime_minutes, num(minutes))
+        }
+
+    /** The resume hairline along the hero's bottom edge, filling from the reading edge. */
+    private fun setHeroProgress(fraction: Float) {
+        val width = heroView.hero.width
+        if (width <= 0) {
+            heroView.hero.post { setHeroProgress(fraction) }
+            return
+        }
+        val fill = (width * fraction.coerceIn(0f, 1f)).toInt()
+        heroView.heroProgressFill.layoutParams =
+            heroView.heroProgressFill.layoutParams.also { it.width = fill }
+    }
+
+    /** One slide on, or one back, from a swipe. */
+    private fun stepHero(delta: Int) {
+        if (heroItems.size < 2) return
+        heroIndex = ((heroIndex + delta) % heroItems.size + heroItems.size) % heroItems.size
+        showHero(animate = true)
+        pauseHeroRotation()
+    }
+
+    /** Crossfades the artwork on the second layer, then makes it the front one. */
+    private fun setHeroArtwork(image: String?, animate: Boolean, soft: Boolean) {
+        val front = if (heroFrontIsNext) heroView.heroArtNext else heroView.heroArt
+        val back = if (heroFrontIsNext) heroView.heroArt else heroView.heroArtNext
+        if (image.isNullOrBlank()) {
+            front.visibility = View.GONE
+            back.visibility = View.GONE
+            return
+        }
+        back.visibility = View.VISIBLE
+        back.scaleX = 1f
+        back.scaleY = 1f
+        back.load(image) {
+            if (soft) size(48) else crossfade(false)
+            listener(onSuccess = { _, _ -> crossfadeHero(front, back, animate) })
+        }
+        if (!animate) {
+            back.alpha = 1f
+            front.alpha = 0f
+            front.visibility = View.GONE
+            heroFrontIsNext = !heroFrontIsNext
+            kenBurns(back)
+        }
+    }
+
+    private fun crossfadeHero(front: ImageView, back: ImageView, animate: Boolean) {
+        if (!animate || !motionAllowed()) {
+            back.alpha = 1f
+            front.alpha = 0f
+            front.visibility = View.GONE
+            heroFrontIsNext = !heroFrontIsNext
+            kenBurns(back)
+            return
+        }
+        back.alpha = 0f
+        back.animate().alpha(1f).setDuration(HERO_FADE_MS).start()
+        front.animate().alpha(0f).setDuration(HERO_FADE_MS).withEndAction {
+            front.visibility = View.GONE
+        }.start()
+        heroFrontIsNext = !heroFrontIsNext
+        kenBurns(back)
+    }
+
+    /** The slow drift that keeps a still artwork alive. Cheap: one scale on one layer. */
+    private fun kenBurns(view: ImageView) {
+        view.animate().cancel()
+        view.scaleX = 1f
+        view.scaleY = 1f
+        if (!motionAllowed()) return
+        view.animate()
+            .scaleX(HERO_ZOOM)
+            .scaleY(HERO_ZOOM)
+            .setDuration(HERO_INTERVAL_MS + HERO_FADE_MS.toLong())
+            .setInterpolator(LinearInterpolator())
+            .start()
+    }
+
+    private fun animateHeroText(animate: Boolean) {
+        val views = listOf(
+            heroView.headerTitle,
+            heroView.heroRating,
+            heroView.heroMeta,
+            heroView.heroPlot,
+            heroView.heroButtons
+        )
+        if (!animate || !motionAllowed()) {
+            views.forEach { it.alpha = 1f; it.translationY = 0f }
+            return
+        }
+        views.forEachIndexed { index, view ->
+            view.alpha = 0f
+            view.translationY = 14f * resources.displayMetrics.density
+            view.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setStartDelay(index * 60L)
+                .setDuration(HERO_TEXT_MS.toLong())
+                .start()
+        }
+    }
+
+    private fun bindHeroDots() {
+        heroView.heroDots.removeAllViews()
+        if (heroItems.size < 2) {
+            heroView.heroDots.visibility = View.GONE
+            return
+        }
+        heroView.heroDots.visibility = View.VISIBLE
+        val size = (5 * resources.displayMetrics.density).toInt()
+        val gap = (5 * resources.displayMetrics.density).toInt()
+        heroItems.indices.forEach { index ->
+            val dot = View(this)
+            val params = LinearLayout.LayoutParams(size, size)
+            params.marginStart = gap
+            dot.layoutParams = params
+            val colour = getColor(if (index == heroIndex) R.color.accent else R.color.text_dim)
+            dot.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(colour)
+            }
+            heroView.heroDots.addView(dot)
+        }
+    }
+
+    private fun startHeroRotation() {
+        stopHeroRotation()
+        if (heroItems.size < 2 || !motionAllowed()) return
+        val tick = object : Runnable {
+            override fun run() {
+                if (heroItems.size < 2) return
+                heroIndex = (heroIndex + 1) % heroItems.size
+                showHero(animate = true)
+                heroHandler.postDelayed(this, HERO_INTERVAL_MS)
+            }
+        }
+        heroTick = tick
+        heroHandler.postDelayed(tick, HERO_INTERVAL_MS)
+    }
+
+    private fun stopHeroRotation() {
+        heroTick?.let { heroHandler.removeCallbacks(it) }
+        heroResume?.let { heroHandler.removeCallbacks(it) }
+        heroTick = null
+        heroResume = null
+    }
+
+    /** A finger on the hero stops it, and it picks up again a few seconds after the finger leaves. */
+    private fun pauseHeroRotation() {
+        stopHeroRotation()
+        val resume = Runnable { startHeroRotation() }
+        heroResume = resume
+        heroHandler.postDelayed(resume, HERO_PAUSE_MS)
+    }
+
+    /** Motion is off when the setting is off, or when the system asks for less of it. */
+    private fun motionAllowed(): Boolean {
+        if (!playerSettings.heroMotion) return false
+        val scale = android.provider.Settings.Global.getFloat(
+            contentResolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        )
+        return scale != 0f
+    }
+
+    /** The second line of a dense row: the channel's category, which is what the user browsed. */
+    private fun categoryNameOf(channel: LiveChannel): String? {
+        val tab = tabs[section] ?: return null
+        val id = channel.categoryId ?: return null
+        return tab.categories.firstOrNull { it.id == id }?.name
+    }
+
+    /** Play does what it says: the film, the show's next episode, or the channel, from where he is. */
+    private fun playFeatured() {
+        val item = heroItems.getOrNull(heroIndex) ?: return
+        item.channel?.let { openChannel(it); return }
+        val card = item.card
+        if (card != null) {
+            val url = when (card.type) {
+                "live" -> api.liveUrl(card.id)
+                "movie" -> api.movieUrl(card.id, card.ext)
+                else -> api.episodeUrl(card.id, card.ext)
+            }
+            PlayerActivity.start(
+                this,
+                PlaybackMedia(
+                    type = card.type,
+                    id = card.id,
+                    ext = card.ext,
+                    title = card.title,
+                    subtitle = card.subtitle,
+                    image = card.image,
+                    url = url
+                )
+            )
+            return
+        }
+        val poster = item.poster ?: return
+        if (poster.isSeries) {
+            playShowFromHero(poster)
+            return
+        }
+        PlayerActivity.start(
+            this,
+            PlaybackMedia(
+                type = "movie",
+                id = poster.id,
+                ext = poster.ext,
+                title = poster.title,
+                subtitle = poster.subtitle,
+                image = poster.image,
+                url = api.movieUrl(poster.id, poster.ext)
+            )
+        )
+    }
+
+    /** A show plays its first episode; the show's own page is one tap away under Details. */
+    private fun playShowFromHero(poster: PosterItem) {
+        lifecycleScope.launch {
+            val detail = withContext(Dispatchers.IO) { runCatching { api.seriesDetail(poster.id) }.getOrNull() }
+            val episode = detail?.episodes?.firstOrNull()
+            if (episode == null) {
+                openPoster(poster)
+                return@launch
+            }
+            PlayerActivity.start(
+                this@MainActivity,
+                PlaybackMedia(
+                    type = "episode",
+                    id = episode.id,
+                    ext = episode.containerExtension,
+                    title = poster.title,
+                    subtitle = getString(
+                        R.string.season_episode,
+                        num(episode.season),
+                        num(episode.number)
+                    ),
+                    image = poster.image,
+                    url = api.episodeUrl(episode.id, episode.containerExtension)
+                )
+            )
+        }
+    }
+
+    /** Details opens the title's own page: the one place with everything about it. */
+    private fun openHeroDetails() {
+        val item = heroItems.getOrNull(heroIndex) ?: return
+        val card = item.card
+        if (card != null && card.type == "episode" && !card.seriesId.isNullOrBlank()) {
+            SeriesDetailActivity.start(this, card.seriesId, card.title, card.image)
+            return
+        }
+        item.poster?.let { openPoster(it) }
+    }
+
+    /** True while the search screen is the one on the phone. */
+    private val searchOpen: Boolean
+        get() = ::binding.isInitialized && binding.searchHeader.visibility == View.VISIBLE
+
+    /** The hero carries one search control; it opens the search screen. */
+    private fun toggleSearch() {
+        if (searchOpen) closeSearch() else openSearch()
+    }
+
+    private fun openSearch() {
+        setSearchMode(true)
+        // The search screen starts empty: no home rows are left behind under the field.
+        render()
+        binding.searchHeader.post {
+            binding.searchField.requestFocus()
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.showSoftInput(binding.searchField, InputMethodManager.SHOW_IMPLICIT)
+        }
+    }
+
+    /** The back arrow leaves the search screen and puts the home back the way it was. */
+    private fun closeSearch() {
+        if (!searchOpen) return
+        binding.searchField.setText("")
+        binding.searchField.clearFocus()
+        hideKeyboard()
+        setSearchMode(false)
+        render()
+        // Back on the home page the bar follows the list again from wherever it is now.
+        updateHeroBar(binding.contentRecycler)
+    }
+
+    private fun hideKeyboard() {
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.hideSoftInputFromWindow(binding.searchField.windowToken, 0)
+    }
+
+    /**
+     * While a search is open the artwork hero steps aside: the field belongs at the top of the
+     * screen, above the results, with nothing decorative in front of it.
+     */
+    private fun setSearchMode(on: Boolean) {
+        // The header takes the status bar inset itself, so the back arrow and the field sit below
+        // it and the results begin underneath: the hero, the count line, the sort control and the
+        // bottom bar all step out of the way.
+        binding.searchHeader.visibility = if (on) View.VISIBLE else View.GONE
+        // The bar was left up by the scroll he opened the search from, and it sat over the field:
+        // the keyboard came up on an empty screen. Search is its own screen, so the bar steps out
+        // and the field is the first thing under the status bar.
+        if (on) {
+            heroBarShown = false
+            binding.stickyBar.visibility = View.GONE
+        }
+        heroView.hero.visibility = if (on) View.GONE else View.VISIBLE
+        binding.bottomNav.visibility = if (on) View.GONE else View.VISIBLE
+        binding.searchHeader.setPadding(0, if (on) statusBarHeight() else 0, 0, 0)
+        heroView.countText.visibility = View.GONE
+        heroView.sortButton.visibility = View.GONE
+        // Results are always the three-across grid, whichever tab the search was opened from, so a
+        // single movie is one card and never a poster stretched across the phone.
+        binding.contentRecycler.layoutManager =
+            if (on || section != Section.LIVE) gridManager() else LinearLayoutManager(this)
+    }
+
+    private fun statusBarHeight(): Int {
+        val id = resources.getIdentifier("status_bar_height", "dimen", "android")
+        return if (id > 0) resources.getDimensionPixelSize(id) else 0
     }
 
     private fun sortLabel(sort: Sort): String = getString(R.string.sort) + " · " + getString(
@@ -974,25 +2750,30 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateCount(tab: Tab, items: List<HomeItem>) {
+        // A search carries a count on each of its headings instead of one total line.
+        if (searchOpen || (seeAll == null && pinned == null && tab.selected == null)) {
+            heroView.countText.visibility = View.GONE
+            return
+        }
         val count: Int
         val text: String
         if (query.isNotEmpty()) {
             count = items.size
             if (count == 0) {
-                binding.countText.text = getString(R.string.search_no_results, query)
-                binding.countText.visibility = View.VISIBLE
+                heroView.countText.text = getString(R.string.search_no_results, query)
+                heroView.countText.visibility = View.VISIBLE
                 return
             }
             text = plural(count)
-        } else if (seeAll != null) {
+        } else if (seeAll != null || pinned != null) {
             count = items.count { it is HomeItem.PosterCell || it is HomeItem.ResumeCell || it is HomeItem.ChannelLine }
             text = plural(count)
         } else {
             count = if (section == Section.LIVE) channelsOf(tab).size else sortedPosters(tab).size
             text = plural(count)
         }
-        binding.countText.text = text
-        binding.countText.visibility = View.VISIBLE
+        heroView.countText.text = text
+        heroView.countText.visibility = View.VISIBLE
     }
 
     private fun plural(count: Int): String = when (section) {
@@ -1007,9 +2788,19 @@ class MainActivity : AppCompatActivity() {
             binding.emptyState.visibility = View.GONE
             return
         }
+        if (searchOpen && query.isEmpty()) {
+            binding.emptyState.visibility = View.VISIBLE
+            binding.emptyIcon.visibility = View.VISIBLE
+            binding.emptyText.text = getString(R.string.search_start)
+            binding.emptyHint.visibility = View.GONE
+            binding.retryButton.visibility = View.GONE
+            return
+        }
         if (query.isNotEmpty()) {
             binding.emptyState.visibility = View.VISIBLE
+            binding.emptyIcon.visibility = View.VISIBLE
             binding.emptyText.text = getString(R.string.search_no_results, query)
+            binding.emptyHint.visibility = View.GONE
             binding.retryButton.visibility = View.GONE
             return
         }
@@ -1049,21 +2840,24 @@ class MainActivity : AppCompatActivity() {
     private fun showLoading() {
         binding.progress.visibility = View.VISIBLE
         binding.emptyState.visibility = View.GONE
-        binding.countText.text = getString(R.string.loading)
-        binding.countText.visibility = View.VISIBLE
+        heroView.countText.text = getString(R.string.loading)
+        heroView.countText.visibility = View.VISIBLE
     }
 
     private fun showFailed() {
         binding.progress.visibility = View.GONE
-        binding.countText.visibility = View.GONE
+        heroView.countText.visibility = View.GONE
         binding.emptyState.visibility = View.VISIBLE
-        binding.emptyText.text = getString(R.string.load_failed)
+        binding.emptyText.text = getString(R.string.empty_failed_title)
+        binding.emptyHint.text = getString(R.string.load_failed)
+        binding.emptyHint.visibility = View.VISIBLE
         binding.retryButton.visibility = View.VISIBLE
     }
 
     private fun showEmpty(message: Int) {
         binding.emptyState.visibility = View.VISIBLE
         binding.emptyText.text = getString(message)
+        binding.emptyHint.visibility = View.GONE
         binding.retryButton.visibility = View.GONE
     }
 
@@ -1079,7 +2873,32 @@ class MainActivity : AppCompatActivity() {
         const val DRAWER_WIDTH = 0.86f
         const val ROW_CAP = 12
         const val ROW_CONTINUE = "continue"
+        const val ROW_TREND = "trend"
+        const val ROW_TREND_RETRY = "trend-retry"
+        const val PIN_PREFIX = "#"
+        const val PIN_FAVOURITES = "#favourites"
+        const val PIN_TREND = "#trend"
+        const val SEE_ALL_TRENDING = "trend"
+        const val TREND_ROW_CAP = 5
+        const val PIN_RECENT = "#recent"
+        const val PIN_WATCHED = "#watched"
+        private const val TREND_CAP = 20
+        private const val SHELF_CAP = 20
+        private const val RECENT_WINDOW = 60
+        private const val SHELF_MIN = 4
+        private const val MAX_SHELVES = 12
         const val ROW_RECENT = "recent"
         const val ROW_TOP = "top"
+
+        /** How many of each kind a search shows before the user narrows it. */
+        const val SEARCH_PER_KIND = 8
+
+        /** The hero: how many titles it rotates through, and how it moves. */
+        const val HERO_ITEMS = 4
+        const val HERO_INTERVAL_MS = 6_000L
+        const val HERO_PAUSE_MS = 8_000L
+        const val HERO_FADE_MS = 600L
+        const val HERO_TEXT_MS = 260
+        const val HERO_ZOOM = 1.06f
     }
 }

@@ -14,81 +14,48 @@
         android:focusableInTouchMode="true"
         android:orientation="vertical">
 
+        <!-- Search is its own screen: the back arrow and the field are pinned at the very top,
+             under the status bar, and the results run underneath them. -->
+        <LinearLayout
+            android:id="@+id/searchHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/bg"
+            android:orientation="vertical"
+            android:paddingBottom="4dp"
+            android:visibility="gone">
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="6dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="2dp">
+            android:paddingStart="4dp"
+            android:paddingEnd="16dp">
 
-            <ImageButton
-                android:id="@+id/menuButton"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/menu"
-                android:src="@drawable/ic_menu"
-                app:tint="@color/text" />
-
-            <TextView
-                android:id="@+id/headerTitle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:paddingStart="6dp"
-                android:paddingEnd="8dp"
-                android:text="@string/app_name"
-                android:textColor="@color/text"
-                android:textSize="20sp"
-                android:textStyle="bold" />
-
-            <ProgressBar
-                android:id="@+id/refreshProgress"
-                android:layout_width="18dp"
-                android:layout_height="18dp"
-                android:layout_marginEnd="6dp"
-                android:indeterminateTint="@color/accent"
-                android:visibility="gone" />
-
-            <ImageButton
-                android:id="@+id/refreshButton"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/refresh"
-                android:src="@drawable/ic_refresh"
-                app:tint="@color/text_dim" />
-
-            <TextView
-                android:id="@+id/accountChip"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_chip"
-                android:paddingStart="14dp"
-                android:paddingTop="7dp"
-                android:paddingEnd="14dp"
-                android:paddingBottom="7dp"
-                android:textColor="@color/text"
-                android:textSize="12sp" />
-        </LinearLayout>
+        <ImageButton
+            android:id="@+id/searchBack"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginTop="8dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/back"
+            android:src="@drawable/ic_back"
+            app:tint="@color/text" />
 
         <LinearLayout
             android:id="@+id/searchRow"
-            android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:layout_marginStart="16dp"
-            android:layout_marginTop="2dp"
-            android:layout_marginEnd="16dp"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:layout_weight="1"
+            android:minHeight="44dp"
             android:background="@drawable/bg_search_field"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="12dp"
-            android:paddingEnd="12dp">
+            android:paddingEnd="12dp"
+            >
 
             <ImageView
                 android:layout_width="16dp"
@@ -100,10 +67,10 @@
             <EditText
                 android:id="@+id/searchField"
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
+                android:layout_height="44dp"
                 android:layout_weight="1"
                 android:background="@null"
-                android:hint="@string/search_in_category"
+                android:hint="@string/search_all"
                 android:imeOptions="actionSearch"
                 android:importantForAutofill="no"
                 android:inputType="text"
@@ -125,38 +92,14 @@
                 app:tint="@color/text_dim" />
         </LinearLayout>
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="16dp"
-            android:paddingTop="2dp"
-            android:paddingEnd="10dp">
-
-            <TextView
-                android:id="@+id/countText"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:paddingBottom="4dp"
-                android:textColor="@color/text_dim"
-                android:textSize="11sp"
-                android:visibility="gone" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/sortButton"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="wrap_content"
-                android:layout_height="32dp"
-                android:minWidth="0dp"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:text="@string/sort"
-                android:textColor="@color/text_dim"
-                android:textSize="12sp"
-                android:visibility="gone" />
         </LinearLayout>
+
+        </LinearLayout>
+
+
+
+
+
 
         <FrameLayout
             android:layout_width="match_parent"
@@ -168,9 +111,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
-                android:paddingStart="10dp"
                 android:paddingTop="4dp"
-                android:paddingEnd="10dp"
                 android:paddingBottom="12dp" />
 
             <ProgressBar
@@ -190,22 +131,47 @@
                 android:padding="24dp"
                 android:visibility="gone">
 
+                <ImageView
+                    android:id="@+id/emptyIcon"
+                    android:layout_width="54dp"
+                    android:layout_height="54dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_tv"
+                    app:tint="@color/text_dim" />
+
                 <TextView
                     android:id="@+id/emptyText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:gravity="center"
+                    android:textColor="@color/text"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/emptyHint"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
                     android:gravity="center"
                     android:textColor="@color/text_dim"
-                    android:textSize="14sp" />
+                    android:textSize="12sp"
+                    android:visibility="gone" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/retryButton"
-                    style="@style/Widget.Material3.Button.TextButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="14dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="@string/retry"
-                    android:visibility="gone" />
+                    android:textColor="@color/on_accent"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:visibility="gone"
+                    app:backgroundTint="@color/accent"
+                    app:cornerRadius="22dp" />
             </LinearLayout>
         </FrameLayout>
 
@@ -214,8 +180,12 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@color/surface"
+            app:itemActiveIndicatorStyle="@style/NavIndicator"
+            app:itemIconSize="22dp"
             app:itemIconTint="@color/nav_item"
             app:itemTextColor="@color/nav_item"
+            app:itemTextAppearanceActive="@style/NavLabel"
+            app:itemTextAppearanceInactive="@style/NavLabel"
             app:labelVisibilityMode="labeled"
             app:menu="@menu/nav_main" />
     </LinearLayout>
@@ -320,4 +290,66 @@
                 android:paddingBottom="16dp" />
         </LinearLayout>
     </FrameLayout>
+
+    <View
+        android:id="@+id/menuScrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#66000000"
+        android:clickable="true"
+        android:focusable="false"
+        android:visibility="gone" />
+
+    <FrameLayout
+        android:id="@+id/menuHost"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:visibility="gone" />
+
+    <!-- While the hero is collapsed this is what stays: the app's name and the search, at the very
+         top, so nothing is lost when the artwork goes. It is not there at rest. -->
+    <LinearLayout
+        android:id="@+id/stickyBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:background="@color/bg"
+        android:elevation="8dp"
+        android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="6dp"
+        android:paddingBottom="4dp">
+
+        <TextView
+            android:id="@+id/stickyTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/app_name"
+            android:textColor="@color/text"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/stickySearch"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/search"
+            android:src="@drawable/ic_search"
+            app:tint="@color/text" />
+    </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="14dp"
+            android:background="@drawable/bg_bar_fade" />
+    </LinearLayout>
 </FrameLayout>

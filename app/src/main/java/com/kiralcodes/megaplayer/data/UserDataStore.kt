@@ -15,7 +15,9 @@ data class Recent(
     val ext: String,
     val positionMs: Long,
     val durationMs: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    /** For an episode, the show it belongs to, so a tap can open the show before it plays. */
+    val seriesId: String? = null
 ) {
     /** 0 when the item never started, 1 when it is finished. */
     val progress: Float
@@ -75,7 +77,8 @@ class UserDataStore(context: Context, accountId: String) {
                     ext = item.optString("ext").ifBlank { "mp4" },
                     positionMs = item.optLong("pos", 0L),
                     durationMs = item.optLong("dur", 0L),
-                    updatedAt = item.optLong("at", 0L)
+                    updatedAt = item.optLong("at", 0L),
+                    seriesId = item.optString("series").ifBlank { null }
                 )
             )
         }
@@ -84,6 +87,25 @@ class UserDataStore(context: Context, accountId: String) {
     }
 
     fun position(key: String): Long = recents().firstOrNull { it.key == key }?.positionMs ?: 0L
+
+    /** Where he stopped and how long the episode is, or null when there is nothing worth offering. */
+    fun progress(key: String): Progress? {
+        val item = recents().firstOrNull { it.key == key } ?: return null
+        if (item.positionMs < MIN_RESUME_MS) return null
+        if (item.durationMs > 0L && item.positionMs >= item.durationMs - FINISHED_MARGIN_MS) return null
+        return Progress(item.positionMs, item.durationMs)
+    }
+
+    /** An episode that ran to the credits is finished, not something to continue. */
+    fun isFinished(key: String): Boolean {
+        val item = recents().firstOrNull { it.key == key } ?: return false
+        return item.durationMs > 0L && item.positionMs >= item.durationMs - FINISHED_MARGIN_MS
+    }
+
+    data class Progress(val positionMs: Long, val durationMs: Long) {
+        val fraction: Float
+            get() = if (durationMs <= 0L) 0f else (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
+    }
 
     /** Puts this title at the top of the list, replacing what was there for it. */
     fun touch(recent: Recent) {
@@ -104,6 +126,7 @@ class UserDataStore(context: Context, accountId: String) {
                     .put("pos", item.positionMs)
                     .put("dur", item.durationMs)
                     .put("at", item.updatedAt)
+                    .put("series", item.seriesId ?: "")
             )
         }
         prefs.edit().putString(KEY_RECENTS, array.toString()).apply()
@@ -114,6 +137,12 @@ class UserDataStore(context: Context, accountId: String) {
     }
 
     private companion object {
+        /** Under half a minute in, there is nothing to continue: it is the beginning. */
+        const val MIN_RESUME_MS = 30_000L
+
+        /** Within a minute of the end, the episode is finished rather than resumable. */
+        const val FINISHED_MARGIN_MS = 60_000L
+
         const val KEY_FAVOURITES = "favourites"
         const val KEY_RECENTS = "recents"
         const val MAX_RECENTS = 60

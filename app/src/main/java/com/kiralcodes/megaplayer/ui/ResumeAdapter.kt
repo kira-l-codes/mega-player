@@ -18,8 +18,17 @@ data class WideCard(
     val subtitle: String?,
     val image: String?,
     val progress: Float,
-    val showProgress: Boolean
-)
+    val showProgress: Boolean,
+    /** For an episode, the show whose page the tap opens. */
+    val seriesId: String? = null
+) {
+    /**
+     * Only a live channel starts playing on tap. A film or an episode opens its own page first,
+     * so the play badge would promise something the tap does not do.
+     */
+    val playsOnTap: Boolean
+        get() = type == "live"
+}
 
 class ResumeAdapter(
     private val onClick: (WideCard) -> Unit,
