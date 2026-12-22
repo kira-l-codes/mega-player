@@ -116,15 +116,35 @@ class HomeHeroItemTest {
         val store = CatalogueStore(context)
         val account = AccountStore(context).active()!!
         val key = store.accountKey(account.server, account.username)
-        context.getSharedPreferences("mega_last", android.content.Context.MODE_PRIVATE)
-            .edit().putString("category_$key", "1").apply()
+        // Live is one row per channel: three hundred of them make a page that really scrolls,
+        // which is the point - a three-item page cannot move and proves nothing.
+        store.save(
+            key,
+            "LIVE",
+            listOf(com.kiralcodes.megaplayer.data.Category("1", "Channels")),
+            (1..300).map { index ->
+                CatalogueStore.Item(
+                    id = "c$index",
+                    name = "Channel $index",
+                    image = "",
+                    extra = null,
+                    categoryId = "1",
+                    added = 1600000000L,
+                    container = "m3u8",
+                    rating = null,
+                    year = null,
+                    genre = null,
+                    plot = null
+                )
+            }
+        )
 
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         val nav = activity.findViewById<BottomNavigationView>(R.id.bottomNav)
         val content = activity.findViewById<RecyclerView>(R.id.contentRecycler)
         val root = activity.findViewById<View>(R.id.rootView)
         val bar = activity.findViewById<View>(R.id.stickyBar)
-        nav.selectedItemId = R.id.tab_movies
+        nav.selectedItemId = R.id.tab_live
         repeat(40) { idle(); Thread.sleep(20) }
         capture(root, "186-hero-in-list-rest.png")
 
