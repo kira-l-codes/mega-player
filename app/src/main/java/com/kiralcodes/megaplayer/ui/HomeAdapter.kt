@@ -27,6 +27,9 @@ sealed class HomeItem {
         /** A row whose own line of posters is the way in: one chevron, no words. */
         val chevron: Boolean = false
     ) : HomeItem()
+    /** The hero, as the list's first item: it scrolls with the rows and is never resized by them. */
+    object Hero : HomeItem()
+
     data class Back(val title: String) : HomeItem()
     data class Resumes(val items: List<WideCard>) : HomeItem()
     data class ResumeCell(val card: WideCard) : HomeItem()
@@ -51,7 +54,9 @@ class HomeAdapter(
     private val onFavourite: (String) -> Unit,
     private val channelSubtitle: (LiveChannel) -> String? = { null },
     private val onChannelLongClick: (LiveChannel) -> Unit = {},
-    private val onNote: (String) -> Unit = {}
+    private val onNote: (String) -> Unit = {},
+    /** Called with the frame the hero should be attached to when the list draws its first item. */
+    private val onHeroSlot: (android.widget.FrameLayout) -> Unit = {}
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private val items = ArrayList<HomeItem>()
@@ -78,6 +83,7 @@ class HomeAdapter(
     override fun getItemCount(): Int = items.size
 
     override fun getItemViewType(position: Int): Int = when (items[position]) {
+        is HomeItem.Hero -> TYPE_HERO
         is HomeItem.Header -> TYPE_HEADER
         is HomeItem.Back -> TYPE_BACK
         is HomeItem.Resumes -> TYPE_RESUME_ROW
@@ -92,6 +98,7 @@ class HomeAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inflater = LayoutInflater.from(parent.context)
         return when (viewType) {
+            TYPE_HERO -> HeroHolder(inflater.inflate(R.layout.item_hero_slot, parent, false))
             TYPE_HEADER -> HeaderHolder(inflater.inflate(R.layout.item_section_header, parent, false))
             TYPE_BACK -> BackHolder(inflater.inflate(R.layout.item_seeall_back, parent, false))
             TYPE_RESUME_ROW -> ResumeRowHolder(inflater.inflate(R.layout.item_row, parent, false))
@@ -106,6 +113,7 @@ class HomeAdapter(
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val item = items[position]) {
+            is HomeItem.Hero -> (holder as HeroHolder).bind()
             is HomeItem.Header -> (holder as HeaderHolder).bind(item)
             is HomeItem.Back -> (holder as BackHolder).bind(item)
             is HomeItem.Resumes -> (holder as ResumeRowHolder).bind(item.items)
@@ -115,6 +123,14 @@ class HomeAdapter(
             is HomeItem.ChannelLine -> (holder as ChannelHolder).bind(item.channel)
             is HomeItem.PosterCell -> (holder as CellHolder).bindPoster(item.poster)
             is HomeItem.Note -> (holder as NoteHolder).bind(item)
+        }
+    }
+
+    private inner class HeroHolder(view: View) : RecyclerView.ViewHolder(view) {
+        private val slot: android.widget.FrameLayout = view.findViewById(R.id.heroSlot)
+
+        fun bind() {
+            onHeroSlot(slot)
         }
     }
 
@@ -299,5 +315,6 @@ class HomeAdapter(
         private const val TYPE_POSTER = 5
         private const val TYPE_RESUME_CELL = 6
         private const val TYPE_NOTE = 7
+        private const val TYPE_HERO = 10
     }
 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The list's first item: the hero lives here, so it scrolls with the rows instead of being
+     resized above them. The hero's own layout is attached into this frame when it binds. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/heroSlot"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content" />

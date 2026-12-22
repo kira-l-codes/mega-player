@@ -187,7 +187,10 @@ class MainActivity : AppCompatActivity() {
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        heroView = binding.heroBlock
+        // The hero is the list's first item now, so it is inflated once here and attached when that
+        // item binds: it scrolls with the rows and nothing resizes it while the list moves.
+        heroView = com.kiralcodes.megaplayer.databinding.ViewHomeHeroBinding
+            .inflate(layoutInflater)
         binding.contentRoot.applySystemBarInsets(includeTop = false, includeBottom = false)
         heroView.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
         binding.drawerPanel.applySystemBarInsets(includeTop = true, includeBottom = true)
@@ -217,6 +220,7 @@ class MainActivity : AppCompatActivity() {
             onFavourite = { key -> userData.toggleFavourite(key) },
             channelSubtitle = { channel -> categoryNameOf(channel) },
             onChannelLongClick = { channel -> openChannelInfo(channel) },
+            onHeroSlot = { slot -> attachHero(slot) },
             onNote = { key ->
                 when {
                     key.endsWith(":lists") -> retryTrending()
@@ -272,6 +276,17 @@ class MainActivity : AppCompatActivity() {
 
         binding.retryButton.setOnClickListener { reload() }
         // The hero gives its room to the rows as he reads down, and takes it back on the way up.
+        // The hero is inside the list, so the scroll carries it. Only its drawing is touched here,
+        // and the bar is raised when the list comes to rest, never mid-gesture.
+        binding.contentRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recycler: RecyclerView, dx: Int, dy: Int) {
+                fadeHeroWithScroll(recycler)
+            }
+
+            override fun onScrollStateChanged(recycler: RecyclerView, newState: Int) {
+                if (newState == RecyclerView.SCROLL_STATE_IDLE) settleHeroBar(recycler)
+            }
+        })
         // The hero does not move while he scrolls: the collapse that changed its height inside
         // onScrolled relaid the screen out mid-gesture and ate the scroll. Until it is rebuilt as a
         // single scrolling container, the hero stays whole and the list keeps the gesture.
@@ -552,6 +567,41 @@ class MainActivity : AppCompatActivity() {
      * How far the hero has given way, 0 at rest and 1 fully collapsed: a continuous fraction of the
      * list's own scroll, so the motion follows the finger instead of jumping at a threshold.
      */
+    /** The hero is attached to the list's first item when that item binds. */
+    private fun attachHero(slot: android.widget.FrameLayout) {
+        val root = heroView.root
+        if (root.parent === slot) return
+        (root.parent as? android.view.ViewGroup)?.removeView(root)
+        slot.addView(
+            root,
+            android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+    }
+
+    /** The hero's drawing as it leaves: no layout, no measurement, only what is on the screen. */
+    private fun fadeHeroWithScroll(recycler: RecyclerView) {
+        val manager = recycler.layoutManager as? LinearLayoutManager ?: return
+        val top = manager.findViewByPosition(0)?.top ?: return
+        val full = resources.getDimensionPixelSize(R.dimen.hero_height).toFloat().coerceAtLeast(1f)
+        val out = (-top / full).coerceIn(0f, 1f)
+        heroView.root.alpha = (1f - out * 0.9f).coerceIn(0.1f, 1f)
+        heroView.root.scaleX = 1f - 0.05f * out
+        heroView.root.scaleY = 1f - 0.05f * out
+        heroView.root.translationY = -full * 0.05f * out
+    }
+
+    /** The bar takes the top once the hero is gone, and only when the list has come to rest. */
+    private fun settleHeroBar(recycler: RecyclerView) {
+        val manager = recycler.layoutManager as? LinearLayoutManager ?: return
+        val top = manager.findViewByPosition(0)?.top ?: 0
+        val full = resources.getDimensionPixelSize(R.dimen.hero_height)
+        val gone = top <= -full + 1
+        binding.stickyBar.visibility = if (gone) View.VISIBLE else View.GONE
+    }
+
     /** What the finger has done: the only input the collapse has, down or up. */
     internal fun heroScrolled(dy: Int) {
         if (dy == 0) return
@@ -1440,6 +1490,8 @@ class MainActivity : AppCompatActivity() {
         val out = ArrayList<HomeItem>()
         // The search screen starts empty: no home rows show through under the field.
         if (searchOpen && query.isEmpty()) return out
+        // The hero leads the page, in the list, so it leaves with the scroll instead of above it.
+        if (query.isEmpty() && seeAll == null && pinned == null) out.add(HomeItem.Hero)
         if (query.isNotEmpty()) {
             // One search, every kind: the channels, the movies and the series that match, each
             // under its own heading, so a name is never missed because it sat in another tab.

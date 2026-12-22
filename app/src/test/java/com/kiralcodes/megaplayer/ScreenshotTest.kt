@@ -168,23 +168,28 @@ class ScreenshotTest {
         val activity = host()
         val binding = ActivityMainBinding.inflate(activity.layoutInflater)
         activity.setContentView(binding.root)
+        // The hero is the list's first item in the app; here it is attached above the list so the
+        // captures keep showing it.
+        val hero = com.kiralcodes.megaplayer.databinding.ViewHomeHeroBinding
+            .inflate(activity.layoutInflater)
+        (binding.contentRecycler.parent as? android.view.ViewGroup)?.addView(hero.root)
         binding.root.applySystemBarInsets(includeTop = true, includeBottom = false)
         simulateBars(binding.root)
-        binding.heroBlock.accountChip.text = "kira"
+        hero.accountChip.text = "kira"
         binding.progress.visibility = View.GONE
-        binding.heroBlock.countText.visibility = View.GONE
+        hero.countText.visibility = View.GONE
 
-        binding.heroBlock.headerTitle.text = "Live"
-        binding.heroBlock.heroMeta.text = "LIVE NOW · Sports"
-        binding.heroBlock.heroMeta.visibility = View.VISIBLE
-        binding.heroBlock.heroLogo.visibility = View.VISIBLE
-        binding.heroBlock.heroLogo.setImageResource(R.drawable.ic_channel)
-        binding.heroBlock.playButton.visibility = View.VISIBLE
+        hero.headerTitle.text = "Live"
+        hero.heroMeta.text = "LIVE NOW · Sports"
+        hero.heroMeta.visibility = View.VISIBLE
+        hero.heroLogo.visibility = View.VISIBLE
+        hero.heroLogo.setImageResource(R.drawable.ic_channel)
+        hero.playButton.visibility = View.VISIBLE
 
         when (section) {
             R.id.tab_live -> {
                 binding.bottomNav.selectedItemId = R.id.tab_live
-                binding.heroBlock.countText.text = "12,480 channels"
+                hero.countText.text = "12,480 channels"
                 val adapter = ChannelAdapter(onClick = {}, subtitle = { "Sports" })
                 binding.contentRecycler.layoutManager = LinearLayoutManager(activity)
                 binding.contentRecycler.adapter = adapter
@@ -193,7 +198,7 @@ class ScreenshotTest {
 
             R.id.tab_movies -> {
                 binding.bottomNav.selectedItemId = R.id.tab_movies
-                artworkHero(binding, "Dune: Part Two", "2024 · 2h 46m · Sci-Fi · 8.5")
+                artworkHero(hero, "Dune: Part Two", "2024 · 2h 46m · Sci-Fi · 8.5")
                 val adapter = PosterAdapter(onClick = {})
                 binding.contentRecycler.layoutManager = GridLayoutManager(activity, 3)
                 binding.contentRecycler.adapter = adapter
@@ -202,7 +207,7 @@ class ScreenshotTest {
 
             else -> {
                 binding.bottomNav.selectedItemId = R.id.tab_series
-                artworkHero(binding, "Severance", "2022 · 2 seasons · Drama · 8.7")
+                artworkHero(hero, "Severance", "2022 · 2 seasons · Drama · 8.7")
                 val adapter = PosterAdapter(onClick = {})
                 binding.contentRecycler.layoutManager = GridLayoutManager(activity, 3)
                 binding.contentRecycler.adapter = adapter
@@ -223,7 +228,7 @@ class ScreenshotTest {
     }
 
     /** Stands in for the poster the real app loads into the hero. */
-    private fun artworkHero(binding: ActivityMainBinding, title: String, meta: String) {
+    private fun artworkHero(hero: com.kiralcodes.megaplayer.databinding.ViewHomeHeroBinding, title: String, meta: String) {
         val width = 360
         val height = 320
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -236,13 +241,13 @@ class ScreenshotTest {
             android.graphics.Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
-        binding.heroBlock.heroLogo.visibility = View.GONE
-        binding.heroBlock.heroArt.visibility = View.VISIBLE
-        binding.heroBlock.heroArt.setImageBitmap(bitmap)
-        binding.heroBlock.headerTitle.text = title
-        binding.heroBlock.heroMeta.text = meta
-        binding.heroBlock.heroMeta.visibility = View.VISIBLE
-        binding.heroBlock.playButton.visibility = View.VISIBLE
+        hero.heroLogo.visibility = View.GONE
+        hero.heroArt.visibility = View.VISIBLE
+        hero.heroArt.setImageBitmap(bitmap)
+        hero.headerTitle.text = title
+        hero.heroMeta.text = meta
+        hero.heroMeta.visibility = View.VISIBLE
+        hero.playButton.visibility = View.VISIBLE
     }
 
 
@@ -293,15 +298,20 @@ class ScreenshotTest {
         val activity = host()
         val binding = ActivityMainBinding.inflate(activity.layoutInflater)
         activity.setContentView(binding.root)
+        // The hero is the list's first item in the app; here it is attached above the list so the
+        // captures keep showing it.
+        val hero = com.kiralcodes.megaplayer.databinding.ViewHomeHeroBinding
+            .inflate(activity.layoutInflater)
+        (binding.contentRecycler.parent as? android.view.ViewGroup)?.addView(hero.root)
         binding.root.applySystemBarInsets(includeTop = true, includeBottom = false)
         simulateBars(binding.root)
-        binding.heroBlock.accountChip.text = "kira"
+        hero.accountChip.text = "kira"
         binding.progress.visibility = View.GONE
-        binding.heroBlock.headerTitle.text = "Live"
-        binding.heroBlock.heroMeta.visibility = View.GONE
-        binding.heroBlock.playButton.visibility = View.GONE
-        binding.heroBlock.hero.visibility = View.GONE
-        binding.heroBlock.heroLogo.visibility = View.GONE
+        hero.headerTitle.text = "Live"
+        hero.heroMeta.visibility = View.GONE
+        hero.playButton.visibility = View.GONE
+        hero.hero.visibility = View.GONE
+        hero.heroLogo.visibility = View.GONE
         binding.bottomNav.visibility = View.GONE
         binding.searchHeader.visibility = View.VISIBLE
         binding.searchRow.visibility = View.VISIBLE
@@ -312,8 +322,8 @@ class ScreenshotTest {
             0
         )
         binding.searchField.setText("bein")
-        binding.heroBlock.countText.visibility = View.VISIBLE
-        binding.heroBlock.countText.text = "24 results"
+        hero.countText.visibility = View.VISIBLE
+        hero.countText.text = "24 results"
 
         val adapter = HomeAdapter(
             onChannel = {},
@@ -376,20 +386,25 @@ class ScreenshotTest {
         val activity = host()
         val binding = ActivityMainBinding.inflate(activity.layoutInflater)
         activity.setContentView(binding.root)
+        // The hero is the list's first item in the app; here it is attached above the list so the
+        // captures keep showing it.
+        val hero = com.kiralcodes.megaplayer.databinding.ViewHomeHeroBinding
+            .inflate(activity.layoutInflater)
+        (binding.contentRecycler.parent as? android.view.ViewGroup)?.addView(hero.root)
         binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
-        binding.heroBlock.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
+        hero.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
         simulateBars(binding.root)
-        binding.heroBlock.accountChip.text = "kira20262"
+        hero.accountChip.text = "kira20262"
         binding.progress.visibility = View.GONE
-        binding.heroBlock.countText.visibility = View.GONE
+        hero.countText.visibility = View.GONE
 
         // No logo at all: the hero keeps its slate and shows no broken-image glyph.
-        binding.heroBlock.heroLogo.visibility = View.GONE
-        binding.heroBlock.heroArt.visibility = View.GONE
-        binding.heroBlock.headerTitle.text = "محمد صديق المنشاوي"
-        binding.heroBlock.heroMeta.text = "LIVE NOW"
-        binding.heroBlock.heroMeta.visibility = View.VISIBLE
-        binding.heroBlock.playButton.visibility = View.VISIBLE
+        hero.heroLogo.visibility = View.GONE
+        hero.heroArt.visibility = View.GONE
+        hero.headerTitle.text = "محمد صديق المنشاوي"
+        hero.heroMeta.text = "LIVE NOW"
+        hero.heroMeta.visibility = View.VISIBLE
+        hero.playButton.visibility = View.VISIBLE
 
         val adapter = ChannelAdapter(onClick = {}, subtitle = { "Quran Kareem" })
         binding.contentRecycler.layoutManager = LinearLayoutManager(activity)
@@ -411,13 +426,18 @@ class ScreenshotTest {
         val activity = host()
         val binding = ActivityMainBinding.inflate(activity.layoutInflater)
         activity.setContentView(binding.root)
+        // The hero is the list's first item in the app; here it is attached above the list so the
+        // captures keep showing it.
+        val hero = com.kiralcodes.megaplayer.databinding.ViewHomeHeroBinding
+            .inflate(activity.layoutInflater)
+        (binding.contentRecycler.parent as? android.view.ViewGroup)?.addView(hero.root)
         binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
-        binding.heroBlock.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
+        hero.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
         simulateBars(binding.root)
-        binding.heroBlock.accountChip.text = "kira20262"
+        hero.accountChip.text = "kira20262"
         binding.progress.visibility = View.GONE
-        binding.heroBlock.countText.visibility = View.GONE
-        artworkHero(binding, "الكلاب السبعة مترجم", "2024 · 1h 55m · أكشن")
+        hero.countText.visibility = View.GONE
+        artworkHero(hero, "الكلاب السبعة مترجم", "2024 · 1h 55m · أكشن")
 
         val adapter = HomeAdapter(
             onChannel = {},
@@ -472,19 +492,24 @@ class ScreenshotTest {
         val activity = host()
         val binding = ActivityMainBinding.inflate(activity.layoutInflater)
         activity.setContentView(binding.root)
+        // The hero is the list's first item in the app; here it is attached above the list so the
+        // captures keep showing it.
+        val hero = com.kiralcodes.megaplayer.databinding.ViewHomeHeroBinding
+            .inflate(activity.layoutInflater)
+        (binding.contentRecycler.parent as? android.view.ViewGroup)?.addView(hero.root)
         binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
-        binding.heroBlock.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
+        hero.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
         simulateBars(binding.root)
-        binding.heroBlock.accountChip.text = "kira20262"
+        hero.accountChip.text = "kira20262"
         binding.progress.visibility = View.GONE
-        binding.heroBlock.countText.visibility = View.GONE
+        hero.countText.visibility = View.GONE
 
-        binding.heroBlock.heroLogo.visibility = View.GONE
-        binding.heroBlock.heroArt.visibility = View.GONE
-        binding.heroBlock.headerTitle.text = "محمد صديق المنشاوي"
-        binding.heroBlock.heroMeta.text = "مباشر الآن"
-        binding.heroBlock.heroMeta.visibility = View.VISIBLE
-        binding.heroBlock.playButton.visibility = View.VISIBLE
+        hero.heroLogo.visibility = View.GONE
+        hero.heroArt.visibility = View.GONE
+        hero.headerTitle.text = "محمد صديق المنشاوي"
+        hero.heroMeta.text = "مباشر الآن"
+        hero.heroMeta.visibility = View.VISIBLE
+        hero.playButton.visibility = View.VISIBLE
 
         val adapter = ChannelAdapter(onClick = {}, subtitle = { "قرآن كريم" })
         binding.contentRecycler.layoutManager = LinearLayoutManager(activity)
@@ -506,10 +531,15 @@ class ScreenshotTest {
         val activity = host()
         val binding = ActivityMainBinding.inflate(activity.layoutInflater)
         activity.setContentView(binding.root)
+        // The hero is the list's first item in the app; here it is attached above the list so the
+        // captures keep showing it.
+        val hero = com.kiralcodes.megaplayer.databinding.ViewHomeHeroBinding
+            .inflate(activity.layoutInflater)
+        (binding.contentRecycler.parent as? android.view.ViewGroup)?.addView(hero.root)
         binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
         simulateBars(binding.root)
         binding.progress.visibility = View.GONE
-        binding.heroBlock.countText.visibility = View.GONE
+        hero.countText.visibility = View.GONE
 
         binding.searchHeader.visibility = View.VISIBLE
         binding.searchHeader.setPadding(
@@ -518,7 +548,7 @@ class ScreenshotTest {
             0,
             0
         )
-        binding.heroBlock.hero.visibility = View.GONE
+        hero.hero.visibility = View.GONE
         binding.bottomNav.visibility = View.GONE
         binding.searchField.setText("bein")
         binding.searchClear.visibility = View.VISIBLE
@@ -563,11 +593,16 @@ class ScreenshotTest {
         val activity = host()
         val binding = ActivityMainBinding.inflate(activity.layoutInflater)
         activity.setContentView(binding.root)
+        // The hero is the list's first item in the app; here it is attached above the list so the
+        // captures keep showing it.
+        val hero = com.kiralcodes.megaplayer.databinding.ViewHomeHeroBinding
+            .inflate(activity.layoutInflater)
+        (binding.contentRecycler.parent as? android.view.ViewGroup)?.addView(hero.root)
         binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
         simulateBars(binding.root)
         binding.progress.visibility = View.GONE
-        binding.heroBlock.countText.visibility = View.GONE
-        binding.heroBlock.hero.visibility = View.GONE
+        hero.countText.visibility = View.GONE
+        hero.hero.visibility = View.GONE
         binding.bottomNav.visibility = View.GONE
         binding.searchHeader.visibility = View.VISIBLE
         binding.searchHeader.setPadding(
@@ -604,11 +639,16 @@ class ScreenshotTest {
         val activity = host()
         val binding = ActivityMainBinding.inflate(activity.layoutInflater)
         activity.setContentView(binding.root)
+        // The hero is the list's first item in the app; here it is attached above the list so the
+        // captures keep showing it.
+        val hero = com.kiralcodes.megaplayer.databinding.ViewHomeHeroBinding
+            .inflate(activity.layoutInflater)
+        (binding.contentRecycler.parent as? android.view.ViewGroup)?.addView(hero.root)
         binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
         simulateBars(binding.root)
         binding.progress.visibility = View.GONE
-        binding.heroBlock.countText.visibility = View.GONE
-        binding.heroBlock.hero.visibility = View.GONE
+        hero.countText.visibility = View.GONE
+        hero.hero.visibility = View.GONE
         binding.bottomNav.visibility = View.GONE
         binding.searchHeader.visibility = View.VISIBLE
         binding.searchHeader.setPadding(
@@ -661,11 +701,16 @@ class ScreenshotTest {
         val activity = host()
         val binding = ActivityMainBinding.inflate(activity.layoutInflater)
         activity.setContentView(binding.root)
+        // The hero is the list's first item in the app; here it is attached above the list so the
+        // captures keep showing it.
+        val hero = com.kiralcodes.megaplayer.databinding.ViewHomeHeroBinding
+            .inflate(activity.layoutInflater)
+        (binding.contentRecycler.parent as? android.view.ViewGroup)?.addView(hero.root)
         binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
         simulateBars(binding.root)
         binding.progress.visibility = View.GONE
-        binding.heroBlock.countText.visibility = View.GONE
-        binding.heroBlock.hero.visibility = View.GONE
+        hero.countText.visibility = View.GONE
+        hero.hero.visibility = View.GONE
         binding.bottomNav.visibility = View.GONE
         binding.searchHeader.visibility = View.VISIBLE
         binding.searchHeader.setPadding(
@@ -1245,14 +1290,19 @@ class ScreenshotTest {
         val activity = host()
         val binding = ActivityMainBinding.inflate(activity.layoutInflater)
         activity.setContentView(binding.root)
+        // The hero is the list's first item in the app; here it is attached above the list so the
+        // captures keep showing it.
+        val hero = com.kiralcodes.megaplayer.databinding.ViewHomeHeroBinding
+            .inflate(activity.layoutInflater)
+        (binding.contentRecycler.parent as? android.view.ViewGroup)?.addView(hero.root)
         binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
-        binding.heroBlock.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
+        hero.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
         simulateBars(binding.root)
-        binding.heroBlock.accountChip.text = "kira20262"
+        hero.accountChip.text = "kira20262"
         binding.progress.visibility = View.GONE
-        binding.heroBlock.countText.visibility = View.GONE
+        hero.countText.visibility = View.GONE
         binding.bottomNav.selectedItemId = R.id.tab_movies
-        artworkHero(binding, "حريم السلطان - مترجم", "2011 · دراما، حركة ومغامرة")
+        artworkHero(hero, "حريم السلطان - مترجم", "2011 · دراما، حركة ومغامرة")
 
         val adapter = HomeAdapter(
             onChannel = {},
@@ -1330,13 +1380,18 @@ class ScreenshotTest {
         val activity = host()
         val binding = ActivityMainBinding.inflate(activity.layoutInflater)
         activity.setContentView(binding.root)
+        // The hero is the list's first item in the app; here it is attached above the list so the
+        // captures keep showing it.
+        val hero = com.kiralcodes.megaplayer.databinding.ViewHomeHeroBinding
+            .inflate(activity.layoutInflater)
+        (binding.contentRecycler.parent as? android.view.ViewGroup)?.addView(hero.root)
         binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
-        binding.heroBlock.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
+        hero.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
         simulateBars(binding.root)
-        binding.heroBlock.accountChip.text = "kira20262"
+        hero.accountChip.text = "kira20262"
         binding.progress.visibility = View.GONE
-        binding.heroBlock.countText.visibility = View.GONE
-        artworkHero(binding, "حريم السلطان - مترجم", "2011 · دراما، حركة ومغامرة")
+        hero.countText.visibility = View.GONE
+        artworkHero(hero, "حريم السلطان - مترجم", "2011 · دراما، حركة ومغامرة")
 
         val adapter = HomeAdapter(
             onChannel = {},
@@ -1425,14 +1480,19 @@ class ScreenshotTest {
         val activity = host()
         val binding = ActivityMainBinding.inflate(activity.layoutInflater)
         activity.setContentView(binding.root)
+        // The hero is the list's first item in the app; here it is attached above the list so the
+        // captures keep showing it.
+        val hero = com.kiralcodes.megaplayer.databinding.ViewHomeHeroBinding
+            .inflate(activity.layoutInflater)
+        (binding.contentRecycler.parent as? android.view.ViewGroup)?.addView(hero.root)
         binding.root.applySystemBarInsets(includeTop = false, includeBottom = false)
-        binding.heroBlock.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
+        hero.heroTopRow.applySystemBarInsets(includeTop = true, includeBottom = false)
         simulateBars(binding.root)
-        binding.heroBlock.accountChip.text = "kira20262"
+        hero.accountChip.text = "kira20262"
         binding.progress.visibility = View.GONE
-        binding.heroBlock.countText.visibility = View.GONE
+        hero.countText.visibility = View.GONE
         binding.bottomNav.selectedItemId = R.id.tab_series
-        artworkHero(binding, "حريم السلطان - مترجم", "2011 · دراما، حركة ومغامرة")
+        artworkHero(hero, "حريم السلطان - مترجم", "2011 · دراما، حركة ومغامرة")
 
         val adapter = HomeAdapter(
             onChannel = {},
@@ -1962,7 +2022,8 @@ class ScreenshotTest {
 
     private fun drawerScreen(section: Int, title: String, selected: String, query: String = ""): ActivityMainBinding {
         val binding = mainScreen(section, 12)
-        binding.heroBlock.headerTitle.text = title
+        (binding.contentRecycler.parent as? android.view.ViewGroup)
+            ?.findViewById<android.widget.TextView>(R.id.headerTitle)?.text = title
         binding.drawerTitle.text = title
         binding.drawerContainer.visibility = View.VISIBLE
         binding.drawerScrim.alpha = 1f
