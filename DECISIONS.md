@@ -305,3 +305,19 @@ nothing in the scroll path measures or lays anything out. Its fade and scale are
 item's drawing when it is bound and when the list moves, the sticky bar is driven by the header's own
 top position, and each tab keeps its row and its offset because the list is never rebuilt to make the
 hero collapse. 0.14.12 ships with the hero static; the rebuild follows this rule.
+
+## What the details screens still need (2026-12-22)
+
+Home is done: the hero is the list's first item, the bar is an overlay that cannot feed the scroll,
+and the harness now proves it by opening a row's See All - the only page in the app long enough to
+scroll - and asserting the hero leaves, the bar comes up with its own alpha and the rows padded under
+it, and the top restores everything.
+
+The series screen is not the same shape: its backdrop, title, buttons, cast and facts are a fixed
+column above a list that holds only the episodes, so the page is not one scrolling surface. Making
+the backdrop leave with the page means moving that whole header into the list as items, the same way
+Home's hero moved. The film screen is closer - its backdrop already sits inside a NestedScrollView -
+so it needs only the bar and the fade wired to that scroll.
+
+Do them in that order, with the same test shape, and do not ship one of the two as "the details
+screen".
