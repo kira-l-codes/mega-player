@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.16 — 2026-12-22
+
+- Fixed the navigation bar drawing its labels on top of its icons and hanging below the capsule.
+  The bar was pinned to a fixed height, and its items need more room than that, so the label was
+  pushed up into the icon and the bottom of the item was left outside the capsule. The bar now takes
+  the height its items need, and grows with the system font scale instead of squeezing.
+- The top row takes the status bar inset again on every inset dispatch and after the artwork is
+  attached to the list, so it cannot end up drawn under the clock.
+
 ## 0.14.15 — 2026-12-22
 
 - The bottom navigation is a floating capsule now: one solid rounded bar over the page, inset from

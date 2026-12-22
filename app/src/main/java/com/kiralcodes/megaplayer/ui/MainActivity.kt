@@ -314,11 +314,20 @@ class MainActivity : AppCompatActivity() {
         // area, and the rows pass under the fade above it instead of being cut off.
         val navSpace = (BAR_HEIGHT_DP + BAR_MARGIN_DP) * resources.displayMetrics.density
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(binding.navHost) { view, insets ->
+            val bars = insets.getInsets(
+                androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                    androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+            )
             val gesture = insets.getInsets(
                 androidx.core.view.WindowInsetsCompat.Type.systemGestures() or
                     androidx.core.view.WindowInsetsCompat.Type.systemBars()
             ).bottom
             view.setPadding(0, 0, 0, gesture)
+            // The top row sits inside the artwork, and the artwork runs under the status bar by
+            // design. It takes the inset here as well as on its own listener: whichever view the
+            // dispatch reaches first, the row ends up below the clock rather than under it.
+            heroView.heroTopRow.setPadding(0, bars.top, 0, 0)
+            binding.stickyBar.setPadding(0, bars.top, 0, 0)
             val bottom = (navSpace + gesture + 12 * resources.displayMetrics.density).toInt()
             binding.contentRecycler.setPadding(
                 binding.contentRecycler.paddingLeft,
@@ -608,6 +617,18 @@ class MainActivity : AppCompatActivity() {
                 android.view.ViewGroup.LayoutParams.WRAP_CONTENT
             )
         )
+        // The artwork moved to a new parent, so its row asks for the window's insets again: the top
+        // of the screen is measured once more here rather than trusted to an earlier dispatch.
+        slot.post {
+            val insets = androidx.core.view.ViewCompat.getRootWindowInsets(binding.rootView)
+            if (insets != null) {
+                val bars = insets.getInsets(
+                    androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                        androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+                )
+                heroView.heroTopRow.setPadding(0, bars.top, 0, 0)
+            }
+        }
     }
 
     /** The hero's drawing as it leaves: no layout, no measurement, only what is on the screen. */

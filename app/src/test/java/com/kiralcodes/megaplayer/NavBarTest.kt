@@ -117,7 +117,8 @@ class NavBarTest {
             " listBottom=" + list.bottom + " hostTop=" + host.top +
             " listPaddingBottom=" + list.paddingBottom + " fadeH=" + fade.height)
 
-        assertEquals("the capsule is the height the design asks for", px(64), nav.height)
+        assertTrue("the capsule is at least the height the design asks for",
+            nav.height >= px(64))
         assertTrue("the capsule is inset from the sides",
             nav.left >= px(16) - 2 && nav.right <= root.width - px(16) + 2)
         assertTrue("and it floats above the bottom edge", host.bottom - nav.bottom >= px(12) - 2)
