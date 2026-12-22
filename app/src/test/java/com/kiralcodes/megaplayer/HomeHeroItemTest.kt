@@ -189,6 +189,31 @@ class HomeHeroItemTest {
         println("ITEM items=" + (content.adapter?.itemCount ?: -1) + " height=" + content.height +
             " range=" + content.computeVerticalScrollRange())
         assertNotNull("the hero is on screen at rest", content.findViewHolderForAdapterPosition(0))
+
+        // Back to the top of the long page before measuring a partial scroll.
+        manager.scrollToPositionWithOffset(0, 0)
+        content.stopScroll()
+        repeat(10) { idle() }
+        println("ITEM longPage first=" + manager.findFirstVisibleItemPosition() +
+            " children=" + content.childCount + " top0=" + manager.findViewByPosition(0)?.top)
+
+        // The crossing is the hero's own bottom leaving the viewport, not "scrolled a long way":
+        // with 120 px of the hero still on screen there is no bar, and 40 px above the top there is.
+        val heroPx = heroRoot.height
+        val basePad = content.paddingTop
+        manager.scrollToPositionWithOffset(0, -(heroPx - 120))
+        content.scrollBy(0, 1)
+        repeat(5) { idle() }
+        println("ITEM nearEdge top=" + manager.findViewByPosition(0)?.top + " heroPx=" + heroPx +
+            " bar=" + bar.visibility)
+        assertEquals("no bar while the hero's bottom is still on screen", View.GONE, bar.visibility)
+
+        manager.scrollToPositionWithOffset(0, -(heroPx + 40))
+        content.scrollBy(0, 1)
+        repeat(5) { idle() }
+        println("ITEM pastEdge top=" + manager.findViewByPosition(0)?.top + " bar=" + bar.visibility)
+        assertEquals("the bar takes over once the hero is gone", View.VISIBLE, bar.visibility)
+        assertEquals("and it is drawn", 1f, bar.alpha, 0.01f)
         content.scrollBy(0, 900)
         repeat(5) { idle() }
         println("ITEM afterScrollBy top=" +
@@ -203,7 +228,7 @@ class HomeHeroItemTest {
         assertFalse("the hero left the screen with the list", heroStillOnScreen)
         assertEquals("the bar is up", View.VISIBLE, bar.visibility)
         assertEquals("and drawn, not just reserving space", 1f, bar.alpha, 0.01f)
-        assertTrue("the rows make room for it", content.paddingTop > 0)
+        assertEquals("nothing about the list's layout moved on the crossing", basePad, content.paddingTop)
         println("ITEM barUp alpha=" + bar.alpha + " paddingTop=" + content.paddingTop)
 
         // Back to the top: the hero is whole again, the bar is gone.
@@ -214,7 +239,7 @@ class HomeHeroItemTest {
         println("ITEM back alpha=" + heroRoot.alpha + " bar=" + bar.visibility + " height=" + heroRoot.height)
         assertEquals("the hero is whole again", 1f, heroRoot.alpha, 0.01f)
         assertEquals("the bar is gone at the top", View.GONE, bar.visibility)
-        assertEquals("and the rows are back where they were", 0, content.paddingTop)
+        assertEquals("and the list never moved its own layout", basePad, content.paddingTop)
         assertEquals("and it keeps its height", heightAtRest, heroRoot.height)
 
         // The Series tab has the same first item and the same rest state.

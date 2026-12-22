@@ -604,8 +604,22 @@ class MainActivity : AppCompatActivity() {
      * when it flips, once, so the list is never relaid out frame after frame.
      */
     private fun updateHeroBar(recycler: RecyclerView) {
-        val full = resources.getDimensionPixelSize(R.dimen.hero_height)
-        val gone = recycler.computeVerticalScrollOffset() >= full - 1
+        // Where the hero actually is, not an estimate of how far the list has gone: a grid's scroll
+        // offset is averaged across its children, so a tall hero among short rows made the crossing
+        // arrive late. Once the item is recycled there is no position, and that means it is gone.
+        val manager = recycler.layoutManager as? LinearLayoutManager ?: return
+        val itemHeight = heroView.root.height.takeIf { it > 0 }
+            ?: resources.getDimensionPixelSize(R.dimen.hero_height)
+        val first = manager.findFirstVisibleItemPosition()
+        if (first == RecyclerView.NO_POSITION) return
+        val heroItem = manager.findViewByPosition(0)
+        val gone = when {
+            heroItem != null -> heroItem.top + itemHeight <= 0
+            // Its row is no longer laid out at all: the list has moved past it.
+            first > 0 -> true
+            // Laid out but the hero's row is not among the children yet: fall back to the offset.
+            else -> recycler.computeVerticalScrollOffset() >= itemHeight
+        }
         if (gone == heroBarShown) return
         heroBarShown = gone
         // The bar sits over the list and never changes its height, so showing it cannot change the
@@ -613,16 +627,10 @@ class MainActivity : AppCompatActivity() {
         // the space was being reserved while the contents stayed at the alpha the old collapse left.
         binding.stickyBar.alpha = if (gone) 1f else 0f
         binding.stickyBar.visibility = if (gone) View.VISIBLE else View.GONE
-        // And the rows make room for it once, on the crossing: padding, not height, so the list
-        // keeps its own size and its own offset.
-        val bar = binding.stickyBar.height.takeIf { it > 0 }
-            ?: (resources.displayMetrics.density * 56).toInt()
-        recycler.setPadding(
-            recycler.paddingLeft,
-            if (gone) bar else 0,
-            recycler.paddingRight,
-            recycler.paddingBottom
-        )
+        // The rows pass under the bar and fade into it rather than being pushed down: padding the
+        // list would move the very thing this decision is read from, so the crossing could flip
+        // back and forth on the boundary. The bar's own background and fade do that work instead,
+        // and nothing about the list's layout changes on the crossing.
     }
 
     /** What the finger has done: the only input the collapse has, down or up. */
