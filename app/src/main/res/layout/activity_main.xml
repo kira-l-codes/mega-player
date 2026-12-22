@@ -96,42 +96,7 @@
 
         </LinearLayout>
 
-    <!-- While the hero is collapsed this is what stays: the app's name and the search, at the very
-         top, so nothing is lost when the artwork goes. It is not there at rest. -->
-    <LinearLayout
-        android:id="@+id/stickyBar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top"
-        android:background="@color/bg"
-        android:elevation="8dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="16dp"
-        android:paddingTop="4dp"
-        android:paddingEnd="6dp"
-        android:paddingBottom="4dp"
-        android:visibility="gone">
 
-        <TextView
-            android:id="@+id/stickyTitle"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/app_name"
-            android:textColor="@color/text"
-            android:textSize="18sp"
-            android:textStyle="bold" />
-
-        <ImageButton
-            android:id="@+id/stickySearch"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/search"
-            android:src="@drawable/ic_search"
-            app:tint="@color/text" />
-    </LinearLayout>
 
 
 
@@ -341,4 +306,40 @@
         android:layout_height="wrap_content"
         android:visibility="gone" />
 
+    <!-- While the hero is collapsed this is what stays: the app's name and the search, at the very
+         top, so nothing is lost when the artwork goes. It is not there at rest. -->
+    <LinearLayout
+        android:id="@+id/stickyBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:background="@color/bg"
+        android:elevation="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="6dp"
+        android:paddingBottom="4dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/stickyTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/app_name"
+            android:textColor="@color/text"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/stickySearch"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/search"
+            android:src="@drawable/ic_search"
+            app:tint="@color/text" />
+    </LinearLayout>
 </FrameLayout>

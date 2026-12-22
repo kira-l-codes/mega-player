@@ -608,7 +608,21 @@ class MainActivity : AppCompatActivity() {
         val gone = recycler.computeVerticalScrollOffset() >= full - 1
         if (gone == heroBarShown) return
         heroBarShown = gone
+        // The bar sits over the list and never changes its height, so showing it cannot change the
+        // scroll offset and the state cannot flicker back and forth. Its own alpha is set here too:
+        // the space was being reserved while the contents stayed at the alpha the old collapse left.
+        binding.stickyBar.alpha = if (gone) 1f else 0f
         binding.stickyBar.visibility = if (gone) View.VISIBLE else View.GONE
+        // And the rows make room for it once, on the crossing: padding, not height, so the list
+        // keeps its own size and its own offset.
+        val bar = binding.stickyBar.height.takeIf { it > 0 }
+            ?: (resources.displayMetrics.density * 56).toInt()
+        recycler.setPadding(
+            recycler.paddingLeft,
+            if (gone) bar else 0,
+            recycler.paddingRight,
+            recycler.paddingBottom
+        )
     }
 
     /** What the finger has done: the only input the collapse has, down or up. */

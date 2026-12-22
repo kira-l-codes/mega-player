@@ -193,14 +193,18 @@ class HomeHeroItemTest {
         repeat(5) { idle() }
         println("ITEM afterScrollBy top=" +
             (content.layoutManager?.findViewByPosition(0)?.top ?: 9999))
-        manager.scrollToPositionWithOffset(6, 0)
-        capture(root, "187-hero-in-list-collapsed.png")
+        repeat(5) { idle() }
         content.stopScroll()
         repeat(5) { idle() }
+        capture(root, "187-hero-in-list-collapsed.png")
         val heroStillOnScreen = content.findViewHolderForAdapterPosition(0) != null
         println("ITEM scrolled heroHolder=" + heroStillOnScreen + " bar=" + bar.visibility +
             " alpha=" + heroRoot.alpha)
         assertFalse("the hero left the screen with the list", heroStillOnScreen)
+        assertEquals("the bar is up", View.VISIBLE, bar.visibility)
+        assertEquals("and drawn, not just reserving space", 1f, bar.alpha, 0.01f)
+        assertTrue("the rows make room for it", content.paddingTop > 0)
+        println("ITEM barUp alpha=" + bar.alpha + " paddingTop=" + content.paddingTop)
 
         // Back to the top: the hero is whole again, the bar is gone.
         manager.scrollToPositionWithOffset(0, 0)
@@ -210,6 +214,7 @@ class HomeHeroItemTest {
         println("ITEM back alpha=" + heroRoot.alpha + " bar=" + bar.visibility + " height=" + heroRoot.height)
         assertEquals("the hero is whole again", 1f, heroRoot.alpha, 0.01f)
         assertEquals("the bar is gone at the top", View.GONE, bar.visibility)
+        assertEquals("and the rows are back where they were", 0, content.paddingTop)
         assertEquals("and it keeps its height", heightAtRest, heroRoot.height)
 
         // The Series tab has the same first item and the same rest state.
