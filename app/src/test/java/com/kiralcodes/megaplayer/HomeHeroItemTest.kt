@@ -110,6 +110,15 @@ class HomeHeroItemTest {
 
     @Test
     fun theHeroIsTheListsFirstItemOnBothTabs() {
+        // A category selected, so the page is a long grid like his: without it the list is three
+        // items and cannot scroll, which is what made the first version of this test prove nothing.
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val store = CatalogueStore(context)
+        val account = AccountStore(context).active()!!
+        val key = store.accountKey(account.server, account.username)
+        context.getSharedPreferences("mega_last", android.content.Context.MODE_PRIVATE)
+            .edit().putString("category_$key", "1").apply()
+
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         val nav = activity.findViewById<BottomNavigationView>(R.id.bottomNav)
         val content = activity.findViewById<RecyclerView>(R.id.contentRecycler)
@@ -139,7 +148,13 @@ class HomeHeroItemTest {
 
         // Scrolled well past the hero: it has moved out with the rows, not been resized.
         val manager = content.layoutManager as androidx.recyclerview.widget.LinearLayoutManager
+        println("ITEM items=" + (content.adapter?.itemCount ?: -1) + " height=" + content.height +
+            " range=" + content.computeVerticalScrollRange())
         assertNotNull("the hero is on screen at rest", content.findViewHolderForAdapterPosition(0))
+        content.scrollBy(0, 900)
+        repeat(5) { idle() }
+        println("ITEM afterScrollBy top=" +
+            (content.layoutManager?.findViewByPosition(0)?.top ?: 9999))
         manager.scrollToPositionWithOffset(6, 0)
         capture(root, "187-hero-in-list-collapsed.png")
         content.stopScroll()
