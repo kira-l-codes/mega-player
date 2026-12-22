@@ -165,6 +165,29 @@ class NavScaleTest {
         assertTrue("at " + scale + " the label stays inside the capsule",
             labelBottom <= nav.height)
         assertTrue("at " + scale + " the destination is still a real target", item.height >= px(48))
+
+        // The ends have to be semicircles: the radius is half the height at whatever height the
+        // text makes, and the two ends are inset by the same amount.
+        val shape = nav.background as? android.graphics.drawable.GradientDrawable
+        assertTrue("the bar is drawn by a rounded shape", shape != null)
+        println("SCALE " + scale + " radius=" + shape!!.cornerRadius + " halfHeight=" + (nav.height / 2f) +
+            " leftInset=" + (nav.left - root.left) + " rightInset=" + (root.right - nav.right))
+        assertTrue("at " + scale + " the ends are semicircles",
+            Math.abs(shape.cornerRadius - nav.height / 2f) <= 1f)
+        assertTrue("at " + scale + " both ends are inset the same",
+            Math.abs((nav.left - root.left) - (root.right - nav.right)) <= 1)
+
+        // And the radius follows the height rather than being a number that happens to fit: make the
+        // bar taller and the ends stay semicircles.
+        val taller = nav.layoutParams
+        taller.height = px(96)
+        nav.layoutParams = taller
+        nav.requestLayout()
+        relayout(root)
+        val grown = nav.background as android.graphics.drawable.GradientDrawable
+        println("SCALE " + scale + " grownHeight=" + nav.height + " grownRadius=" + grown.cornerRadius)
+        assertTrue("at " + scale + " a taller bar still has semicircular ends",
+            Math.abs(grown.cornerRadius - nav.height / 2f) <= 1f)
     }
 
     @Test

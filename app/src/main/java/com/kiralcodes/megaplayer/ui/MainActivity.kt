@@ -338,6 +338,10 @@ class MainActivity : AppCompatActivity() {
             insets
         }
         androidx.core.view.ViewCompat.requestApplyInsets(binding.navHost)
+        // The ends are true semicircles, so the radius is half the height: the bar grows with the
+        // font scale, and a fixed radius would leave it a rounded rectangle at the larger sizes.
+        binding.bottomNav.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ -> roundBar(view) }
+        binding.bottomNav.post { roundBar(binding.bottomNav) }
         // Tapping the tab he is already on takes him back to the top of it.
         binding.bottomNav.setOnItemReselectedListener {
             binding.contentRecycler.smoothScrollToPosition(0)
@@ -648,6 +652,14 @@ class MainActivity : AppCompatActivity() {
      * the viewport. The change is applied when it flips, once, so the list is never relaid out frame
      * after frame. While the search screen is up there is no bar at all: the field owns the top.
      */
+    /** Half the height on every corner: the capsule's ends are semicircles whatever the height is. */
+    private fun roundBar(view: View) {
+        if (view.height <= 0) return
+        val shape = (view.background?.mutate() as? android.graphics.drawable.GradientDrawable) ?: return
+        val radius = view.height / 2f
+        if (shape.cornerRadius != radius) shape.cornerRadius = radius
+    }
+
     private fun updateHeroBar(recycler: RecyclerView) {
         if (searchOpen) return
         // Where the hero actually is, not an estimate of how far the list has gone: a grid's scroll

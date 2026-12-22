@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.17 — 2026-12-22
+
+- The navigation capsule's ends are true semicircles again: its corner radius is half its height, so
+  it stays a capsule at every font scale instead of turning into a rounded rectangle as it grew.
+
 ## 0.14.16 — 2026-12-22
 
 - Fixed the navigation bar drawing its labels on top of its icons and hanging below the capsule.
