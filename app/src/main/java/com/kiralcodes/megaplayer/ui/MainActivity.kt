@@ -120,6 +120,9 @@ class MainActivity : AppCompatActivity() {
     /** How far he has scrolled into the hero, in pixels: the one value the collapse is made from. */
     private var heroOffset = 0f
 
+    /** Whether the bar is up, so the layout changes on the crossing and not on every frame. */
+    private var heroBarShown = false
+
     /** The hero's room moves in these steps; its drawing moves with every pixel of scroll. */
     private val HERO_HEIGHT_STEPS = 6f
     private var trendingAsked = false
@@ -281,10 +284,11 @@ class MainActivity : AppCompatActivity() {
         binding.contentRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recycler: RecyclerView, dx: Int, dy: Int) {
                 fadeHeroWithScroll(recycler)
+                updateHeroBar(recycler)
             }
 
             override fun onScrollStateChanged(recycler: RecyclerView, newState: Int) {
-                if (newState == RecyclerView.SCROLL_STATE_IDLE) settleHeroBar(recycler)
+                if (newState == RecyclerView.SCROLL_STATE_IDLE) updateHeroBar(recycler)
             }
         })
         // The hero does not move while he scrolls: the collapse that changed its height inside
@@ -593,12 +597,17 @@ class MainActivity : AppCompatActivity() {
         heroView.root.translationY = -full * 0.05f * out
     }
 
-    /** The bar takes the top once the hero is gone, and only when the list has come to rest. */
-    private fun settleHeroBar(recycler: RecyclerView) {
-        val manager = recycler.layoutManager as? LinearLayoutManager ?: return
-        val top = manager.findViewByPosition(0)?.top ?: 0
+    /**
+     * The bar takes the top once the hero is gone. It is driven by how far the list has scrolled,
+     * not by where the hero's view is: once the hero is off the screen its view is recycled and
+     * there is no position left to read, which is why the bar never appeared. The change is applied
+     * when it flips, once, so the list is never relaid out frame after frame.
+     */
+    private fun updateHeroBar(recycler: RecyclerView) {
         val full = resources.getDimensionPixelSize(R.dimen.hero_height)
-        val gone = top <= -full + 1
+        val gone = recycler.computeVerticalScrollOffset() >= full - 1
+        if (gone == heroBarShown) return
+        heroBarShown = gone
         binding.stickyBar.visibility = if (gone) View.VISIBLE else View.GONE
     }
 
@@ -673,6 +682,8 @@ class MainActivity : AppCompatActivity() {
         saveScroll()
         section = next
         heroOffset = 0f
+        heroBarShown = false
+        binding.stickyBar.visibility = View.GONE
         applyHeroCollapse(0f)
         seeAll = null
         pinned = null
