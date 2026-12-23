@@ -38,6 +38,12 @@ sealed class HomeItem {
     /** The section's row: artwork only, small enough that five fit across a phone. */
     data class PosterStrip(val items: List<PosterItem>) : HomeItem()
     data class ChannelLine(val channel: LiveChannel) : HomeItem()
+
+    /** The Live heading with its three controls: category, search inside it, and order. */
+    data class LiveBar(val categoryName: String) : HomeItem()
+
+    /** One channel in the Live grid: logo, name under it, and its heart. */
+    data class ChannelTile(val channel: LiveChannel, val favourite: Boolean) : HomeItem()
     data class PosterCell(val poster: PosterItem) : HomeItem()
 
     /** A row's own line of words where its posters would be: reading, or why there are none. */
@@ -56,7 +62,12 @@ class HomeAdapter(
     private val onChannelLongClick: (LiveChannel) -> Unit = {},
     private val onNote: (String) -> Unit = {},
     /** Called with the frame the hero should be attached to when the list draws its first item. */
-    private val onHeroSlot: (android.widget.FrameLayout) -> Unit = {}
+    private val onHeroSlot: (android.widget.FrameLayout) -> Unit = {},
+    private val onLiveCategory: () -> Unit = {},
+    private val onLiveSearch: () -> Unit = {},
+    private val onLiveSort: () -> Unit = {},
+    private val onChannelTile: (LiveChannel) -> Unit = {},
+    private val onChannelHeart: (LiveChannel) -> Unit = {}
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private val items = ArrayList<HomeItem>()
@@ -74,7 +85,7 @@ class HomeAdapter(
     fun spanSize(position: Int): Int = when (items.getOrNull(position)) {
         // A resume card is one column of the same grid the posters use, so no list in the app is
         // the single full-width column that blew the artwork up.
-        is HomeItem.PosterCell, is HomeItem.ResumeCell -> 1
+        is HomeItem.PosterCell, is HomeItem.ResumeCell, is HomeItem.ChannelTile -> 1
         else -> SPAN
     }
 
@@ -93,6 +104,8 @@ class HomeAdapter(
         is HomeItem.ChannelLine -> TYPE_CHANNEL
         is HomeItem.PosterCell -> TYPE_POSTER
         is HomeItem.Note -> TYPE_NOTE
+        is HomeItem.LiveBar -> TYPE_LIVE_BAR
+        is HomeItem.ChannelTile -> TYPE_CHANNEL_TILE
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
@@ -107,6 +120,10 @@ class HomeAdapter(
             TYPE_RESUME_CELL -> CellHolder(inflater.inflate(R.layout.item_resume_card, parent, false))
             TYPE_CHANNEL -> ChannelHolder(ItemChannelBinding.inflate(inflater, parent, false))
             TYPE_NOTE -> NoteHolder(inflater.inflate(R.layout.item_note, parent, false))
+            TYPE_LIVE_BAR -> LiveBarHolder(inflater.inflate(R.layout.item_live_bar, parent, false))
+            TYPE_CHANNEL_TILE -> ChannelTileHolder(
+                inflater.inflate(R.layout.item_channel_tile, parent, false)
+            )
             else -> CellHolder(inflater.inflate(R.layout.item_poster, parent, false))
         }
     }
@@ -123,6 +140,8 @@ class HomeAdapter(
             is HomeItem.ChannelLine -> (holder as ChannelHolder).bind(item.channel)
             is HomeItem.PosterCell -> (holder as CellHolder).bindPoster(item.poster)
             is HomeItem.Note -> (holder as NoteHolder).bind(item)
+            is HomeItem.LiveBar -> (holder as LiveBarHolder).bind(item)
+            is HomeItem.ChannelTile -> (holder as ChannelTileHolder).bind(item)
         }
     }
 
@@ -276,6 +295,44 @@ class HomeAdapter(
         fun bindResume(card: WideCard) = bindResumeCard(itemView, card, false, onResume)
     }
 
+    private inner class LiveBarHolder(view: View) : RecyclerView.ViewHolder(view) {
+        private val category: TextView = view.findViewById(R.id.liveCategory)
+        private val search: View = view.findViewById(R.id.liveSearch)
+        private val sort: View = view.findViewById(R.id.liveSort)
+
+        fun bind(item: HomeItem.LiveBar) {
+            category.text = item.categoryName
+            category.setOnClickListener { onLiveCategory() }
+            search.setOnClickListener { onLiveSearch() }
+            sort.setOnClickListener { onLiveSort() }
+        }
+    }
+
+    private inner class ChannelTileHolder(view: View) : RecyclerView.ViewHolder(view) {
+        private val logo: ImageView = view.findViewById(R.id.tileLogo)
+        private val name: TextView = view.findViewById(R.id.tileName)
+        private val heart: android.widget.ImageButton = view.findViewById(R.id.tileHeart)
+        private val body: View = view.findViewById(R.id.tileBody)
+
+        fun bind(item: HomeItem.ChannelTile) {
+            val channel = item.channel
+            name.text = channel.name
+            if (channel.icon.isNullOrBlank()) {
+                logo.setImageDrawable(null)
+            } else {
+                logo.load(channel.icon) { crossfade(true) }
+            }
+            heart.setImageResource(
+                if (item.favourite) R.drawable.ic_heart_filled else R.drawable.ic_heart
+            )
+            heart.imageTintList = android.content.res.ColorStateList.valueOf(
+                itemView.context.getColor(if (item.favourite) R.color.accent else R.color.text_dim)
+            )
+            heart.setOnClickListener { onChannelHeart(channel) }
+            body.setOnClickListener { onChannelTile(channel) }
+        }
+    }
+
     private inner class NoteHolder(view: View) : RecyclerView.ViewHolder(view) {
         private val text: TextView = view.findViewById(R.id.noteText)
 
@@ -315,6 +372,8 @@ class HomeAdapter(
         private const val TYPE_POSTER = 5
         private const val TYPE_RESUME_CELL = 6
         private const val TYPE_NOTE = 7
+        private const val TYPE_LIVE_BAR = 11
+        private const val TYPE_CHANNEL_TILE = 12
         private const val TYPE_HERO = 10
     }
 }

@@ -261,7 +261,9 @@ class HomeRowsTest {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         val activity = controller.get()
         layout(activity.findViewById(R.id.rootView))
-        waitFor("channels") { items(activity).any { it is HomeItem.ChannelLine } }
+        waitFor("channels") {
+            items(activity).any { it is HomeItem.ChannelLine || it is HomeItem.ChannelTile }
+        }
 
         activity.findViewById<View>(R.id.accountChip).performClick()
         idle()

@@ -225,6 +225,15 @@ class MainActivity : AppCompatActivity() {
             channelSubtitle = { channel -> categoryNameOf(channel) },
             onChannelLongClick = { channel -> openChannelInfo(channel) },
             onHeroSlot = { slot -> attachHero(slot) },
+            onLiveCategory = { showLiveCategories() },
+            onLiveSearch = { openSearch() },
+            onLiveSort = { showSort() },
+            onChannelTile = { channel -> openChannel(channel) },
+            onChannelHeart = { channel ->
+                // The same store the channel rows use, so a heart is the same heart everywhere.
+                userData.toggleFavourite("live:" + channel.id)
+                render()
+            },
             onNote = { key ->
                 when {
                     key.endsWith(":lists") -> retryTrending()
@@ -815,8 +824,7 @@ class MainActivity : AppCompatActivity() {
         binding.searchField.setText("")
         binding.searchClear.visibility = View.GONE
         val tab = tabs.getOrPut(next) { Tab() }
-        binding.contentRecycler.layoutManager =
-            if (next == Section.LIVE) LinearLayoutManager(this) else gridManager()
+        binding.contentRecycler.layoutManager = gridManager()
         binding.contentRecycler.adapter = homeAdapter
         if (tab.loaded) {
             render()
@@ -1633,8 +1641,14 @@ class MainActivity : AppCompatActivity() {
             val perKind = if (shown > SEARCH_PER_KIND) SEARCH_PER_KIND else shown
             // Every heading carries how many matches it has, so a section never looks short
             // because only its first few are on the screen.
-            val channels = channelsOf(tabs[Section.LIVE] ?: tab)
-                .filter { it.name.contains(q, ignoreCase = true) }
+            val liveTab = tabs[Section.LIVE] ?: tab
+            val pool = if (section == Section.LIVE) {
+                liveCategory?.let { id -> liveTab.channelGroups[id].orEmpty() }
+                    ?: channelsOf(liveTab)
+            } else {
+                channelsOf(liveTab)
+            }
+            val channels = pool.filter { it.name.contains(q, ignoreCase = true) }
             if (channels.isNotEmpty()) {
                 out.add(HomeItem.Header(getString(R.string.search_channels), null, channels.size))
                 channels.take(perKind).forEach { out.add(HomeItem.ChannelLine(it)) }
@@ -1701,10 +1715,26 @@ class MainActivity : AppCompatActivity() {
         if (section == Section.MOVIES || section == Section.SERIES) addTrendingRows(out)
 
         if (section == Section.LIVE) {
-            val recent = liveRecentlyAdded(tab)
-            if (recent.isNotEmpty()) {
-                out.add(HomeItem.Header(getString(R.string.recently_added), ROW_RECENT))
-                out.add(HomeItem.Resumes(recent))
+            // One category at a time, three to a row: the picker sits beside the heading, so the
+            // whole screen is the category he is in instead of every category stacked down it.
+            val cats = tab.channelGroups.filterKeys { it != ALL }.filterValues { it.isNotEmpty() }
+            val chosen = liveCategory?.takeIf { cats.containsKey(it) } ?: cats.keys.firstOrNull()
+            if (chosen != null) {
+                liveCategory = chosen
+                val name = tab.categories.firstOrNull { it.id == chosen }?.name
+                    ?: getString(R.string.live_channels)
+                out.add(HomeItem.LiveBar(name))
+                val keys = userData.favourites()
+                cats[chosen].orEmpty().take(shown).forEach { channel ->
+                    out.add(HomeItem.ChannelTile(channel, keys.contains("live:" + channel.id)))
+                }
+                // The newest channels keep their own row, after the grid, so the grid itself sits
+                // directly under the heading instead of below three other rows.
+                val fresh = liveRecentlyAdded(tab)
+                if (fresh.isNotEmpty()) {
+                    out.add(HomeItem.Header(getString(R.string.recently_added), ROW_RECENT))
+                    out.add(HomeItem.Resumes(fresh))
+                }
             }
         } else {
             val recent = recentlyAdded(tab)
@@ -1989,6 +2019,10 @@ class MainActivity : AppCompatActivity() {
     /** The category he was in last time on this tab, applied when its catalogue arrives. */
     private fun savedCategory(): String? =
         lastPrefs().getString("category_" + accountKey, null)?.takeIf { it.isNotBlank() }
+
+    /** The Live category the grid is on, and where the scroll sat in each one he left. */
+    private var liveCategory: String? = null
+    private val liveScroll = HashMap<String, android.os.Parcelable?>()
 
     private fun render() {
         val tab = tabs[section] ?: return
@@ -2802,8 +2836,7 @@ class MainActivity : AppCompatActivity() {
         heroView.sortButton.visibility = View.GONE
         // Results are always the three-across grid, whichever tab the search was opened from, so a
         // single movie is one card and never a poster stretched across the phone.
-        binding.contentRecycler.layoutManager =
-            if (on || section != Section.LIVE) gridManager() else LinearLayoutManager(this)
+        binding.contentRecycler.layoutManager = gridManager()
     }
 
     private fun statusBarHeight(): Int {
@@ -2819,6 +2852,31 @@ class MainActivity : AppCompatActivity() {
             Sort.ADDED -> R.string.sort_added
         }
     )
+
+    /** The category picker: one list, the one he picks becomes the grid, each keeps its place. */
+    private fun showLiveCategories() {
+        val tab = tabs[Section.LIVE] ?: return
+        val cats = tab.categories.filter { tab.channelGroups[it.id].orEmpty().isNotEmpty() }
+        if (cats.isEmpty()) return
+        val names = cats.map { it.name }.toTypedArray()
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(R.string.live_channels)
+            .setSingleChoiceItems(names, cats.indexOfFirst { it.id == liveCategory }) { dialog, which ->
+                val recycler = binding.contentRecycler
+                // The layout manager's own state keeps the item and the offset, not just an index,
+                // so coming back to a category lands where he left it.
+                liveCategory?.let { old -> liveScroll[old] = recycler.layoutManager?.onSaveInstanceState() }
+                liveCategory = cats[which].id
+                dialog.dismiss()
+                render()
+                recycler.post {
+                    liveScroll[liveCategory]?.let { state ->
+                        recycler.layoutManager?.onRestoreInstanceState(state)
+                    }
+                }
+            }
+            .show()
+    }
 
     private fun showSort() {
         val tab = tabs.getOrPut(section) { Tab() }

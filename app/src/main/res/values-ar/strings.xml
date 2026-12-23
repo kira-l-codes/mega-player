@@ -339,4 +339,5 @@
     <string name="settings_clear_history_message">سيُفرَّغ «شوهد مؤخرًا» و«متابعة المشاهدة»، ولن يستأنف أي عنوان من حيث توقف. لا تُمس المفضلة ولا الحسابات المحفوظة ولا الدليل.</string>
     <string name="settings_clear_history_confirm">مسح</string>
     <string name="settings_history_cleared">تم مسح سجل المشاهدة</string>
+    <string name="live_channels">قنوات مباشرة</string>
 </resources>
