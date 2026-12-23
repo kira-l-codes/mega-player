@@ -681,9 +681,26 @@ class MainActivity : AppCompatActivity() {
     /** Half the height on every corner: the capsule's ends are semicircles whatever the height is. */
     private fun roundBar(view: View) {
         if (view.height <= 0) return
-        val shape = (view.background?.mutate() as? android.graphics.drawable.GradientDrawable) ?: return
-        val radius = view.height / 2f
-        if (shape.cornerRadius != radius) shape.cornerRadius = radius
+        val half = view.height / 2f
+        val density = resources.displayMetrics.density
+        when (val background = view.background?.mutate()) {
+            // The capsule is a fill with two halo layers outside it; each end is a semicircle, so
+            // each layer's radius is its own half height.
+            is android.graphics.drawable.LayerDrawable -> {
+                val radii = floatArrayOf(half + 3f * density, half + 1.5f * density, half)
+                for (index in 0 until background.numberOfLayers) {
+                    val layer = background.getDrawable(index) as? android.graphics.drawable.GradientDrawable
+                        ?: continue
+                    val radius = radii.getOrElse(index) { half }
+                    if (layer.cornerRadius != radius) layer.cornerRadius = radius
+                }
+            }
+
+            is android.graphics.drawable.GradientDrawable ->
+                if (background.cornerRadius != half) background.cornerRadius = half
+
+            else -> Unit
+        }
     }
 
     private fun updateHeroBar(recycler: RecyclerView) {

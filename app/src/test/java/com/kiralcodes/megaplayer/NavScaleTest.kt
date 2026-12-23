@@ -142,6 +142,9 @@ class NavScaleTest {
         label!!.textSize = 11f * scale
         nav.requestLayout()
         relayout(root)
+        // A bright poster behind the bar, so any light thread along its edge shows up in the render.
+        val list = activity.findViewById<View>(R.id.contentRecycler)
+        list.setBackgroundColor(0xFFD9B36A.toInt())
         capture(root, "196-nav-font-" + scale + ".png")
 
         val item = nav.findViewById<View>(R.id.tab_live)
@@ -185,8 +188,10 @@ class NavScaleTest {
         assertTrue("at " + scale + " the pill stops short of the label",
             pillBottom > 0 && pillBottom + px(4) <= labelTop)
 
-        val shape = nav.background as? android.graphics.drawable.GradientDrawable
-        assertTrue("the bar is drawn by a rounded shape", shape != null)
+        val layered = nav.background as? android.graphics.drawable.LayerDrawable
+        assertTrue("the bar is drawn by a layered shape", layered != null)
+        val shape = layered!!.getDrawable(layered.numberOfLayers - 1) as? android.graphics.drawable.GradientDrawable
+        assertTrue("the fill is a rounded shape", shape != null)
         println("SCALE " + scale + " radius=" + shape!!.cornerRadius + " halfHeight=" + (nav.height / 2f) +
             " leftInset=" + (nav.left - root.left) + " rightInset=" + (root.right - nav.right))
         assertTrue("at " + scale + " the ends are semicircles",
@@ -201,7 +206,9 @@ class NavScaleTest {
         nav.layoutParams = taller
         nav.requestLayout()
         relayout(root)
-        val grown = nav.background as android.graphics.drawable.GradientDrawable
+        val grownLayer = nav.background as android.graphics.drawable.LayerDrawable
+        val grown = grownLayer.getDrawable(grownLayer.numberOfLayers - 1)
+            as android.graphics.drawable.GradientDrawable
         println("SCALE " + scale + " grownHeight=" + nav.height + " grownRadius=" + grown.cornerRadius)
         assertTrue("at " + scale + " a taller bar still has semicircular ends",
             Math.abs(grown.cornerRadius - nav.height / 2f) <= 1f)

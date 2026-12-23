@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.19 — 2026-12-22
+
+- The thin light thread along the navigation capsule's edge is gone. It came from the hairline stroke
+  and the elevation outline, which both draw a light rim over bright artwork. The capsule is one
+  opaque fill now with a soft dark halo outside it, and no stroke and no elevation.
+
 ## 0.14.18 — 2026-12-22
 
 - The navigation bar, taken through his review: the active pill wraps the icon only and stops clear
