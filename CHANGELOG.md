@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.18 — 2026-12-22
+
+- The navigation bar, taken through his review: the active pill wraps the icon only and stops clear
+  of the label, the bar is taller with a smaller icon so all three have room, every destination is
+  outlined except the current one which is filled, the capsule has a soft shadow and a lighter
+  hairline, and the outer destinations have room inside the curve.
+
 ## 0.14.17 — 2026-12-22
 
 - The navigation capsule's ends are true semicircles again: its corner radius is half its height, so

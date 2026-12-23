@@ -53,13 +53,13 @@
     <style name="NavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
         <item name="android:color">#352C1F</item>
         <item name="android:width">56dp</item>
-        <item name="android:height">32dp</item>
+        <item name="android:height">28dp</item>
         <item name="shapeAppearance">@style/NavIndicatorShape</item>
     </style>
 
     <style name="NavIndicatorShape" parent="">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">16dp</item>
+        <item name="cornerSize">14dp</item>
     </style>
 
     <style name="NavLabel" parent="TextAppearance.Material3.LabelMedium">

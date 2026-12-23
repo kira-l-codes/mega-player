@@ -168,6 +168,23 @@ class NavScaleTest {
 
         // The ends have to be semicircles: the radius is half the height at whatever height the
         // text makes, and the two ends are inset by the same amount.
+        // The pill wraps the icon and stops short of the label: a real gap, not a touch.
+        val itemView = nav.findViewById<View>(R.id.tab_live)
+        var pill: View? = null
+        fun findPill(v: View) {
+            if (v is ViewGroup) for (i in 0 until v.childCount) {
+                val c = v.getChildAt(i)
+                if (c !is ViewGroup && c !is ImageView && c !is TextView && c.height > 0) pill = c
+                findPill(c)
+            }
+        }
+        findPill(itemView)
+        val pillBottom = pill?.let { it.bottom + (it.parent as View).top } ?: -1
+        println("SCALE " + scale + " pillBottom=" + pillBottom + " labelTop=" + labelTop +
+            " pillH=" + (pill?.height ?: -1))
+        assertTrue("at " + scale + " the pill stops short of the label",
+            pillBottom > 0 && pillBottom + px(4) <= labelTop)
+
         val shape = nav.background as? android.graphics.drawable.GradientDrawable
         assertTrue("the bar is drawn by a rounded shape", shape != null)
         println("SCALE " + scale + " radius=" + shape!!.cornerRadius + " halfHeight=" + (nav.height / 2f) +

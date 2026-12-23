@@ -342,12 +342,18 @@ class MainActivity : AppCompatActivity() {
         // font scale, and a fixed radius would leave it a rounded rectangle at the larger sizes.
         binding.bottomNav.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ -> roundBar(view) }
         binding.bottomNav.post { roundBar(binding.bottomNav) }
+        // One family: the destination that is not the current one is outlined, the current one is
+        // filled. The menu's own selector does not see the item's checked state on every version of
+        // the component, so the swap is made here, where the selection is known for certain.
+        paintNavIcons()
         // Tapping the tab he is already on takes him back to the top of it.
         binding.bottomNav.setOnItemReselectedListener {
             binding.contentRecycler.smoothScrollToPosition(0)
         }
 
         binding.bottomNav.setOnItemSelectedListener { item ->
+            // The selection is already the new one when this runs, so the icons are repainted here.
+            binding.bottomNav.post { paintNavIcons() }
             when (item.itemId) {
                 R.id.tab_live -> {
                     showSection(Section.LIVE)
@@ -652,6 +658,26 @@ class MainActivity : AppCompatActivity() {
      * the viewport. The change is applied when it flips, once, so the list is never relaid out frame
      * after frame. While the search screen is up there is no bar at all: the field owns the top.
      */
+    /** Outlined for the destinations that are not current, filled for the one that is. */
+    private fun paintNavIcons() {
+        val current = binding.bottomNav.selectedItemId
+        for (id in intArrayOf(R.id.tab_live, R.id.tab_movies, R.id.tab_series, R.id.tab_settings)) {
+            val filled = when (id) {
+                R.id.tab_live -> R.drawable.ic_tv_filled
+                R.id.tab_movies -> R.drawable.ic_movie
+                R.id.tab_series -> R.drawable.ic_series
+                else -> R.drawable.ic_settings
+            }
+            val outlined = when (id) {
+                R.id.tab_live -> R.drawable.ic_tv_outline
+                R.id.tab_movies -> R.drawable.ic_movie_outline
+                R.id.tab_series -> R.drawable.ic_series_outline
+                else -> R.drawable.ic_settings_outline
+            }
+            binding.bottomNav.menu.findItem(id)?.setIcon(if (id == current) filled else outlined)
+        }
+    }
+
     /** Half the height on every corner: the capsule's ends are semicircles whatever the height is. */
     private fun roundBar(view: View) {
         if (view.height <= 0) return

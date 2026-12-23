@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:id="@+id/tab_live" android:icon="@drawable/ic_tv" android:title="@string/nav_live" />
-    <item android:id="@+id/tab_movies" android:icon="@drawable/ic_movie" android:title="@string/nav_movies" />
-    <item android:id="@+id/tab_series" android:icon="@drawable/ic_series" android:title="@string/nav_series" />
-    <item android:id="@+id/tab_settings" android:icon="@drawable/ic_settings" android:title="@string/nav_settings" />
+    <item android:id="@+id/tab_live" android:icon="@drawable/nav_tv" android:title="@string/nav_live" />
+    <item android:id="@+id/tab_movies" android:icon="@drawable/nav_movie" android:title="@string/nav_movies" />
+    <item android:id="@+id/tab_series" android:icon="@drawable/nav_series" android:title="@string/nav_series" />
+    <item android:id="@+id/tab_settings" android:icon="@drawable/nav_settings" android:title="@string/nav_settings" />
 </menu>
