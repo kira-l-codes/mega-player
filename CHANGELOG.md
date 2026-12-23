@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.21 — 2026-12-23
+
+- Live is one category at a time. The heading carries the category picker, a search inside that
+  category, and the sort control; the channels under it are a grid of three to a row, each with its
+  logo, its name beneath, and a heart that toggles the same favourite the channel rows use. Every
+  category keeps the place he left it, and the newest channels keep their own row below the grid.
+
 ## 0.14.20 — 2026-12-22
 
 - Clear watch history, in Settings under Watch history. It says what it does before it does it, asks
