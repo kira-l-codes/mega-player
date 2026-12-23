@@ -357,6 +357,46 @@
 
         <TextView
             style="@style/SettingsSection"
+            android:text="@string/settings_history" />
+
+        <LinearLayout style="@style/SettingsCard">
+
+            <LinearLayout
+                android:id="@+id/clearHistoryRow"
+                style="@style/SettingsRow">
+
+                <TextView
+                    style="@style/SettingsLabel"
+                    android:text="@string/settings_clear_history" />
+
+                <TextView
+                    android:id="@+id/historyValue"
+                    style="@style/SettingsValue" />
+
+                <ImageView
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_chevron"
+                    app:tint="@color/text_dim" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/historyNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="12dp"
+                android:text="@string/settings_history_note"
+                android:textAlignment="viewStart"
+                android:textColor="@color/text_dim"
+                android:textDirection="firstStrong"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <TextView
+            style="@style/SettingsSection"
             android:text="@string/settings_omdb_section" />
 
         <LinearLayout style="@style/SettingsCard">

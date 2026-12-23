@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.20 — 2026-12-22
+
+- Clear watch history, in Settings under Watch history. It says what it does before it does it, asks
+  first, and says when it is done. It empties Recently watched and Continue watching and removes the
+  place each title stopped at, so nothing resumes where it left off. Favourites, saved accounts and
+  the catalogue are not touched.
+
 ## 0.14.19 — 2026-12-22
 
 - The thin light thread along the navigation capsule's edge is gone. It came from the hairline stroke

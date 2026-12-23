@@ -305,4 +305,13 @@
     <string name="trending_row_appletv">Apple TV</string>
     <string name="trending_loading">Reading today\'s lists…</string>
     <string name="trending_failed">Couldn\'t read today\'s lists. Tap to try again.</string>
+    <string name="settings_history">Watch history</string>
+    <string name="settings_clear_history">Clear watch history</string>
+    <string name="settings_history_count">%1$d titles</string>
+    <string name="settings_history_empty">Empty</string>
+    <string name="settings_history_note">Clears Recently watched, Continue watching and where each title stopped. Favourites, saved accounts and the catalogue stay.</string>
+    <string name="settings_clear_history_title">Clear watch history?</string>
+    <string name="settings_clear_history_message">Recently watched and Continue watching will be emptied, and no title will resume where it stopped. Favourites, saved accounts and the catalogue are not touched.</string>
+    <string name="settings_clear_history_confirm">Clear</string>
+    <string name="settings_history_cleared">Watch history cleared</string>
 </resources>

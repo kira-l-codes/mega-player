@@ -18,6 +18,7 @@ import com.kiralcodes.megaplayer.data.PlayerSettings
 import com.kiralcodes.megaplayer.data.TrendRead
 import com.kiralcodes.megaplayer.data.TrendReader
 import com.kiralcodes.megaplayer.data.TrendStore
+import com.kiralcodes.megaplayer.data.UserDataStore
 import com.kiralcodes.megaplayer.data.XtreamApi
 import com.kiralcodes.megaplayer.databinding.ActivitySettingsBinding
 import com.kiralcodes.megaplayer.update.UpdateChecker
@@ -68,6 +69,7 @@ class SettingsActivity : AppCompatActivity() {
         setUpLanguage()
         setUpPlayback()
         setUpCache()
+        setUpHistory()
         setUpChart()
         showStoredExpiry()
         refreshExpiry()
@@ -175,6 +177,41 @@ class SettingsActivity : AppCompatActivity() {
             runCatching { coil.Coil.imageLoader(this).diskCache?.clear() }
             showCacheSize()
         }
+    }
+
+    /**
+     * The watch history, in the one place a control like this belongs: it empties what feeds
+     * Recently watched and Continue watching, so it says that plainly before and after it runs.
+     */
+    private fun setUpHistory() {
+        showHistoryCount()
+        binding.clearHistoryRow.setOnClickListener { confirmClearHistory() }
+    }
+
+    private fun showHistoryCount() {
+        val account = store.active()
+        val count = account?.let { UserDataStore(this, it.id).recents().size } ?: 0
+        binding.historyValue.text = if (count == 0) {
+            getString(R.string.settings_history_empty)
+        } else {
+            getString(R.string.settings_history_count, count)
+        }
+    }
+
+    private fun confirmClearHistory() {
+        val account = store.active() ?: return
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.settings_clear_history_title)
+            .setMessage(R.string.settings_clear_history_message)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.settings_clear_history_confirm) { _, _ ->
+                UserDataStore(this, account.id).clearHistory()
+                showHistoryCount()
+                com.google.android.material.snackbar.Snackbar
+                    .make(binding.root, R.string.settings_history_cleared, 2500)
+                    .show()
+            }
+            .show()
     }
 
     private fun showCacheSize() {

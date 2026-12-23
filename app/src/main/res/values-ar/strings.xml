@@ -330,4 +330,13 @@
     <string name="trending_row_appletv">أبل تي في</string>
     <string name="trending_loading">جارٍ قراءة قوائم اليوم…</string>
     <string name="trending_failed">لم نتمكن من قراءة قوائم اليوم. اضغط لإعادة المحاولة.</string>
+    <string name="settings_history">سجل المشاهدة</string>
+    <string name="settings_clear_history">مسح سجل المشاهدة</string>
+    <string name="settings_history_count">%1$d عنوانًا</string>
+    <string name="settings_history_empty">فارغ</string>
+    <string name="settings_history_note">يمسح «شوهد مؤخرًا» و«متابعة المشاهدة» ومكان توقف كل عنوان. المفضلة والحسابات المحفوظة والدليل تبقى كما هي.</string>
+    <string name="settings_clear_history_title">مسح سجل المشاهدة؟</string>
+    <string name="settings_clear_history_message">سيُفرَّغ «شوهد مؤخرًا» و«متابعة المشاهدة»، ولن يستأنف أي عنوان من حيث توقف. لا تُمس المفضلة ولا الحسابات المحفوظة ولا الدليل.</string>
+    <string name="settings_clear_history_confirm">مسح</string>
+    <string name="settings_history_cleared">تم مسح سجل المشاهدة</string>
 </resources>

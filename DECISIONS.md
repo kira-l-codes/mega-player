@@ -342,3 +342,12 @@ active one in an amber pill, a hairline border, and a short fade above it. It is
 translucent glass sheet: it sits over bright artwork on every screen here, which is exactly where the
 3:1 contrast the icons and labels need disappears. The page keeps room for it on Home, both details
 pages and search, and it clears the gesture area.
+
+## 2026-12-22 — Clearing history is one store, and it clears resume too
+
+Recently watched, Continue watching and where a title resumes all read the same list of recents in
+the account's own file. Clearing history removes that list and nothing else: favourites, saved
+accounts and the catalogue live elsewhere in the same file and are untouched. So a cleared title
+does not resume, which is the consistent choice; a row that emptied while a title still resumed would
+be a lie. Single-item removal is not built yet, and the list is stored item by item, so it is a
+removal of one entry rather than a new shape.

@@ -132,6 +132,14 @@ class UserDataStore(context: Context, accountId: String) {
         prefs.edit().putString(KEY_RECENTS, array.toString()).apply()
     }
 
+    /**
+     * Forgets the watch history: what was watched and where each title stopped. The favourites and
+     * everything else in this file stay, because clearing history is not clearing the account.
+     */
+    fun clearHistory() {
+        prefs.edit().remove(KEY_RECENTS).apply()
+    }
+
     fun clear() {
         prefs.edit().clear().apply()
     }
