@@ -340,4 +340,27 @@
     <string name="settings_clear_history_confirm">مسح</string>
     <string name="settings_history_cleared">تم مسح سجل المشاهدة</string>
     <string name="live_channels">قنوات مباشرة</string>
+    <string name="downloads">التنزيلات</string>
+    <string name="beta">تجريبي</string>
+    <string name="downloads_hint">التنزيلات ميزة تجريبية حاليا. تبقى الملفات على هذا الهاتف وتعمل دون اتصال. وإذا توقف تنزيل، يذكر سطره السبب بدل أن يبقى الشريط متوقفا.</string>
+    <string name="downloads_empty">لا يوجد شيء منزّل بعد. اضغط تنزيل على فيلم أو حلقة.</string>
+    <string name="download_play">تشغيل</string>
+    <string name="download_delete">حذف</string>
+    <string name="download_progress">%1$d%%</string>
+    <string name="download_done">تم التنزيل</string>
+    <string name="download_done_size">تم التنزيل · %1$s</string>
+    <string name="download_queued">في الانتظار</string>
+    <string name="download_running">جارٍ التنزيل</string>
+    <string name="download_stopped">توقف: %1$s</string>
+    <string name="download_interrupted">توقف: %1$s</string>
+    <string name="download_closed">أُغلق التطبيق</string>
+    <string name="download_failed">فشل</string>
+    <string name="downloads_channel">تقدم التنزيل</string>
+    <string name="download_remove_title">حذف هذا التنزيل؟</string>
+    <string name="download_remove_message">يُحذف الملف من هذا الهاتف. يمكنك تنزيله مرة أخرى في أي وقت.</string>
+    <string name="download_action">تنزيل</string>
+    <string name="download_already">منزّل</string>
+    <string name="download_started">بدأ التنزيل</string>
+    <string name="download_episode_action">تنزيل هذه الحلقة</string>
+    <string name="download_no_space">لا توجد مساحة كافية على الهاتف لهذا التنزيل</string>
 </resources>

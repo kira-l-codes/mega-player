@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.22 — 2026-12-24
+
+- Downloads, experimental and marked Beta. A Download action on a film and on each episode puts the
+  same stream the player would open into the app's own storage, where it plays with no connection.
+  The Downloads screen lists what is on the phone, its progress, and a way to play or delete each
+  one. The transfer runs in a foreground service with a notification, so leaving the app does not
+  stop it. If the phone kills the app mid-transfer, the row says it stopped and why, and the half
+  file is never offered as a finished film.
+
 ## 0.14.21 — 2026-12-23
 
 - Live is one category at a time. The heading carries the category picker, a search inside that

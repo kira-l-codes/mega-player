@@ -18,6 +18,8 @@ import com.kiralcodes.megaplayer.data.OmdbInfo
 import com.kiralcodes.megaplayer.data.TmdbIndex
 import com.kiralcodes.megaplayer.data.CatalogueStore
 import com.kiralcodes.megaplayer.data.UserDataStore
+import com.kiralcodes.megaplayer.data.Download
+import com.kiralcodes.megaplayer.data.DownloadStore
 import com.kiralcodes.megaplayer.data.XtreamApi
 import com.kiralcodes.megaplayer.databinding.ActivityMovieDetailBinding
 import kotlinx.coroutines.Dispatchers
@@ -89,6 +91,7 @@ class MovieDetailActivity : AppCompatActivity() {
         }
 
         binding.playButton.setOnClickListener { play(api) }
+        binding.downloadButton.setOnClickListener { download(api) }
         binding.castRecycler.layoutManager =
             LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         binding.castRecycler.adapter = castAdapter
@@ -277,6 +280,25 @@ class MovieDetailActivity : AppCompatActivity() {
         )
         binding.favouriteButton.imageTintList = android.content.res.ColorStateList.valueOf(
             getColor(if (on) R.color.accent else R.color.text)
+        )
+    }
+
+    /** The same stream the player opens, kept on the phone so it plays with no network. */
+    private fun download(api: XtreamApi) {
+        val ext = extension?.takeIf { it.isNotBlank() } ?: "mp4"
+        DownloadActions.start(
+            this,
+            DownloadStore(this, accountId),
+            Download(
+                key = "movie:" + movieId,
+                kind = "movie",
+                id = movieId,
+                title = movieTitle,
+                subtitle = movieMeta,
+                image = movieImage,
+                url = api.movieUrl(movieId, ext),
+                ext = ext
+            )
         )
     }
 

@@ -338,6 +338,11 @@ class PlayerActivity : AppCompatActivity() {
         val opened = media ?: return
         val position = exo?.positionMs() ?: 0L
         val resolver = source
+        // A download plays from this phone: there is no panel URL to correct it to.
+        if (opened.url.startsWith("file:")) {
+            handOver(opened, error)
+            return
+        }
         if (opened.type == "movie" && !correctedOnce && resolver != null) {
             correctedOnce = true
             lifecycleScope.launch {

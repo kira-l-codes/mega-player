@@ -257,6 +257,7 @@ class MainActivity : AppCompatActivity() {
         heroView.hero.onTouch = { pauseHeroRotation() }
 
         heroView.menuButton.setOnClickListener { openDrawer() }
+        binding.drawerDownloads.setOnClickListener { openDownloads() }
         binding.drawerClose.setOnClickListener { closeDrawer() }
         binding.drawerScrim.setOnClickListener { closeDrawer() }
 
@@ -543,6 +544,11 @@ class MainActivity : AppCompatActivity() {
         return lists.asSequence().flatten()
             .firstOrNull { it.isSeries && it.title.equals(wanted, ignoreCase = true) }
             ?.id
+    }
+
+    private fun openDownloads() {
+        closeDrawer()
+        DownloadsActivity.start(this)
     }
 
     private fun openSettings() {

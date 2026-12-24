@@ -82,7 +82,9 @@ internal class MpvEngine(
         if (!subtitleLanguage.isNullOrBlank()) {
             runCatching { MPVLib.setPropertyString("slang", subtitleLanguage) }
         }
-        MPVLib.command(arrayOf("loadfile", media.url, "replace"))
+        // mpv wants a path, not a URI: a download lives on this phone.
+        val source = if (media.url.startsWith("file://")) media.url.removePrefix("file://") else media.url
+        MPVLib.command(arrayOf("loadfile", source, "replace"))
         if (startMs > 5_000L) {
             MPVLib.command(arrayOf("seek", (startMs / 1000.0).toString(), "absolute"))
         }

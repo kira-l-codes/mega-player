@@ -315,4 +315,27 @@
     <string name="settings_clear_history_confirm">Clear</string>
     <string name="settings_history_cleared">Watch history cleared</string>
     <string name="live_channels">Live channels</string>
+    <string name="downloads">Downloads</string>
+    <string name="beta">Beta</string>
+    <string name="downloads_hint">Downloads are experimental for now. Files stay on this phone and play without a connection. If a download stops, its row says why instead of leaving a bar that looks stuck.</string>
+    <string name="downloads_empty">Nothing downloaded yet. Tap Download on a film or an episode.</string>
+    <string name="download_play">Play</string>
+    <string name="download_delete">Delete</string>
+    <string name="download_progress">%1$d%%</string>
+    <string name="download_done">Downloaded</string>
+    <string name="download_done_size">Downloaded · %1$s</string>
+    <string name="download_queued">Waiting to start</string>
+    <string name="download_running">Downloading</string>
+    <string name="download_stopped">Stopped: %1$s</string>
+    <string name="download_interrupted">Stopped: %1$s</string>
+    <string name="download_closed">the app was closed</string>
+    <string name="download_failed">Failed</string>
+    <string name="downloads_channel">Download progress</string>
+    <string name="download_remove_title">Delete this download?</string>
+    <string name="download_remove_message">The file is removed from this phone. You can download it again at any time.</string>
+    <string name="download_action">Download</string>
+    <string name="download_already">Downloaded</string>
+    <string name="download_started">Download started</string>
+    <string name="download_episode_action">Download this episode</string>
+    <string name="download_no_space">Not enough room on the phone for this download</string>
 </resources>

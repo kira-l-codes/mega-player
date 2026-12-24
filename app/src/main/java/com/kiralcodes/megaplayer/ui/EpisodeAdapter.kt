@@ -22,7 +22,8 @@ import com.kiralcodes.megaplayer.databinding.ItemSeasonHeaderBinding
  */
 class EpisodeAdapter(
     private val onClick: (Episode) -> Unit,
-    private val onToggleSeason: (Int) -> Unit = {}
+    private val onToggleSeason: (Int) -> Unit = {},
+    private val onDownload: (Episode) -> Unit = {}
 ) : ListAdapter<EpisodeRow, RecyclerView.ViewHolder>(Diff) {
 
     /** OMDb's answer per episode id: the real title, air date, plot and score. */
@@ -49,7 +50,7 @@ class EpisodeAdapter(
         return if (viewType == TYPE_SEASON) {
             SeasonHolder(ItemSeasonHeaderBinding.inflate(inflater, parent, false), onToggleSeason)
         } else {
-            EpisodeHolder(ItemEpisodeBinding.inflate(inflater, parent, false), onClick)
+            EpisodeHolder(ItemEpisodeBinding.inflate(inflater, parent, false), onClick, onDownload)
         }
     }
 
@@ -93,7 +94,8 @@ class EpisodeAdapter(
 
     class EpisodeHolder(
         private val binding: ItemEpisodeBinding,
-        private val onClick: (Episode) -> Unit
+        private val onClick: (Episode) -> Unit,
+        private val onDownload: (Episode) -> Unit = {}
     ) : RecyclerView.ViewHolder(binding.root) {
         fun bind(
             label: EpisodeLabel,
@@ -167,6 +169,7 @@ class EpisodeAdapter(
                 null,
                 if (current) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL
             )
+            binding.download.setOnClickListener { onDownload(episode) }
             binding.progress.visibility = if (current) View.VISIBLE else View.GONE
             if (progress != null) binding.progress.progress = (progress.fraction * 1000).toInt()
 

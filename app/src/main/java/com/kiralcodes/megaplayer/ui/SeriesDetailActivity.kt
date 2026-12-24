@@ -13,6 +13,8 @@ import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.kiralcodes.megaplayer.R
 import com.kiralcodes.megaplayer.data.AccountStore
+import com.kiralcodes.megaplayer.data.Download
+import com.kiralcodes.megaplayer.data.DownloadStore
 import com.kiralcodes.megaplayer.data.Episode
 import com.kiralcodes.megaplayer.data.OmdbClient
 import com.kiralcodes.megaplayer.data.EpisodeTitle
@@ -41,7 +43,8 @@ class SeriesDetailActivity : AppCompatActivity() {
     private val openSeasons = linkedSetOf<Int>()
     private val episodeAdapter = EpisodeAdapter(
         onClick = { episode -> openEpisode(episode) },
-        onToggleSeason = { season -> toggleSeason(season) }
+        onToggleSeason = { season -> toggleSeason(season) },
+        onDownload = { episode -> downloadEpisode(episode) }
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -394,6 +397,31 @@ class SeriesDetailActivity : AppCompatActivity() {
             return episode to progress
         }
         return null
+    }
+
+    /** One episode at a time: the same stream the player would open, kept on the phone instead. */
+    private fun downloadEpisode(episode: Episode) {
+        val ext = episode.containerExtension.ifBlank { "mp4" }
+        val label = EpisodeTitle.label(episode.title, episode.season, episode.number)
+        DownloadActions.start(
+            this,
+            DownloadStore(this, accountId),
+            Download(
+                key = "episode:" + episode.id,
+                kind = "episode",
+                id = episode.id,
+                title = seriesName.ifBlank { episode.title },
+                subtitle = getString(
+                    R.string.season_episode,
+                    num(label.season),
+                    num(label.number)
+                ),
+                image = episode.image ?: cover,
+                url = api.episodeUrl(episode.id, ext),
+                ext = ext,
+                seriesId = seriesId
+            )
+        )
     }
 
     private fun openEpisode(episode: Episode) {
