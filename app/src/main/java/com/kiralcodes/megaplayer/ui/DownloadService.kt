@@ -103,16 +103,34 @@ class DownloadService : Service() {
     private fun runOne(store: DownloadStore, item: Download) {
         val part = store.partFile(item)
         var last = 0L
+        var lastBytes = 0L
+        var lastAt = 0L
         try {
             store.save(item.copy(state = DownloadState.RUNNING, error = null, updatedAt = now()))
-            notify(progress(item, 0f, null))
+            notify(progress(item, 0f, 0L))
             val size = Downloader.fetch(item.url, part) { bytes, total ->
                 val elapsed = System.currentTimeMillis()
                 if (elapsed - last > 700L) {
                     last = elapsed
+                    // Read off the bytes that arrived since the last look, so it follows the
+                    // transfer instead of averaging over the whole file.
+                    val speed = if (lastAt > 0L && elapsed > lastAt) {
+                        (bytes - lastBytes) * 1000L / (elapsed - lastAt)
+                    } else {
+                        0L
+                    }
+                    lastBytes = bytes
+                    lastAt = elapsed
                     val p = if (total > 0) bytes.toFloat() / total else 0f
-                    store.save(item.copy(state = DownloadState.RUNNING, bytes = bytes, total = total))
-                    notify(progress(item, p, null))
+                    store.save(
+                        item.copy(
+                            state = DownloadState.RUNNING,
+                            bytes = bytes,
+                            total = total,
+                            speedBps = speed
+                        )
+                    )
+                    notify(progress(item, p, speed))
                 }
             }
             val file = store.file(item)
@@ -126,6 +144,7 @@ class DownloadService : Service() {
                     state = DownloadState.DONE,
                     bytes = size,
                     total = size,
+                    speedBps = 0L,
                     error = null,
                     updatedAt = now()
                 )
@@ -140,6 +159,7 @@ class DownloadService : Service() {
                 store.save(
                     item.copy(
                         state = DownloadState.INTERRUPTED,
+                        speedBps = 0L,
                         error = reason,
                         updatedAt = now()
                     )
@@ -188,9 +208,15 @@ class DownloadService : Service() {
         .setProgress(0, 0, true)
         .build()
 
-    private fun progress(item: Download, fraction: Float, line: String?): Notification = base()
+    private fun progress(item: Download, fraction: Float, speed: Long): Notification = base()
         .setContentTitle(item.title)
-        .setContentText(line ?: getString(R.string.download_progress, (fraction * 100).toInt()))
+        .setContentText(
+            if (speed > 0L) {
+                getString(R.string.download_progress_speed, (fraction * 100).toInt(), rate(speed))
+            } else {
+                getString(R.string.download_progress, (fraction * 100).toInt())
+            }
+        )
         .setProgress(1000, (fraction * 1000).toInt(), fraction <= 0f)
         .build()
 
@@ -207,6 +233,12 @@ class DownloadService : Service() {
         .setContentText(getString(R.string.download_stopped, reason))
         .setProgress(0, 0, false)
         .build()
+
+    private fun rate(bytesPerSecond: Long): String = if (bytesPerSecond >= 1024L * 1024L) {
+        String.format(java.util.Locale.US, "%.1f MB/s", bytesPerSecond / (1024.0 * 1024.0))
+    } else {
+        String.format(java.util.Locale.US, "%.0f KB/s", bytesPerSecond / 1024.0)
+    }
 
     private fun openDownloads(): PendingIntent = PendingIntent.getActivity(
         this,

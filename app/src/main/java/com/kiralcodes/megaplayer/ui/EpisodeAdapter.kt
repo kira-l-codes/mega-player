@@ -33,6 +33,13 @@ class EpisodeAdapter(
             notifyDataSetChanged()
         }
 
+    /** Which episodes are already downloaded, and which are on their way, by episode id. */
+    var downloadStates: Map<String, com.kiralcodes.megaplayer.data.DownloadState> = emptyMap()
+        set(value) {
+            field = value
+            notifyDataSetChanged()
+        }
+
     /** The show's backdrop, used for an episode the panel sent no still for. */
     var fallbackCover: String? = null
         set(value) {
@@ -64,7 +71,8 @@ class EpisodeAdapter(
                 row.finished,
                 row.next,
                 fallbackCover,
-                resolved[row.episode.id]
+                resolved[row.episode.id],
+                downloadStates[row.episode.id]
             )
         }
     }
@@ -104,7 +112,8 @@ class EpisodeAdapter(
             finished: Boolean = false,
             next: Boolean = false,
             fallback: String? = null,
-            omdb: com.kiralcodes.megaplayer.data.OmdbEpisode? = null
+            omdb: com.kiralcodes.megaplayer.data.OmdbEpisode? = null,
+            download: com.kiralcodes.megaplayer.data.DownloadState? = null
         ) {
             val context = binding.root.context
             // The panel has no episode name, only the code, so the name comes from OMDb and the
@@ -168,6 +177,23 @@ class EpisodeAdapter(
             binding.title.setTypeface(
                 null,
                 if (current) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL
+            )
+            // The control says what has happened to this episode: nothing, on its way, or here.
+            val arrived = download == com.kiralcodes.megaplayer.data.DownloadState.DONE
+            val moving = download == com.kiralcodes.megaplayer.data.DownloadState.RUNNING ||
+                download == com.kiralcodes.megaplayer.data.DownloadState.QUEUED
+            binding.download.setImageResource(
+                if (arrived) R.drawable.ic_check else R.drawable.ic_download
+            )
+            binding.download.imageTintList = android.content.res.ColorStateList.valueOf(
+                context.getColor(if (arrived || moving) R.color.accent else R.color.text_dim)
+            )
+            binding.download.contentDescription = context.getString(
+                when {
+                    arrived -> R.string.download_state_downloaded
+                    moving -> R.string.download_state_downloading
+                    else -> R.string.download_episode_action
+                }
             )
             binding.download.setOnClickListener { onDownload(episode) }
             binding.progress.visibility = if (current) View.VISIBLE else View.GONE

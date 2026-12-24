@@ -363,4 +363,8 @@
     <string name="download_started">بدأ التنزيل</string>
     <string name="download_episode_action">تنزيل هذه الحلقة</string>
     <string name="download_no_space">لا توجد مساحة كافية على الهاتف لهذا التنزيل</string>
+    <string name="download_progress_speed">%1$d%% · %2$s</string>
+    <string name="download_state_downloaded">منزّل</string>
+    <string name="download_state_downloading">جارٍ التنزيل</string>
+    <string name="download_state_none">غير منزّل</string>
 </resources>

@@ -338,4 +338,8 @@
     <string name="download_started">Download started</string>
     <string name="download_episode_action">Download this episode</string>
     <string name="download_no_space">Not enough room on the phone for this download</string>
+    <string name="download_progress_speed">%1$d%% · %2$s</string>
+    <string name="download_state_downloaded">Downloaded</string>
+    <string name="download_state_downloading">Downloading</string>
+    <string name="download_state_none">Not downloaded</string>
 </resources>

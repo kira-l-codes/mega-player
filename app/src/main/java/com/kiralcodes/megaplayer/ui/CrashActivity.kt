@@ -26,6 +26,7 @@ class CrashActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityCrashBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.crashRoot.applySystemBarInsets(includeTop = true, includeBottom = true)
 
         val stored = if (intent.getBooleanExtra(EXTRA_DIAGNOSTIC, false)) null
         else CrashStore(this).read()

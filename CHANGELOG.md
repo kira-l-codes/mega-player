@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.23 — 2026-12-24
+
+- The Downloads header no longer sits in the status bar. Every screen with its own header now takes
+  its inset from the same helper, and a test walks each one with a real status bar height.
+- The film page and every episode row say what has happened to that download: a check when the file
+  is here, an amber download control while it is on its way, and the plain control when it is not.
+- A running download shows its speed on the Downloads row, updating as it goes, and a finished or
+  stopped row carries no speed at all. Small files read in MB or KB instead of "0 MB".
+
 ## 0.14.22 — 2026-12-24
 
 - Downloads, experimental and marked Beta. A Download action on a film and on each episode puts the

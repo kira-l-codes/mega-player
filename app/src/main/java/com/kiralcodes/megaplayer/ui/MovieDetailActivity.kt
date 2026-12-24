@@ -19,6 +19,7 @@ import com.kiralcodes.megaplayer.data.TmdbIndex
 import com.kiralcodes.megaplayer.data.CatalogueStore
 import com.kiralcodes.megaplayer.data.UserDataStore
 import com.kiralcodes.megaplayer.data.Download
+import com.kiralcodes.megaplayer.data.DownloadState
 import com.kiralcodes.megaplayer.data.DownloadStore
 import com.kiralcodes.megaplayer.data.XtreamApi
 import com.kiralcodes.megaplayer.databinding.ActivityMovieDetailBinding
@@ -92,6 +93,7 @@ class MovieDetailActivity : AppCompatActivity() {
 
         binding.playButton.setOnClickListener { play(api) }
         binding.downloadButton.setOnClickListener { download(api) }
+        paintDownload()
         binding.castRecycler.layoutManager =
             LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         binding.castRecycler.adapter = castAdapter
@@ -283,6 +285,32 @@ class MovieDetailActivity : AppCompatActivity() {
         )
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Coming back from the Downloads screen, the button already says what happened.
+        if (::binding.isInitialized) paintDownload()
+    }
+
+    /** The download button says what has happened to this film: here, on its way, or neither. */
+    private fun paintDownload() {
+        val state = DownloadStore(this, accountId).find("movie:$movieId")?.state
+        val arrived = state == DownloadState.DONE
+        val moving = state == DownloadState.RUNNING || state == DownloadState.QUEUED
+        binding.downloadButton.setImageResource(
+            if (arrived) R.drawable.ic_check else R.drawable.ic_download
+        )
+        binding.downloadButton.imageTintList = android.content.res.ColorStateList.valueOf(
+            getColor(if (arrived || moving) R.color.accent else R.color.text)
+        )
+        binding.downloadButton.contentDescription = getString(
+            when {
+                arrived -> R.string.download_state_downloaded
+                moving -> R.string.download_state_downloading
+                else -> R.string.download_action
+            }
+        )
+    }
+
     /** The same stream the player opens, kept on the phone so it plays with no network. */
     private fun download(api: XtreamApi) {
         val ext = extension?.takeIf { it.isNotBlank() } ?: "mp4"
@@ -300,6 +328,7 @@ class MovieDetailActivity : AppCompatActivity() {
                 ext = ext
             )
         )
+        paintDownload()
     }
 
     private fun play(api: XtreamApi) {

@@ -25,6 +25,8 @@ data class Download(
     val seriesId: String? = null,
     val bytes: Long = 0L,
     val total: Long = -1L,
+    /** How fast it is going right now, in bytes a second. Zero whenever it is not running. */
+    val speedBps: Long = 0L,
     val state: DownloadState = DownloadState.QUEUED,
     val error: String? = null,
     val updatedAt: Long = System.currentTimeMillis()
@@ -126,6 +128,7 @@ class DownloadStore(context: Context, val accountId: String) {
         put("seriesId", d.seriesId ?: "")
         put("bytes", d.bytes)
         put("total", d.total)
+        put("speed", d.speedBps)
         put("state", d.state.name)
         put("error", d.error ?: "")
         put("updatedAt", d.updatedAt)
@@ -143,6 +146,7 @@ class DownloadStore(context: Context, val accountId: String) {
         seriesId = o.optString("seriesId").ifBlank { null },
         bytes = o.optLong("bytes"),
         total = o.optLong("total", -1L),
+        speedBps = o.optLong("speed"),
         state = runCatching { DownloadState.valueOf(o.optString("state")) }
             .getOrDefault(DownloadState.QUEUED),
         error = o.optString("error").ifBlank { null },

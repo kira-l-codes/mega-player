@@ -14,6 +14,7 @@ import coil.load
 import com.kiralcodes.megaplayer.R
 import com.kiralcodes.megaplayer.data.AccountStore
 import com.kiralcodes.megaplayer.data.Download
+import com.kiralcodes.megaplayer.data.DownloadState
 import com.kiralcodes.megaplayer.data.DownloadStore
 import com.kiralcodes.megaplayer.data.Episode
 import com.kiralcodes.megaplayer.data.OmdbClient
@@ -344,6 +345,7 @@ class SeriesDetailActivity : AppCompatActivity() {
             finished = { episode -> store?.isFinished("episode:" + episode.id) == true },
             next = { episode -> after != null && episode.id == after.id }
         )
+        episodeAdapter.downloadStates = downloadStates()
         episodeAdapter.submitList(rows)
         // Opening the show lands on the episode he stopped in, so he never hunts for it.
         if (resume != null) {
@@ -399,6 +401,22 @@ class SeriesDetailActivity : AppCompatActivity() {
         return null
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Back from the Downloads screen, each row already shows what happened to its episode.
+        if (::binding.isInitialized) episodeAdapter.downloadStates = downloadStates()
+    }
+
+    /** What each episode of this show has on the phone right now. */
+    private fun downloadStates(): Map<String, DownloadState> {
+        val store = DownloadStore(this, accountId)
+        val states = LinkedHashMap<String, DownloadState>()
+        for (episode in episodes) {
+            store.find("episode:" + episode.id)?.let { states[episode.id] = it.state }
+        }
+        return states
+    }
+
     /** One episode at a time: the same stream the player would open, kept on the phone instead. */
     private fun downloadEpisode(episode: Episode) {
         val ext = episode.containerExtension.ifBlank { "mp4" }
@@ -422,6 +440,7 @@ class SeriesDetailActivity : AppCompatActivity() {
                 seriesId = seriesId
             )
         )
+        episodeAdapter.downloadStates = downloadStates()
     }
 
     private fun openEpisode(episode: Episode) {

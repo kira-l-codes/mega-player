@@ -46,6 +46,8 @@ class DownloadsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityDownloadsBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        // The same inset source every header uses: without it the title sat in the status bar.
+        binding.downloadsRoot.applySystemBarInsets(includeTop = true, includeBottom = true)
         val accountId = AccountStore(this).active()?.id.orEmpty()
         store = DownloadStore(this, accountId)
         binding.downloadRecycler.layoutManager = LinearLayoutManager(this)
@@ -161,10 +163,15 @@ class DownloadsActivity : AppCompatActivity() {
                     sizeText(item.bytes)
                 )
 
-                DownloadState.RUNNING -> getString(
-                    R.string.download_progress,
-                    (item.progress * 100).toInt()
-                )
+                DownloadState.RUNNING -> if (item.speedBps > 0L) {
+                    getString(
+                        R.string.download_progress_speed,
+                        (item.progress * 100).toInt(),
+                        rate(item.speedBps)
+                    )
+                } else {
+                    getString(R.string.download_progress, (item.progress * 100).toInt())
+                }
 
                 DownloadState.QUEUED -> getString(R.string.download_queued)
                 DownloadState.INTERRUPTED -> getString(
@@ -175,13 +182,22 @@ class DownloadsActivity : AppCompatActivity() {
                 DownloadState.FAILED -> getString(R.string.download_failed)
             }
 
+            private fun rate(bytesPerSecond: Long): String =
+                if (bytesPerSecond >= 1024L * 1024L) {
+                    String.format(Locale.US, "%.1f MB/s", bytesPerSecond / (1024.0 * 1024.0))
+                } else {
+                    String.format(Locale.US, "%.0f KB/s", bytesPerSecond / 1024.0)
+                }
+
             private fun sizeText(bytes: Long): String {
                 if (bytes <= 0L) return ""
                 val mb = bytes / (1024.0 * 1024.0)
-                return if (mb >= 1024) {
-                    String.format(Locale.US, "%.1f GB", mb / 1024.0)
-                } else {
-                    String.format(Locale.US, "%.0f MB", mb)
+                return when {
+                    mb >= 1024 -> String.format(Locale.US, "%.1f GB", mb / 1024.0)
+                    // A small file is not "0 MB": a decimal, or kilobytes below one.
+                    mb >= 10 -> String.format(Locale.US, "%.0f MB", mb)
+                    mb >= 1 -> String.format(Locale.US, "%.1f MB", mb)
+                    else -> String.format(Locale.US, "%.0f KB", bytes / 1024.0)
                 }
             }
         }
