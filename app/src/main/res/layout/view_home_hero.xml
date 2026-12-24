@@ -78,6 +78,15 @@
                     android:visibility="gone" />
 
                 <ImageButton
+                    android:id="@+id/searchButton"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/search"
+                    android:src="@drawable/ic_search"
+                    app:tint="@color/text" />
+
+                <ImageButton
                     android:id="@+id/refreshButton"
                     android:layout_width="40dp"
                     android:layout_height="40dp"
@@ -86,14 +95,33 @@
                     android:src="@drawable/ic_refresh"
                     app:tint="@color/text" />
 
-                <ImageButton
-                    android:id="@+id/searchButton"
+                <!-- Downloads, with a dot while something is transferring: the glance answer to
+                     "is it still going", without opening the screen. -->
+                <FrameLayout
+                    android:id="@+id/downloadsButton"
                     android:layout_width="40dp"
                     android:layout_height="40dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/search"
-                    android:src="@drawable/ic_search"
-                    app:tint="@color/text" />
+                    android:background="?attr/selectableItemBackgroundBorderless">
+
+                    <ImageView
+                        android:id="@+id/downloadsIcon"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:contentDescription="@string/downloads"
+                        android:padding="10dp"
+                        android:src="@drawable/ic_download"
+                        app:tint="@color/text" />
+
+                    <View
+                        android:id="@+id/downloadsBadge"
+                        android:layout_width="8dp"
+                        android:layout_height="8dp"
+                        android:layout_gravity="top|end"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginEnd="8dp"
+                        android:background="@drawable/bg_dot_accent"
+                        android:visibility="gone" />
+                </FrameLayout>
 
                 <TextView
                     android:id="@+id/accountChip"

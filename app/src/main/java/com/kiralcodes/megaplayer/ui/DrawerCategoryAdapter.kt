@@ -51,12 +51,13 @@ class DrawerCategoryAdapter(
         val selected = item.id == selectedId
 
         binding.drawerRow.layoutDirection =
-            if (isRtl(item.name)) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+            if (Bidi.isRtl(item.name)) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         binding.drawerRow.setBackgroundResource(
             if (selected) R.drawable.bg_drawer_row_selected else android.R.color.transparent
         )
         binding.drawerBar.visibility = if (selected) View.VISIBLE else View.INVISIBLE
         binding.drawerName.text = item.name
+        binding.drawerName.applyTitleBidi(item.name)
         binding.drawerName.setTextColor(
             ContextCompat.getColor(
                 binding.root.context,
@@ -79,8 +80,11 @@ class DrawerCategoryAdapter(
         RecyclerView.ViewHolder(binding.root)
 
     companion object {
-        /** True when the label starts with a right-to-left letter, false otherwise. */
-        fun isRtl(text: String): Boolean {
+        /** Kept for the older callers: the same dominant-script rule the titles use. */
+        fun isRtl(text: String): Boolean = Bidi.isRtl(text)
+
+        @Suppress("unused")
+        private fun firstStrongIsRtl(text: String): Boolean {
             for (ch in text) {
                 when (Character.getDirectionality(ch)) {
                     Character.DIRECTIONALITY_RIGHT_TO_LEFT,

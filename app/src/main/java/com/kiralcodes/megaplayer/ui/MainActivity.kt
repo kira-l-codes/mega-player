@@ -34,6 +34,8 @@ import com.kiralcodes.megaplayer.data.Account
 import com.kiralcodes.megaplayer.data.AccountStore
 import com.kiralcodes.megaplayer.data.AuthException
 import com.kiralcodes.megaplayer.data.CatalogueStore
+import com.kiralcodes.megaplayer.data.DownloadState
+import com.kiralcodes.megaplayer.data.DownloadStore
 import com.kiralcodes.megaplayer.data.Category
 import com.kiralcodes.megaplayer.data.LiveChannel
 import com.kiralcodes.megaplayer.data.Recent
@@ -257,6 +259,7 @@ class MainActivity : AppCompatActivity() {
         heroView.hero.onTouch = { pauseHeroRotation() }
 
         heroView.menuButton.setOnClickListener { openDrawer() }
+        heroView.downloadsButton.setOnClickListener { openDownloads() }
         binding.drawerDownloads.setOnClickListener { openDownloads() }
         binding.drawerClose.setOnClickListener { closeDrawer() }
         binding.drawerScrim.setOnClickListener { closeDrawer() }
@@ -415,11 +418,14 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
         // Nothing animates while the screen is not the one being looked at.
         if (::binding.isInitialized) stopHeroRotation()
+        if (::binding.isInitialized) downloadsTicker.removeCallbacks(downloadsTick)
     }
 
     override fun onResume() {
         super.onResume()
         if (::binding.isInitialized) startHeroRotation()
+        // Back from anywhere, the badge tells the truth about what is still moving.
+        if (::binding.isInitialized) refreshDownloadsBadge()
         if (!::accounts.isInitialized) return
         val active = accounts.active()
         if (active == null) {
@@ -545,6 +551,22 @@ class MainActivity : AppCompatActivity() {
             .firstOrNull { it.isSeries && it.title.equals(wanted, ignoreCase = true) }
             ?.id
     }
+
+    /** The dot on the downloads icon: shown while anything is running or waiting. */
+    private fun refreshDownloadsBadge() {
+        if (!::account.isInitialized) return
+        val active = DownloadStore(this, account.id).all().any {
+            it.state == DownloadState.RUNNING || it.state == DownloadState.QUEUED
+        }
+        heroView.downloadsBadge.visibility = if (active) View.VISIBLE else View.GONE
+        downloadsTicker.removeCallbacks(downloadsTick)
+        if (active) downloadsTicker.postDelayed(downloadsTick, 2500L)
+    }
+
+    private val downloadsTick = object : Runnable {
+        override fun run() = refreshDownloadsBadge()
+    }
+    private val downloadsTicker = android.os.Handler(android.os.Looper.getMainLooper())
 
     private fun openDownloads() {
         closeDrawer()

@@ -77,7 +77,9 @@ class SeriesDetailActivity : AppCompatActivity() {
         binding.episodesRecycler.applySystemBarInsets(includeTop = false, includeBottom = true)
 
         binding.titleText.text = seriesName
+        binding.titleText.applyTitleBidi(seriesName)
         binding.stickyTitle.text = seriesName
+        binding.stickyTitle.applyTitleBidi(seriesName)
         binding.backButton.setOnClickListener { finish() }
         userData?.let { store ->
             paintFavourite(store.isFavourite("series:$seriesId"))

@@ -129,6 +129,7 @@ class EpisodeAdapter(
                 context.getColor(if (current) R.color.on_accent else R.color.accent)
             )
             binding.title.text = name
+            binding.title.applyTitleBidi(name)
 
             // The episode's own still, else the show's backdrop, else a plain card. Never an empty
             // frame and never a placeholder glyph that reads as an error.
@@ -160,6 +161,7 @@ class EpisodeAdapter(
                 binding.airDate.visibility = View.GONE
             } else {
                 binding.airDate.text = meta
+                binding.airDate.applyTitleBidi(meta)
                 binding.airDate.visibility = View.VISIBLE
             }
 
@@ -169,6 +171,7 @@ class EpisodeAdapter(
                 binding.plot.visibility = View.GONE
             } else {
                 binding.plot.text = about
+                binding.plot.applyTitleBidi(about)
                 binding.plot.visibility = View.VISIBLE
             }
             binding.title.setTextColor(

@@ -172,7 +172,14 @@ class DownloadsTest {
         )
         recycler.layout(0, 0, 720, 1600)
         idle()
-        assertEquals("both rows are there after a restart", 2, recycler.adapter?.itemCount)
+        // Sections now head the list, so the rows are found by what they say, not by index.
+        val titles = ArrayList<String>()
+        for (i in 0 until recycler.childCount) {
+            recycler.getChildAt(i).findViewById<android.widget.TextView>(R.id.title)
+                ?.text?.toString()?.let { titles.add(it) }
+        }
+        assertTrue("both rows are there after a restart: $titles", titles.contains("A Film"))
+        assertTrue("the show is there too: $titles", titles.contains("A Show"))
         assertTrue(
             "the stopped one says why",
             store.find(stopped.key)?.state == DownloadState.INTERRUPTED
@@ -195,9 +202,17 @@ class DownloadsTest {
         )
         recycler.layout(0, 0, 720, 1600)
         idle()
-        val row = recycler.getChildAt(0)
-        assertTrue("a row is drawn", row != null)
-        row.findViewById<android.view.View>(R.id.play).performClick()
+        // The play control belongs to the finished row, whichever position the sections put it in.
+        var play: android.view.View? = null
+        for (i in 0 until recycler.childCount) {
+            val candidate = recycler.getChildAt(i).findViewById<android.view.View>(R.id.play)
+            if (candidate != null && candidate.visibility == android.view.View.VISIBLE) {
+                play = candidate
+                break
+            }
+        }
+        assertTrue("a finished row with a play control is drawn", play != null)
+        play!!.performClick()
         idle()
 
         val next = shadowOf(activity).nextStartedActivity

@@ -342,4 +342,7 @@
     <string name="download_state_downloaded">Downloaded</string>
     <string name="download_state_downloading">Downloading</string>
     <string name="download_state_none">Not downloaded</string>
+    <string name="downloads_in_progress">In progress</string>
+    <string name="downloads_downloaded">Downloaded</string>
+    <string name="download_show_episodes">%1$d episodes · %2$s</string>
 </resources>

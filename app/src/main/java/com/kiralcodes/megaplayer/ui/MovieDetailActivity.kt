@@ -75,7 +75,9 @@ class MovieDetailActivity : AppCompatActivity() {
 
         binding.backButton.setOnClickListener { finish() }
         binding.titleText.text = movieTitle
+        binding.titleText.applyTitleBidi(movieTitle)
         binding.stickyTitle.text = movieTitle
+        binding.stickyTitle.applyTitleBidi(movieTitle)
         binding.metaText.text = movieMeta.orEmpty()
         binding.metaText.visibility = if (movieMeta.isNullOrBlank()) View.GONE else View.VISIBLE
         if (movieImage.isNullOrBlank()) {

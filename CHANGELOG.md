@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.14.24 — 2026-12-24
+
+- Downloads, rebuilt as a place rather than a list. What is moving sits at the top under "In
+  progress", with its speed; what is on the phone sits below under "Downloaded" with the total size.
+  A show is one row that counts its episodes and opens to them, so a half-downloaded season reads as
+  one thing. A stopped download keeps its reason on its own row.
+- Downloads is in the top bar beside search and refresh, with an amber dot while anything is
+  transferring. The drawer entry stays.
+- A title that mixes Arabic and Latin is one paragraph in one direction, chosen from the script it
+  mostly carries, so it wraps at words and never runs under the controls beside it. Applied to
+  Downloads rows, film and series titles, the drawer and the player overlay.
+
 ## 0.14.23 — 2026-12-24
 
 - The Downloads header no longer sits in the status bar. Every screen with its own header now takes

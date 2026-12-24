@@ -277,6 +277,7 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun showTitle(item: PlaybackMedia) {
         binding.titleText.text = item.title
+        binding.titleText.applyTitleBidi(item.title)
         val line = item.subtitle
         binding.programmeText.text = line
         binding.programmeText.visibility = if (line.isNullOrBlank()) View.GONE else View.VISIBLE

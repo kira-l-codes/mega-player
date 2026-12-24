@@ -25,9 +25,9 @@ import com.kiralcodes.megaplayer.databinding.ActivityDownloadsBinding
 import java.util.Locale
 
 /**
- * What is downloaded on this phone: each film or episode with where it stands, a way to play it
- * with no network, and a way to take it off the phone again. A download the phone stopped says so
- * here instead of disappearing.
+ * What is on this phone, in the order he needs it: what is moving first, then what is here. A show
+ * is one row with its episodes under it, so a half-downloaded season reads as one thing rather than
+ * a scatter of files. Each row says its own state and size, and a stopped download says why.
  */
 class DownloadsActivity : AppCompatActivity() {
 
@@ -59,6 +59,7 @@ class DownloadsActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         show()
+        ticker.removeCallbacks(refresh)
         if (DownloadService.alive) ticker.postDelayed(refresh, 1000L)
     }
 
@@ -69,9 +70,77 @@ class DownloadsActivity : AppCompatActivity() {
 
     private fun show() {
         val list = store.reconcile(DownloadService.alive)
-        adapter.submit(list)
+        adapter.submit(rows(list))
         binding.emptyText.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
         binding.downloadRecycler.visibility = if (list.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    /**
+     * The order of the screen: everything that is not finished sits at the top, running first, so
+     * the only part that can still change is the part he sees without scrolling.
+     */
+    private fun rows(list: List<Download>): List<Row> {
+        val out = ArrayList<Row>()
+        val active = list
+            .filter {
+                it.state == DownloadState.RUNNING ||
+                    it.state == DownloadState.QUEUED ||
+                    it.state == DownloadState.INTERRUPTED
+            }
+            .sortedWith(
+                compareBy<Download>(
+                    {
+                        when (it.state) {
+                            DownloadState.RUNNING -> 0
+                            DownloadState.QUEUED -> 1
+                            else -> 2
+                        }
+                    },
+                    { -it.updatedAt }
+                )
+            )
+        if (active.isNotEmpty()) {
+            out.add(Row.Section(getString(R.string.downloads_in_progress), active.size.toString()))
+            active.forEach { out.add(Row.Entry(it)) }
+        }
+
+        val done = list.filter { it.state == DownloadState.DONE }
+        if (done.isNotEmpty()) {
+            out.add(
+                Row.Section(
+                    getString(R.string.downloads_downloaded),
+                    sizeText(done.sumOf { it.bytes })
+                )
+            )
+            val shows = LinkedHashMap<String, MutableList<Download>>()
+            val singles = ArrayList<Download>()
+            for (item in done.sortedByDescending { it.updatedAt }) {
+                val key = item.seriesId?.takeIf { item.kind == "episode" && it.isNotBlank() }
+                if (key != null) shows.getOrPut(key) { ArrayList() }.add(item) else singles.add(item)
+            }
+            singles.forEach { out.add(Row.Entry(it)) }
+            for ((key, episodes) in shows) {
+                val open = expanded.contains(key)
+                out.add(
+                    Row.Entry(
+                        item = episodes.first(),
+                        groupTitle = episodes.first().title,
+                        groupDetail = getString(
+                            R.string.download_show_episodes,
+                            episodes.size,
+                            sizeText(episodes.sumOf { it.bytes })
+                        ),
+                        groupKey = key,
+                        expanded = open
+                    )
+                )
+                if (open) {
+                    episodes.sortedBy { it.subtitle.orEmpty() }
+                        .forEach { out.add(Row.Entry(it, nested = true)) }
+                }
+            }
+        }
+        return out
     }
 
     private fun play(item: Download) {
@@ -111,25 +180,81 @@ class DownloadsActivity : AppCompatActivity() {
             .show()
     }
 
-    private inner class DownloadAdapter : RecyclerView.Adapter<DownloadAdapter.Holder>() {
+    private fun sizeText(bytes: Long): String {
+        if (bytes <= 0L) return ""
+        val mb = bytes / (1024.0 * 1024.0)
+        return when {
+            mb >= 1024 -> String.format(Locale.US, "%.1f GB", mb / 1024.0)
+            mb >= 10 -> String.format(Locale.US, "%.0f MB", mb)
+            mb >= 1 -> String.format(Locale.US, "%.1f MB", mb)
+            else -> String.format(Locale.US, "%.0f KB", bytes / 1024.0)
+        }
+    }
 
-        private val items = ArrayList<Download>()
+    private fun rate(bytesPerSecond: Long): String =
+        if (bytesPerSecond >= 1024L * 1024L) {
+            String.format(Locale.US, "%.1f MB/s", bytesPerSecond / (1024.0 * 1024.0))
+        } else {
+            String.format(Locale.US, "%.0f KB/s", bytesPerSecond / 1024.0)
+        }
 
-        fun submit(list: List<Download>) {
-            items.clear()
-            items.addAll(list)
+    private sealed class Row {
+        data class Section(val title: String, val detail: String) : Row()
+
+        data class Entry(
+            val item: Download,
+            val groupTitle: String? = null,
+            val groupDetail: String? = null,
+            val groupKey: String? = null,
+            val expanded: Boolean = false,
+            val nested: Boolean = false
+        ) : Row()
+    }
+
+    private val expanded = HashSet<String>()
+
+    private inner class DownloadAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+
+        private val rows = ArrayList<Row>()
+
+        fun submit(list: List<Row>) {
+            rows.clear()
+            rows.addAll(list)
             notifyDataSetChanged()
         }
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder = Holder(
-            LayoutInflater.from(parent.context).inflate(R.layout.item_download, parent, false)
-        )
+        override fun getItemViewType(position: Int): Int =
+            if (rows[position] is Row.Section) TYPE_SECTION else TYPE_ENTRY
 
-        override fun getItemCount(): Int = items.size
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+            val inflater = LayoutInflater.from(parent.context)
+            return if (viewType == TYPE_SECTION) {
+                SectionHolder(inflater.inflate(R.layout.item_download_header, parent, false))
+            } else {
+                EntryHolder(inflater.inflate(R.layout.item_download, parent, false))
+            }
+        }
 
-        override fun onBindViewHolder(holder: Holder, position: Int) = holder.bind(items[position])
+        override fun getItemCount(): Int = rows.size
 
-        inner class Holder(view: View) : RecyclerView.ViewHolder(view) {
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+            when (val row = rows[position]) {
+                is Row.Section -> (holder as SectionHolder).bind(row)
+                is Row.Entry -> (holder as EntryHolder).bind(row)
+            }
+        }
+
+        inner class SectionHolder(view: View) : RecyclerView.ViewHolder(view) {
+            private val title: TextView = view.findViewById(R.id.sectionTitle)
+            private val detail: TextView = view.findViewById(R.id.sectionDetail)
+
+            fun bind(row: Row.Section) {
+                title.text = row.title
+                detail.text = row.detail
+            }
+        }
+
+        inner class EntryHolder(view: View) : RecyclerView.ViewHolder(view) {
             private val poster: ImageView = view.findViewById(R.id.poster)
             private val title: TextView = view.findViewById(R.id.title)
             private val subtitle: TextView = view.findViewById(R.id.subtitle)
@@ -137,32 +262,71 @@ class DownloadsActivity : AppCompatActivity() {
             private val progress: ProgressBar = view.findViewById(R.id.progress)
             private val play: View = view.findViewById(R.id.play)
             private val remove: View = view.findViewById(R.id.remove)
+            private val chevron: ImageView = view.findViewById(R.id.chevron)
 
-            fun bind(item: Download) {
-                title.text = item.title
-                subtitle.text = item.subtitle
-                subtitle.visibility = if (item.subtitle.isNullOrBlank()) View.GONE else View.VISIBLE
-                if (item.image.isNullOrBlank()) poster.setImageDrawable(null) else poster.load(item.image)
-                state.text = line(item)
-                state.setTextColor(
-                    getColor(if (item.state == DownloadState.INTERRUPTED ||
-                        item.state == DownloadState.FAILED
-                    ) R.color.accent else R.color.text_dim)
+            fun bind(row: Row.Entry) {
+                val item = row.item
+                val group = row.groupKey != null
+                itemView.setPaddingRelative(
+                    if (row.nested) dp(44) else dp(16),
+                    itemView.paddingTop,
+                    itemView.paddingEnd,
+                    itemView.paddingBottom
                 )
-                val busy = item.state == DownloadState.RUNNING
+
+                title.text = row.groupTitle ?: item.title
+                title.applyTitleBidi()
+                subtitle.text = if (group) row.groupDetail else item.subtitle
+                subtitle.visibility =
+                    if (subtitle.text.isNullOrBlank()) View.GONE else View.VISIBLE
+                subtitle.applyTitleBidi()
+                if (item.image.isNullOrBlank()) {
+                    poster.setImageDrawable(null)
+                } else {
+                    poster.load(item.image)
+                }
+
+                // A show row carries the total, not a state: what it holds is inside it.
+                state.visibility = if (group) View.GONE else View.VISIBLE
+                state.text = if (group) "" else line(item)
+                state.setTextColor(
+                    getColor(
+                        if (item.state == DownloadState.INTERRUPTED ||
+                            item.state == DownloadState.FAILED
+                        ) {
+                            R.color.accent
+                        } else {
+                            R.color.text_dim
+                        }
+                    )
+                )
+                val busy = !group && item.state == DownloadState.RUNNING
                 progress.visibility = if (busy) View.VISIBLE else View.GONE
                 if (busy) progress.progress = (item.progress * 1000).toInt()
-                play.visibility = if (item.state == DownloadState.DONE) View.VISIBLE else View.GONE
+
+                chevron.visibility = if (group) View.VISIBLE else View.GONE
+                chevron.rotation = if (row.expanded) 90f else 0f
+                play.visibility =
+                    if (!group && item.state == DownloadState.DONE) View.VISIBLE else View.GONE
+                remove.visibility = if (group) View.GONE else View.VISIBLE
+
                 play.setOnClickListener { play(item) }
                 remove.setOnClickListener { askRemove(item) }
+                itemView.setOnClickListener {
+                    val key = row.groupKey
+                    if (key != null) {
+                        if (!expanded.remove(key)) expanded.add(key)
+                        show()
+                    }
+                }
+                itemView.isClickable = group
             }
 
-            private fun line(item: Download): String = when (item.state) {
-                DownloadState.DONE -> getString(
-                    R.string.download_done_size,
-                    sizeText(item.bytes)
-                )
+            private fun dp(value: Int): Int =
+                (value * itemView.resources.displayMetrics.density).toInt()
 
+            private fun line(item: Download): String = when (item.state) {
+                DownloadState.DONE -> getString(R.string.download_done_size, sizeText(item.bytes))
                 DownloadState.RUNNING -> if (item.speedBps > 0L) {
                     getString(
                         R.string.download_progress_speed,
@@ -181,29 +345,13 @@ class DownloadsActivity : AppCompatActivity() {
 
                 DownloadState.FAILED -> getString(R.string.download_failed)
             }
-
-            private fun rate(bytesPerSecond: Long): String =
-                if (bytesPerSecond >= 1024L * 1024L) {
-                    String.format(Locale.US, "%.1f MB/s", bytesPerSecond / (1024.0 * 1024.0))
-                } else {
-                    String.format(Locale.US, "%.0f KB/s", bytesPerSecond / 1024.0)
-                }
-
-            private fun sizeText(bytes: Long): String {
-                if (bytes <= 0L) return ""
-                val mb = bytes / (1024.0 * 1024.0)
-                return when {
-                    mb >= 1024 -> String.format(Locale.US, "%.1f GB", mb / 1024.0)
-                    // A small file is not "0 MB": a decimal, or kilobytes below one.
-                    mb >= 10 -> String.format(Locale.US, "%.0f MB", mb)
-                    mb >= 1 -> String.format(Locale.US, "%.1f MB", mb)
-                    else -> String.format(Locale.US, "%.0f KB", bytes / 1024.0)
-                }
-            }
         }
     }
 
     companion object {
+        private const val TYPE_SECTION = 0
+        private const val TYPE_ENTRY = 1
+
         fun start(context: Context) {
             context.startActivity(Intent(context, DownloadsActivity::class.java))
         }
