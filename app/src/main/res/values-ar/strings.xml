@@ -232,6 +232,8 @@
     <string name="settings_omdb_note">يكمل القصة أو التقييم أو الممثلين الناقصين في شاشة التفاصيل. تبقى بيانات اللوحة هي الأولى دائما.</string>
     <string name="settings_cache_empty">فارغة</string>
     <string name="about_version_label">الإصدار</string>
+    <string name="about_artwork_label">الصور الفنية</string>
+    <string name="about_artwork_value">fanart.tv</string>
     <string name="accounts_count">%1$d حسابات</string>
     <string name="channel_info_today">اليوم</string>
     <string name="channel_info_no_schedule">لا يوجد جدول لهذه القناة</string>

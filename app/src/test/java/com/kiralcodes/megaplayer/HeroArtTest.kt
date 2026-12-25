@@ -142,17 +142,17 @@ class HeroArtTest {
         capture("hero-no-art", activity.findViewById(R.id.hero))
     }
 
+    /**
+     * A panel poster is portrait. Stretched across the hero it looked like a mistake, so the band
+     * holds the screen while the outside source is asked for a wide picture; with that source off,
+     * which is how the test runs, the band is what the screen shows.
+     */
     @Test
-    fun aHeroWithOnlyAPosterUsesIt() {
+    fun aHeroWithOnlyAPosterKeepsItsBand() {
         startServer("/images/poster.png")
         val activity = home()
-        val art = activity.findViewById<View>(R.id.heroArt)
-        val artNext = activity.findViewById<View>(R.id.heroArtNext)
-        assertTrue(
-            "the poster is drawn as the backdrop",
-            (art != null && art.visibility == View.VISIBLE) ||
-                (artNext != null && artNext.visibility == View.VISIBLE)
-        )
+        val band = activity.findViewById<View>(R.id.heroFallback)
+        assertTrue("the band holds the screen", band != null && band.visibility == View.VISIBLE)
         capture("hero-poster", activity.findViewById(R.id.hero))
     }
 }

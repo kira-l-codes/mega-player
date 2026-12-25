@@ -10,6 +10,13 @@ val keystoreProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+// Outside artwork needs a key. It is read from a local file that is never committed, so the
+// repository stays free of it and the APK he installs carries it.
+val artworkProps = Properties().apply {
+    val f = rootProject.file("fanart.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
 android {
     namespace = "com.kiralcodes.megaplayer"
     compileSdk = 36
@@ -18,13 +25,18 @@ android {
         applicationId = "com.kiralcodes.megaplayer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 68
-        versionName = "0.14.26"
+        versionCode = 69
+        versionName = "0.14.27"
         ndk {
             // Kira's phone is arm64; one ABI keeps the two engines small.
             abiFilters += listOf("arm64-v8a")
         }
         resourceConfigurations += listOf("en", "ar")
+        buildConfigField(
+            "String",
+            "FANART_API_KEY",
+            "\"${artworkProps.getProperty("apiKey").orEmpty()}\""
+        )
     }
 
     signingConfigs {

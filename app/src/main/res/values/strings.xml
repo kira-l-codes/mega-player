@@ -207,6 +207,8 @@
     <string name="settings_omdb_note">Fills a missing plot, rating or cast on the details screen. The panel always wins.</string>
     <string name="settings_cache_empty">Empty</string>
     <string name="about_version_label">Version</string>
+    <string name="about_artwork_label">Artwork</string>
+    <string name="about_artwork_value">fanart.tv</string>
     <string name="accounts_count">%1$d accounts</string>
     <string name="channel_info_today">Today</string>
     <string name="channel_info_no_schedule">No schedule for this channel</string>

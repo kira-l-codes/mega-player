@@ -484,6 +484,19 @@
 
             <View style="@style/SettingsDivider" />
 
+            <LinearLayout style="@style/SettingsRow">
+
+                <TextView
+                    style="@style/SettingsLabel"
+                    android:text="@string/about_artwork_label" />
+
+                <TextView
+                    style="@style/SettingsValue"
+                    android:text="@string/about_artwork_value" />
+            </LinearLayout>
+
+            <View style="@style/SettingsDivider" />
+
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/checkUpdatesButton"
                 style="@style/Widget.Material3.Button.TextButton"

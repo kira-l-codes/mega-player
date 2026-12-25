@@ -351,3 +351,24 @@ accounts and the catalogue live elsewhere in the same file and are untouched. So
 does not resume, which is the consistent choice; a row that emptied while a title still resumed would
 be a lie. Single-item removal is not built yet, and the list is stored item by item, so it is a
 removal of one entry rather than a new shape.
+
+## 2026-12-25 — The hero's wide picture comes from fanart.tv, by IMDb id
+
+The panel sends a portrait poster and, for many titles, no wide picture at all. The hero used to
+stretch that poster, which read as a mistake, and then showed only a band, which read as a bug.
+
+So the hero asks for a wide picture in this order: the panel's own wide artwork, then fanart.tv,
+then the designed band. The middle step needs an id both sides understand: OMDb turns the panel's
+title and year into an IMDb id, and fanart.tv answers that id with a wide background. Checked
+against the live service: the film endpoint and the show endpoint both accept an IMDb id (a film
+by `tt…`, a show by `tt…`), so no TMDB id is needed anywhere in the chain. Nothing is guessed: no
+OMDb match means no fanart.tv lookup, and no backdrop means the band.
+
+The lookup runs after the screen is usable, only when the panel sent nothing wide, and what
+arrives fades in over the band. A late answer for a hero that has already moved on is dropped.
+Answers are cached on the phone for a week, misses included, so a hero that comes back around
+costs nothing.
+
+The key lives in a local `fanart.properties` that is never committed, and the build copies it into
+the APK. The public repository carries no key; the app Kira installs has one. With no key the
+middle step is simply off.

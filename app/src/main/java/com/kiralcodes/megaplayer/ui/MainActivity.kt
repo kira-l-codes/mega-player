@@ -50,6 +50,7 @@ import com.kiralcodes.megaplayer.data.UserDataStore
 import coil.load
 import kotlin.math.abs
 import com.kiralcodes.megaplayer.data.PlayerSettings
+import com.kiralcodes.megaplayer.data.FanartClient
 import com.kiralcodes.megaplayer.data.RefreshSettings
 import com.kiralcodes.megaplayer.data.XtreamApi
 import com.kiralcodes.megaplayer.databinding.ActivityMainBinding
@@ -2540,10 +2541,13 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (!item.isLive && item.image.isNullOrBlank()) {
-            // No picture is no empty black: the title over a gradient of its own.
+            // No picture is no empty black: the title over a gradient of its own. The outside
+            // source is asked for a wide one at the same time; when it answers, it fades in over
+            // this band rather than replacing it with a void.
             heroView.heroArt.visibility = View.GONE
             heroView.heroArtNext.visibility = View.GONE
             heroView.hero.background = fallbackGradient(item.poster?.id ?: item.title)
+            requestBackdrop(item)
         } else {
             heroView.hero.background = ContextCompat.getDrawable(this, R.drawable.bg_hero_slate)
             setHeroArtwork(heroArtFor(item), animate, soft = item.isLive)
@@ -2551,6 +2555,38 @@ class MainActivity : AppCompatActivity() {
         animateHeroText(animate)
         bindHeroDots()
         ensureHeroInfo()
+    }
+
+    /** Which hero the last backdrop request was for, so a late answer cannot land on another. */
+    private var backdropWanted: String? = null
+    private val fanart by lazy { FanartClient(this) }
+
+    /**
+     * Asks the outside source for a wide picture for this hero, off the main thread. The panel
+     * always wins: this only runs when the panel sent nothing wide. A late answer for a hero that
+     * has already moved on is dropped.
+     */
+    private fun requestBackdrop(item: Featured) {
+        val poster = item.poster ?: return
+        if (item.isLive) return
+        val wanted = poster.key
+        backdropWanted = wanted
+        lifecycleScope.launch {
+            val url = withContext(Dispatchers.IO) {
+                runCatching {
+                    fanart.backdrop(
+                        if (poster.isSeries) "series" else "movie",
+                        poster.title,
+                        poster.year
+                    )
+                }.getOrNull()
+            }
+            if (url.isNullOrBlank()) return@launch
+            if (backdropWanted != wanted) return@launch
+            if (heroItems.getOrNull(heroIndex)?.poster?.key != wanted) return@launch
+            heroView.hero.background = ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_hero_slate)
+            setHeroArtwork(url, animate = true, soft = true)
+        }
     }
 
     /** The time left on the Continue button: hours and minutes when there is an hour or more. */

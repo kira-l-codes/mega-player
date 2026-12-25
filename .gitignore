@@ -14,3 +14,4 @@ captures/
 .DS_Store
 tmdb.properties
 omdb.properties
+fanart.properties

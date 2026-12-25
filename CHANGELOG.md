@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.14.27 — 2026-12-25
+
+- The hero asks the outside source for a wide picture when the panel sends none. The panel's own
+  artwork still wins; this only runs when there is nothing wide to draw, and what arrives fades in
+  over the band instead of replacing it, so the screen is never empty while it waits. A title with
+  no match keeps the band. Answers are kept on the phone for a week, misses included, so a hero
+  that comes back around costs nothing.
+- The key that unlocks that source is put into the build from a local file that is never committed:
+  the repository carries no key and the installed app still has one.
+- Settings > About credits fanart.tv for the artwork, in both languages.
+
 ## 0.14.26 — 2026-12-25
 
 - The hero band is never empty. When no artwork can be drawn, it shows a designed backdrop in the
