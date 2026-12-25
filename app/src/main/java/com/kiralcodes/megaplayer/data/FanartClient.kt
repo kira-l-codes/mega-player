@@ -1,7 +1,6 @@
 package com.kiralcodes.megaplayer.data
 
 import android.content.Context
-import com.kiralcodes.megaplayer.BuildConfig
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -16,8 +15,8 @@ import java.util.concurrent.TimeUnit
  * panel's title and year into an id, fanart.tv turns the id into a picture. Nothing here invents a
  * match. No id, no artwork, and the screen keeps its own band.
  *
- * The key is put into the build from a local file that is never committed, so a published APK
- * carries it and the repository does not. With no key the whole thing stays off.
+ * The key is the owner's own, pasted into Settings and read from there at runtime, so a published
+ * APK carries no key at all. With no key the whole thing stays off and the hero keeps its band.
  */
 class FanartClient(context: Context, private val omdb: OmdbClient = OmdbClient(context)) {
 
@@ -27,10 +26,10 @@ class FanartClient(context: Context, private val omdb: OmdbClient = OmdbClient(c
         .readTimeout(8, TimeUnit.SECONDS)
         .build()
 
-    private val key = BuildConfig.FANART_API_KEY
+    private val store = FanartKeyStore(context)
 
-    /** Both halves are needed: no key or no OMDb key means no backdrop. */
-    val enabled: Boolean get() = key.isNotBlank() && omdb.enabled
+    /** Both halves are needed: no key of its own, or no OMDb key, means no backdrop. */
+    val enabled: Boolean get() = store.key.isNotBlank() && omdb.enabled
 
     /**
      * The wide backdrop for one title, or null. Cached on the phone for a week, so a hero that
@@ -64,7 +63,7 @@ class FanartClient(context: Context, private val omdb: OmdbClient = OmdbClient(c
 
     private fun body(imdbId: String, type: String): JSONObject? {
         val path = if (type == "movie") "movies" else "tv"
-        val url = "https://webservice.fanart.tv/v3/$path/$imdbId?api_key=$key"
+        val url = "https://webservice.fanart.tv/v3/$path/$imdbId?api_key=${store.key}"
         val request = runCatching { Request.Builder().url(url).build() }.getOrNull() ?: return null
         return runCatching {
             client.newCall(request).execute().use { response ->

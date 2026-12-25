@@ -372,3 +372,19 @@ costs nothing.
 The key lives in a local `fanart.properties` that is never committed, and the build copies it into
 the APK. The public repository carries no key; the app Kira installs has one. With no key the
 middle step is simply off.
+
+## 2026-12-25 — Keys live in Settings, never in the build
+
+0.14.27 put the fanart.tv key into the APK from an uncommitted local file. That was wrong: the APK
+is published on a public repository, so a constant compiled into it is published too, whatever the
+repository holds. The gate ("move it to Settings before publishing") was the wrong shape for an app
+that is published continuously.
+
+From 0.14.28 both outside keys are the owner's, entered in Settings and read at runtime: OMDb's as
+before, fanart.tv's beside it. The build compiles no key of any kind, and the check is made on the
+shipped artifact, not on the source tree: the APK is unpacked and searched for every key value and
+for the name of any constant that used to hold one. A key that leaked is rotated at the source, not
+just removed from the next build.
+
+With no key the artwork chain still runs as far as it can: the panel's artwork, then the band. The
+outside steps are simply off, and the screen never shows an error for it.

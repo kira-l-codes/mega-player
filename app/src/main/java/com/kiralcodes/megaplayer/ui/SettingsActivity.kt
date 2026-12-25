@@ -13,6 +13,7 @@ import com.kiralcodes.megaplayer.BuildConfig
 import com.kiralcodes.megaplayer.R
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.kiralcodes.megaplayer.data.AccountStore
+import com.kiralcodes.megaplayer.data.FanartKeyStore
 import com.kiralcodes.megaplayer.data.OmdbKeyStore
 import com.kiralcodes.megaplayer.data.PlayerSettings
 import com.kiralcodes.megaplayer.data.TrendRead
@@ -110,16 +111,27 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    /** The one optional field: an OMDb key, empty until the owner pastes one. */
+    /**
+     * The two optional keys: OMDb and fanart.tv. Both are empty until the owner pastes one, and
+     * both live here rather than in the build, so a published APK carries no key at all.
+     */
     private fun setUpOutsideData() {
-        val keys = OmdbKeyStore(this)
-        binding.omdbKeyField.setText(keys.key)
-        binding.omdbKeyField.addTextChangedListener(object :
-            android.text.TextWatcher {
+        val omdb = OmdbKeyStore(this)
+        binding.omdbKeyField.setText(omdb.key)
+        binding.omdbKeyField.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
             override fun afterTextChanged(s: android.text.Editable?) {
-                keys.key = s?.toString().orEmpty()
+                omdb.key = s?.toString().orEmpty()
+            }
+        })
+        val fanart = FanartKeyStore(this)
+        binding.fanartKeyField.setText(fanart.key)
+        binding.fanartKeyField.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun afterTextChanged(s: android.text.Editable?) {
+                fanart.key = s?.toString().orEmpty()
             }
         })
     }

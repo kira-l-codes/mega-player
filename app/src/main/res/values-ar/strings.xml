@@ -378,4 +378,7 @@
     </plurals>
     <string name="download_more">المزيد</string>
     <string name="download_delete_all">حذف كل الحلقات</string>
+    <string name="settings_fanart_key">مفتاح fanart.tv</string>
+    <string name="settings_fanart_hint">اختياري، من fanart.tv</string>
+    <string name="settings_fanart_note">يمنح الواجهة صورة عريضة عندما لا ترسل اللوحة شيئا. بدون المفتاح تبقى الواجهة على خلفيتها.</string>
 </resources>

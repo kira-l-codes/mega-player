@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.28 — 2026-12-25
+
+- No key is compiled into the app. The fanart.tv key now lives in Settings beside the OMDb one, is
+  read at runtime, and a published APK carries neither. With no key the hero still shows the panel's
+  artwork and, when there is none, its own band: nothing errors, nothing is missing.
+- The key that was in 0.14.27 is retired. A fresh one is in the vault, and it goes in Settings.
+
 ## 0.14.27 — 2026-12-25
 
 - The hero asks the outside source for a wide picture when the panel sends none. The panel's own

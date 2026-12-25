@@ -353,4 +353,7 @@
     </plurals>
     <string name="download_more">More</string>
     <string name="download_delete_all">Delete all episodes</string>
+    <string name="settings_fanart_key">fanart.tv API key</string>
+    <string name="settings_fanart_hint">Optional, from fanart.tv</string>
+    <string name="settings_fanart_note">Gives the hero a wide backdrop when the panel sends none. Without it the hero keeps its own band.</string>
 </resources>
