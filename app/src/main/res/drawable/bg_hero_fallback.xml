@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The hero band when there is no usable artwork: the app's own colours, never a black void.
+     A deep slate lit from the top right with the accent, so the title and buttons always have a
+     designed surface under them. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <gradient
+                android:angle="270"
+                android:startColor="#20293A"
+                android:centerColor="#141A26"
+                android:endColor="#0B0D12"
+                android:type="linear" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <gradient
+                android:type="radial"
+                android:gradientRadius="420dp"
+                android:centerX="0.85"
+                android:centerY="0.12"
+                android:startColor="#33FFB020"
+                android:endColor="#00FFB020" />
+        </shape>
+    </item>
+</layer-list>

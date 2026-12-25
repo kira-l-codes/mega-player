@@ -12,6 +12,14 @@
             android:layout_height="@dimen/hero_height"
             android:background="@drawable/bg_hero_slate">
 
+            <!-- Always behind the artwork: when no image can be drawn, this is what he sees
+                 instead of an empty band. -->
+            <View
+                android:id="@+id/heroFallback"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_hero_fallback" />
+
             <ImageView
                 android:id="@+id/heroArt"
                 android:layout_width="match_parent"

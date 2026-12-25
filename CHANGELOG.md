@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.26 — 2026-12-25
+
+- The hero band is never empty. When no artwork can be drawn, it shows a designed backdrop in the
+  app's own colours, lit from the top right, so the title and the buttons always sit on something
+  that looks made rather than on black.
+
 ## 0.14.25 — 2026-12-25
 
 - Download rows carry one action area: an amber play button, with the overflow beside it, at the same
