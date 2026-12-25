@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.14.25 — 2026-12-25
+
+- Download rows carry one action area: an amber play button, with the overflow beside it, at the same
+  size and height on a film, a show and an episode. Delete lives in the overflow and still asks
+  first; a show's overflow deletes its whole set.
+- An episode inside an open show is named by its own line, not by the show again.
+- "1 episode" is singular again.
+- A Latin phrase inside a mixed Arabic title is isolated and cannot be split around the Arabic; the
+  row wraps before or after it, never through it.
+- The hero no longer re-binds itself on every small change, which was cancelling its own artwork
+  load; a title with only a poster uses the poster as its backdrop, and a failed image never blanks
+  the band.
+- "Sort · Provider order" is gone from Home; the order control belongs to a category list.
+
 ## 0.14.24 — 2026-12-24
 
 - Downloads, rebuilt as a place rather than a list. What is moving sits at the top under "In

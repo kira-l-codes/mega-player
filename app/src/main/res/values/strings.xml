@@ -345,4 +345,10 @@
     <string name="downloads_in_progress">In progress</string>
     <string name="downloads_downloaded">Downloaded</string>
     <string name="download_show_episodes">%1$d episodes · %2$s</string>
+    <plurals name="download_episode_count">
+        <item quantity="one">%1$d episode · %2$s</item>
+        <item quantity="other">%1$d episodes · %2$s</item>
+    </plurals>
+    <string name="download_more">More</string>
+    <string name="download_delete_all">Delete all episodes</string>
 </resources>

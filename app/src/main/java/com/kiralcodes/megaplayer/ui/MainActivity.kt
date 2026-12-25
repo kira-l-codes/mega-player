@@ -2058,9 +2058,11 @@ class MainActivity : AppCompatActivity() {
         binding.progress.visibility = View.GONE
         bindHero(tab)
         applyHeroMode()
+        // The order control belongs to a list he is browsing, not to Home: on the home of a tab
+        // there is no single list for it to order.
         heroView.sortButton.visibility =
             if (searchOpen || section == Section.LIVE || query.isNotEmpty() || seeAll != null ||
-                pinned != null
+                pinned != null || tab.selected == null
             ) {
                 View.GONE
             } else {
@@ -2075,7 +2077,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** One title the hero can show: what it is called, what it is, and how far in he is. */
-    private data class Featured(
+    internal data class Featured(
         val title: String,
         val meta: String,
         val image: String?,
@@ -2096,6 +2098,7 @@ class MainActivity : AppCompatActivity() {
     private var heroItems: List<Featured> = emptyList()
     private var heroIndex = 0
     private var heroFrontIsNext = false
+    private var heroSignature: String = ""
     private val heroHandler = Handler(Looper.getMainLooper())
     private var heroTick: Runnable? = null
     private var heroResume: Runnable? = null
@@ -2105,7 +2108,16 @@ class MainActivity : AppCompatActivity() {
      * through a few of them on its own, and stops the moment a finger touches it.
      */
     private fun bindHero(tab: Tab) {
-        heroItems = featuredItems(tab)
+        val items = featuredItems(tab)
+        // render() runs on every small change (a heart, a page appended, a refresh). Re-binding the
+        // hero each time cancelled its own artwork load and left the band empty, which is what he
+        // was seeing most of the time.
+        val signature = section.name + "|" + items.joinToString("|") {
+            it.title + "#" + (it.image ?: "") + "#" + (it.poster?.image ?: "")
+        }
+        if (signature == heroSignature && heroItems.isNotEmpty()) return
+        heroSignature = signature
+        heroItems = items
         heroIndex = 0
         showHero(animate = false)
         startHeroRotation()
@@ -2534,7 +2546,7 @@ class MainActivity : AppCompatActivity() {
             heroView.hero.background = fallbackGradient(item.poster?.id ?: item.title)
         } else {
             heroView.hero.background = ContextCompat.getDrawable(this, R.drawable.bg_hero_slate)
-            setHeroArtwork(item.image, animate, soft = item.isLive)
+            setHeroArtwork(heroArtFor(item), animate, soft = item.isLive)
         }
         animateHeroText(animate)
         bindHeroDots()
@@ -2570,10 +2582,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Crossfades the artwork on the second layer, then makes it the front one. */
+    /**
+     * What the hero draws for one item: its wide artwork when the panel sent one, otherwise its
+     * poster, which still reads as a backdrop. Null only when the item has no artwork at all.
+     */
+    internal fun heroArtFor(item: Featured): String? =
+        item.image?.takeIf { it.isNotBlank() } ?: item.poster?.image?.takeIf { it.isNotBlank() }
+
     private fun setHeroArtwork(image: String?, animate: Boolean, soft: Boolean) {
         val front = if (heroFrontIsNext) heroView.heroArtNext else heroView.heroArt
         val back = if (heroFrontIsNext) heroView.heroArt else heroView.heroArtNext
         if (image.isNullOrBlank()) {
+            // Nothing to draw: the slate stays, so the title and buttons never sit on a void.
             front.visibility = View.GONE
             back.visibility = View.GONE
             return
@@ -2583,7 +2603,13 @@ class MainActivity : AppCompatActivity() {
         back.scaleY = 1f
         back.load(image) {
             if (soft) size(48) else crossfade(false)
-            listener(onSuccess = { _, _ -> crossfadeHero(front, back, animate) })
+            listener(
+                onSuccess = { _, _ -> crossfadeHero(front, back, animate) },
+                onError = { _, _ ->
+                    // A URL that fails must not blank the hero: what is already showing stays.
+                    back.visibility = View.GONE
+                }
+            )
         }
         if (!animate) {
             back.alpha = 1f

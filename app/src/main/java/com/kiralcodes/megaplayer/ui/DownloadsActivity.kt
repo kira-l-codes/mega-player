@@ -125,8 +125,9 @@ class DownloadsActivity : AppCompatActivity() {
                     Row.Entry(
                         item = episodes.first(),
                         groupTitle = episodes.first().title,
-                        groupDetail = getString(
-                            R.string.download_show_episodes,
+                        groupDetail = resources.getQuantityString(
+                            R.plurals.download_episode_count,
+                            episodes.size,
                             episodes.size,
                             sizeText(episodes.sumOf { it.bytes })
                         ),
@@ -163,6 +164,37 @@ class DownloadsActivity : AppCompatActivity() {
                 url = "file://" + file.absolutePath
             )
         )
+    }
+
+    /** The overflow: the one place delete lives, for a film, an episode or a whole show. */
+    private fun showMenu(anchor: View, row: Row.Entry) {
+        val popup = androidx.appcompat.widget.PopupMenu(this, anchor)
+        val seriesId = row.groupKey
+        popup.menu.add(
+            0,
+            1,
+            0,
+            getString(if (seriesId != null) R.string.download_delete_all else R.string.download_delete)
+        )
+        popup.setOnMenuItemClickListener {
+            if (seriesId != null) askRemoveShow(seriesId) else askRemove(row.item)
+            true
+        }
+        popup.show()
+    }
+
+    private fun askRemoveShow(seriesId: String) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.download_remove_title)
+            .setMessage(R.string.download_remove_message)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.download_delete) { _, _ ->
+                store.all()
+                    .filter { it.seriesId == seriesId && it.state == DownloadState.DONE }
+                    .forEach { store.remove(it.key) }
+                show()
+            }
+            .show()
     }
 
     private fun askRemove(item: Download) {
@@ -261,7 +293,7 @@ class DownloadsActivity : AppCompatActivity() {
             private val state: TextView = view.findViewById(R.id.state)
             private val progress: ProgressBar = view.findViewById(R.id.progress)
             private val play: View = view.findViewById(R.id.play)
-            private val remove: View = view.findViewById(R.id.remove)
+            private val overflow: View = view.findViewById(R.id.overflow)
             private val chevron: ImageView = view.findViewById(R.id.chevron)
 
             fun bind(row: Row.Entry) {
@@ -274,9 +306,18 @@ class DownloadsActivity : AppCompatActivity() {
                     itemView.paddingBottom
                 )
 
-                title.text = row.groupTitle ?: item.title
+                // A row inside an open show is the episode itself: the show's name is above it.
+                title.text = when {
+                    group -> row.groupTitle
+                    row.nested -> item.subtitle ?: item.title
+                    else -> item.title
+                }
                 title.applyTitleBidi()
-                subtitle.text = if (group) row.groupDetail else item.subtitle
+                subtitle.text = when {
+                    group -> row.groupDetail
+                    row.nested -> null
+                    else -> item.subtitle
+                }
                 subtitle.visibility =
                     if (subtitle.text.isNullOrBlank()) View.GONE else View.VISIBLE
                 subtitle.applyTitleBidi()
@@ -304,14 +345,15 @@ class DownloadsActivity : AppCompatActivity() {
                 progress.visibility = if (busy) View.VISIBLE else View.GONE
                 if (busy) progress.progress = (item.progress * 1000).toInt()
 
+                // The same slot holds the row's main action on every row: play here, the chevron
+                // on a show. Delete never sits beside it; it lives in the overflow.
                 chevron.visibility = if (group) View.VISIBLE else View.GONE
                 chevron.rotation = if (row.expanded) 90f else 0f
                 play.visibility =
                     if (!group && item.state == DownloadState.DONE) View.VISIBLE else View.GONE
-                remove.visibility = if (group) View.GONE else View.VISIBLE
 
                 play.setOnClickListener { play(item) }
-                remove.setOnClickListener { askRemove(item) }
+                overflow.setOnClickListener { showMenu(it, row) }
                 itemView.setOnClickListener {
                     val key = row.groupKey
                     if (key != null) {

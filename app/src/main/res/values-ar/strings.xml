@@ -370,4 +370,10 @@
     <string name="downloads_in_progress">قيد التنزيل</string>
     <string name="downloads_downloaded">تم تنزيله</string>
     <string name="download_show_episodes">%1$d حلقات · %2$s</string>
+    <plurals name="download_episode_count">
+        <item quantity="one">حلقة واحدة · %2$s</item>
+        <item quantity="other">%1$d حلقات · %2$s</item>
+    </plurals>
+    <string name="download_more">المزيد</string>
+    <string name="download_delete_all">حذف كل الحلقات</string>
 </resources>

@@ -151,7 +151,9 @@ class DownloadsLayoutTest {
         val open = screen()
         val opened = rowTitles(open)
         assertEquals("the show row plus its two episodes", 3, opened.size)
-        assertTrue("each episode keeps its own line", opened.count { it == "Northern Lights" } == 3)
+        assertEquals("the show is named once", 1, opened.count { it == "Northern Lights" })
+        assertTrue("each episode keeps its own line", opened.contains("S1 E1 · First"))
+        assertTrue("each episode keeps its own line", opened.contains("S1 E2 · Second"))
 
         // And closes again on the same tap.
         for (i in 0 until open.childCount) {

@@ -73,35 +73,52 @@
                 android:visibility="gone" />
         </LinearLayout>
 
-        <ImageView
-            android:id="@+id/chevron"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:layout_marginEnd="8dp"
-            android:contentDescription="@null"
-            android:src="@drawable/ic_chevron"
-            android:tint="@color/text_dim"
-            android:visibility="gone" />
+        <!-- One action area on every row: the same 44dp slot for the row's main action (play, or
+             the chevron on a show) and the same overflow beside it, at the same height. -->
+        <LinearLayout
+            android:layout_width="88dp"
+            android:layout_height="48dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <ImageButton
-            android:id="@+id/play"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/download_play"
-            android:padding="10dp"
-            android:src="@drawable/ic_play_solid"
-            android:tint="@color/accent" />
+            <FrameLayout
+                android:layout_width="44dp"
+                android:layout_height="44dp">
 
-        <ImageButton
-            android:id="@+id/remove"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/download_delete"
-            android:padding="11dp"
-            android:src="@drawable/ic_close"
-            android:tint="@color/text_dim" />
+                <ImageButton
+                    android:id="@+id/play"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/bg_play_button"
+                    android:contentDescription="@string/download_play"
+                    android:padding="8dp"
+                    android:src="@drawable/ic_play_solid"
+                    android:tint="@color/on_accent"
+                    android:visibility="gone" />
+
+                <ImageView
+                    android:id="@+id/chevron"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_chevron"
+                    android:tint="@color/text_dim"
+                    android:visibility="gone" />
+            </FrameLayout>
+
+            <ImageButton
+                android:id="@+id/overflow"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/download_more"
+                android:padding="12dp"
+                android:src="@drawable/ic_more"
+                android:tint="@color/text_dim" />
+        </LinearLayout>
+
     </LinearLayout>
 
     <View
