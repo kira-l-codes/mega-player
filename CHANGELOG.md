@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.37 — 2026-12-25
+
+- The hero now prefers the outside source's wide picture, which is the better-looking one, and falls
+  back exactly as before when it has nothing: the panel's own wide picture, then its poster, then the
+  band. The poster grid is untouched and stays on the panel's fast path.
+
 ## 0.14.36 — 2026-12-25
 
 - The hero's picture can no longer end up on screen at zero opacity. The layer that is meant to be in

@@ -2094,7 +2094,9 @@ class MainActivity : AppCompatActivity() {
         val progress: Float = 0f,
         val resumeMinutes: Int = 0,
         /** For a show, the show's own id: an episode card carries its episode, not the show. */
-        val seriesKey: String? = null
+        val seriesKey: String? = null,
+        /** The wide picture the outside source gave this title, when it has one. */
+        val fanart: String? = null
     )
 
     private var searchMovies: List<PosterItem>? = null
@@ -2559,15 +2561,18 @@ class MainActivity : AppCompatActivity() {
             heroView.heroScrim.setBackgroundResource(R.drawable.bg_hero_scrim_poster)
             heroUsesPosterBackdrop = true
             setHeroArtwork(heroArtFor(item), animate, soft = false)
-            requestBackdrop(item)
         } else {
             heroUsesPosterBackdrop = false
             heroView.heroScrim.setBackgroundResource(R.drawable.bg_hero_scrim)
             heroView.hero.background = ContextCompat.getDrawable(this, R.drawable.bg_hero_slate)
             setHeroArtwork(heroArtFor(item), animate, soft = item.isLive)
         }
-        // A film's row has no wide picture: ask the panel for the one on screen, if it has any.
-        if (!item.isLive) requestFilmBackdrop(item)
+        // The outside source makes the nicer picture, so the hero asks for it whatever the panel
+        // sent; what the panel has is already on screen and stays until it arrives.
+        if (!item.isLive) {
+            requestBackdrop(item)
+            requestFilmBackdrop(item)
+        }
         traceHeroDrawState()
         animateHeroText(animate)
         bindHeroDots()
@@ -2671,6 +2676,9 @@ class MainActivity : AppCompatActivity() {
             }
             if (url.isNullOrBlank()) return@launch
             if (backdropWanted != wanted) return@launch
+            heroItems = heroItems.map { hero ->
+                if (hero.poster?.key == wanted) hero.copy(fanart = url) else hero
+            }
             if (heroItems.getOrNull(heroIndex)?.poster?.key != wanted) return@launch
             heroView.hero.background = ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_hero_slate)
             heroView.heroScrim.setBackgroundResource(R.drawable.bg_hero_scrim)
@@ -2712,7 +2720,8 @@ class MainActivity : AppCompatActivity() {
      * poster, which still reads as a backdrop. Null only when the item has no artwork at all.
      */
     internal fun heroArtFor(item: Featured): String? =
-        item.poster?.backdrop?.takeIf { it.isNotBlank() }
+        item.fanart?.takeIf { it.isNotBlank() }
+            ?: item.poster?.backdrop?.takeIf { it.isNotBlank() }
             ?: item.image?.takeIf { it.isNotBlank() }
             ?: item.poster?.image?.takeIf { it.isNotBlank() }
 
