@@ -2549,9 +2549,11 @@ class MainActivity : AppCompatActivity() {
             // answers, its wide picture fades in over this.
             heroView.hero.background = fallbackGradient(item.poster?.id ?: item.title)
             heroView.heroScrim.setBackgroundResource(R.drawable.bg_hero_scrim_poster)
+            heroUsesPosterBackdrop = true
             setHeroArtwork(heroArtFor(item), animate, soft = false)
             requestBackdrop(item)
         } else {
+            heroUsesPosterBackdrop = false
             heroView.heroScrim.setBackgroundResource(R.drawable.bg_hero_scrim)
             heroView.hero.background = ContextCompat.getDrawable(this, R.drawable.bg_hero_slate)
             setHeroArtwork(heroArtFor(item), animate, soft = item.isLive)
@@ -2560,6 +2562,14 @@ class MainActivity : AppCompatActivity() {
         bindHeroDots()
         ensureHeroInfo()
     }
+
+    /** True when the hero is drawing the panel's poster rather than a wide picture (tests read it). */
+    internal var heroUsesPosterBackdrop = false
+        private set
+
+    /** The last image the hero asked for, so a test can check the choice without a network. */
+    internal var heroAskedFor: String? = null
+        private set
 
     /** Which hero the last backdrop request was for, so a late answer cannot land on another. */
     private var backdropWanted: String? = null
@@ -2631,6 +2641,7 @@ class MainActivity : AppCompatActivity() {
         item.image?.takeIf { it.isNotBlank() } ?: item.poster?.image?.takeIf { it.isNotBlank() }
 
     private fun setHeroArtwork(image: String?, animate: Boolean, soft: Boolean) {
+        heroAskedFor = image
         val front = if (heroFrontIsNext) heroView.heroArtNext else heroView.heroArt
         val back = if (heroFrontIsNext) heroView.heroArt else heroView.heroArtNext
         if (image.isNullOrBlank()) {

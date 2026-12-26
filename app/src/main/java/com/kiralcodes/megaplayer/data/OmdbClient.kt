@@ -117,7 +117,7 @@ class OmdbClient(private val context: Context) {
                 )
             }
         }
-        return found ?: search(type, title, year)
+        return found
     }
 
     /**
@@ -203,7 +203,7 @@ class OmdbClient(private val context: Context) {
             if (wantedYear > 0 && itsYear > 0 && kotlin.math.abs(itsYear - wantedYear) > 1) return null
             loose
         }
-        return found
+        return found ?: search(type, title, year)
     }
 
     private fun query(params: Map<String, String>): OmdbInfo? {

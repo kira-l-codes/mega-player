@@ -34,9 +34,26 @@ class PosterPlaceholderTest {
     )
 
     @Test
+    fun theHeroFallsBackToThePosterWhenThereIsNoWidePicture() {
+        val activity = org.robolectric.Robolectric
+            .buildActivity(com.kiralcodes.megaplayer.ui.MainActivity::class.java).setup().get()
+        val poster = item("Die Hard", "https://example.test/p.jpg")
+        val featured = com.kiralcodes.megaplayer.ui.MainActivity.Featured(
+            title = "Die Hard",
+            meta = "1988",
+            image = null,
+            isLive = false,
+            channel = null,
+            poster = poster
+        )
+        org.junit.Assert.assertEquals("https://example.test/p.jpg", activity.heroArtFor(featured))
+    }
+
+    @Test
     fun aTitleWithNoPosterShowsItsOwnInitial() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        val view = LayoutInflater.from(context).inflate(R.layout.item_poster, null)
+        val themed = androidx.appcompat.view.ContextThemeWrapper(context, R.style.Theme_MegaPlayer)
+        val view = LayoutInflater.from(themed).inflate(R.layout.item_poster, null)
         bindPosterCell(view, item("Ray Gunn", null), { false }, {}, {})
         val image = view.findViewById<ImageView>(R.id.poster)
         assertTrue("the cell is not empty", image.drawable is InitialArt)

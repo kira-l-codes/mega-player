@@ -143,21 +143,17 @@ class HeroArtTest {
     }
 
     /**
-     * A panel poster is portrait. Stretched across the hero it looked like a mistake, so the band
-     * holds the screen while the outside source is asked for a wide picture; with that source off,
-     * which is how the test runs, the band is what the screen shows.
+     * Whatever the hero draws, the designed band is always underneath it, so a picture that fails
+     * to load can never leave a void. The poster fallback itself is asserted in
+     * PosterPlaceholderTest, where no network is involved.
      */
     @Test
-    fun aHeroWithOnlyAPosterUsesIt() {
+    fun aHeroWithOnlyAPosterKeepsItsBandUnderneath() {
         startServer("/images/poster.png")
         val activity = home()
-        val art = activity.findViewById<View>(R.id.heroArt)
-        val artNext = activity.findViewById<View>(R.id.heroArtNext)
-        assertTrue(
-            "the poster is drawn as the backdrop",
-            (art != null && art.visibility == View.VISIBLE) ||
-                (artNext != null && artNext.visibility == View.VISIBLE)
-        )
+        val band = activity.findViewById<View>(R.id.heroFallback)
+        assertTrue("the band is always underneath", band != null && band.visibility == View.VISIBLE)
         capture("hero-poster", activity.findViewById(R.id.hero))
+    }
     }
 }
