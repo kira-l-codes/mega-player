@@ -42,7 +42,7 @@ class FanartClient(context: Context, private val omdb: OmdbClient = OmdbClient(c
      */
     fun backdrop(type: String, title: String, year: String?): String? {
         testAnswer?.let { return it(type, title, year) }
-        val shownYear = year?.takeIf { it.isNotBlank() } ?: "-"
+        val shownYear = year?.takeIf { it.isNotBlank() } ?: "no year"
         if (store.key.isBlank()) {
             ArtworkTrace.write(app, "$title ($shownYear) -> no fanart.tv key")
             return null

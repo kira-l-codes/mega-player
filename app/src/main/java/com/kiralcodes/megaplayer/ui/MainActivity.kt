@@ -2681,38 +2681,63 @@ class MainActivity : AppCompatActivity() {
 
     private fun setHeroArtwork(image: String?, animate: Boolean, soft: Boolean) {
         heroAskedFor = image
-        val front = if (heroFrontIsNext) heroView.heroArtNext else heroView.heroArt
-        val back = if (heroFrontIsNext) heroView.heroArt else heroView.heroArtNext
         if (image.isNullOrBlank()) {
             // Nothing to draw: the slate stays, so the title and buttons never sit on a void.
-            front.visibility = View.GONE
-            back.visibility = View.GONE
+            heroView.heroArt.visibility = View.GONE
+            heroView.heroArtNext.visibility = View.GONE
             return
         }
+        // Load into the layer that is NOT on screen. Which one that is comes from the views
+        // themselves, not from a flag two places can flip: that was how a loaded picture ended up
+        // faded out by the next pass over the same hero.
+        val front = if (heroView.heroArt.visibility == View.VISIBLE &&
+            heroView.heroArt.alpha >= 0.5f
+        ) heroView.heroArt else heroView.heroArtNext
+        val back = if (front === heroView.heroArt) heroView.heroArtNext else heroView.heroArt
         back.visibility = View.VISIBLE
+        back.alpha = 0f
         back.scaleX = 1f
         back.scaleY = 1f
         back.load(image) {
             if (soft) size(48) else crossfade(false)
             listener(
                 onSuccess = { _, _ ->
-                    ArtworkTrace.append(this@MainActivity, "image loaded")
-                    crossfadeHero(front, back, animate)
+                    ArtworkTrace.appendOnce(this@MainActivity, "image loaded")
+                    // The layer is swapped here, at the moment the picture is in the view: a
+                    // cached picture arrives on this same thread, and posting the swap to a view
+                    // that is not attached yet was how it never reached the screen at all.
+                    showHeroLayer(front, back, animate)
                 },
                 onError = { _, _ ->
                     // A URL that fails must not blank the hero: what is already showing stays.
-                    ArtworkTrace.append(this@MainActivity, "image failed to load")
-                    back.visibility = View.GONE
+                    ArtworkTrace.appendOnce(this@MainActivity, "image failed to load")
+                    if (front.visibility != View.VISIBLE) back.visibility = View.GONE
                 }
             )
         }
-        if (!animate) {
+    }
+
+    /**
+     * Puts the loaded picture on screen and takes the old one away, once. Everything about which
+     * layer is front is decided here, from the views themselves.
+     */
+    internal fun showHeroLayer(front: ImageView, back: ImageView, animate: Boolean) {
+        back.visibility = View.VISIBLE
+        if (!animate || !motionAllowed()) {
             back.alpha = 1f
             front.alpha = 0f
             front.visibility = View.GONE
-            heroFrontIsNext = !heroFrontIsNext
-            kenBurns(back)
+        } else {
+            back.animate().cancel()
+            back.alpha = 0f
+            back.animate().alpha(1f).setDuration(HERO_FADE_MS).start()
+            front.animate().cancel()
+            front.animate().alpha(0f).setDuration(HERO_FADE_MS).withEndAction {
+                if (front !== back) front.visibility = View.GONE
+            }.start()
         }
+        heroFrontIsNext = back === heroView.heroArtNext
+        kenBurns(back)
     }
 
     private fun crossfadeHero(front: ImageView, back: ImageView, animate: Boolean) {

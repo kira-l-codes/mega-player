@@ -440,3 +440,12 @@ with no picture at all, the panel's detail call is empty too — no backdrop, no
 trailer. There is nothing to identify them by, so no matcher, however clever, can resolve them
 without a source that understands Arabic titles. That is where a new provider would be needed, and
 it would serve about 1.6% of the catalogue, which is why it is not being bought.
+
+## 2026-12-25 — The hero's front layer is read from the views, never from a flag
+
+The hero keeps two image layers so one picture can fade into the next. Which of them was in front was
+tracked by a boolean that both the loader and the crossfade flipped, and the loader flipped it before
+the picture had arrived. Two passes over the same hero therefore left both layers behind the band: the
+picture had loaded, and the screen showed nothing. The front layer is now derived from the views
+(visible and opaque wins), the swap happens once, inside the success callback, and a failure only
+hides the layer it was loading into.

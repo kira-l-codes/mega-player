@@ -22,6 +22,13 @@ object ArtworkTrace {
     fun read(context: Context): String =
         runCatching { prefs(context).getString("last", "").orEmpty() }.getOrDefault("")
 
+    /** Adds a step unless the line already ends with it: a re-render is not new information. */
+    fun appendOnce(context: Context, step: String) {
+        val now = read(context)
+        if (now.endsWith(step)) return
+        append(context, step)
+    }
+
     /** Adds one step to the line being built, so the reader sees the order of what happened. */
     fun append(context: Context, step: String) {
         val now = read(context)

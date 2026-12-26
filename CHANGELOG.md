@@ -6,6 +6,11 @@
   the panel's own detail call carries one for about one film in six. Only the film on screen is
   asked for, never the catalogue, and the answer is remembered for a week either way, so a hero that
   comes back around costs nothing.
+- The hero's picture now actually reaches the screen. It was loaded and then swapped out by the next
+  pass over the same hero, because which layer was in front came from a flag that two places flipped.
+  The layer is now chosen from the views themselves and swapped once, at the moment the picture is in
+  the view. Proven by rendering the hero with a real bitmap and checking the pixels.
+- The diagnostic line shows the last attempt only, and says "no year" when the panel gives none.
 - Measured on his catalogue: films with a wide hero picture go from none to roughly 17% without any
   external service. Bare Arabic shows stay as they are: the panel's metadata for exactly those rows
   is empty, so nothing can identify them.
