@@ -155,5 +155,4 @@ class HeroArtTest {
         assertTrue("the band is always underneath", band != null && band.visibility == View.VISIBLE)
         capture("hero-poster", activity.findViewById(R.id.hero))
     }
-    }
 }
