@@ -2563,9 +2563,37 @@ class MainActivity : AppCompatActivity() {
         }
         // A film's row has no wide picture: ask the panel for the one on screen, if it has any.
         if (!item.isLive) requestFilmBackdrop(item)
+        traceHeroDrawState()
         animateHeroText(animate)
         bindHeroDots()
         ensureHeroInfo()
+    }
+
+    /**
+     * Records what the hero's layers actually are once the frame has been laid out: which layer is
+     * meant to be showing, its visibility, alpha and size in pixels, the bitmap's own size, whether
+     * the band is drawn above it, and how tall the hero is. A picture that loaded and did not appear
+     * is one of those facts, and this says which.
+     */
+    private fun traceHeroDrawState() {
+        heroView.hero.post {
+            val art = heroView.heroArt
+            val next = heroView.heroArtNext
+            val shown = if (next.drawable != null && next.alpha > 0.5f) next else art
+            val drawable = shown.drawable
+            val bandAbove =
+                heroView.hero.indexOfChild(heroView.heroFallback) > heroView.hero.indexOfChild(shown)
+            ArtworkTrace.appendOnce(
+                this,
+                "draw " + (if (shown === next) "next" else "art") +
+                    " v=" + shown.visibility +
+                    " a=" + String.format(Locale.US, "%.2f", shown.alpha) +
+                    " " + shown.width + "x" + shown.height +
+                    " img=" + (drawable?.intrinsicWidth ?: -1) + "x" + (drawable?.intrinsicHeight ?: -1) +
+                    " band=" + (if (bandAbove) "above" else "under") +
+                    " hero=" + heroView.hero.height + "px"
+            )
+        }
     }
 
     /** True when the hero is drawing the panel's poster rather than a wide picture (tests read it). */
@@ -2738,6 +2766,7 @@ class MainActivity : AppCompatActivity() {
         }
         heroFrontIsNext = back === heroView.heroArtNext
         kenBurns(back)
+        traceHeroDrawState()
     }
 
     private fun crossfadeHero(front: ImageView, back: ImageView, animate: Boolean) {
