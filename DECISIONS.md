@@ -413,3 +413,16 @@ scrim over it, reads as artwork; the band is what shows when there is truly noth
 Rows get the same treatment for the opposite reason: some titles arrive with no picture at all, and
 an empty rectangle reads as a broken app. The cell draws the title's initial over a colour derived
 from the title, so it looks made and stays stable for that title.
+
+## 2026-12-25 — The panel's own wide picture comes first, and it is a list
+
+The hero used to treat a show's cover as its wide picture, because that was the only field the app
+read. The panel also sends backdrop_path on series, a TMDB wide image, and on his catalogue 43% of
+shows have one. It is read now, first element when it arrives as a list, and it outranks everything
+external: a picture the panel already has needs no key, no lookup and no network beyond the panel.
+
+Measured on his real catalogue, the outside chain alone was never going to cover the hero: OMDb
+resolves 65% of films and 49% of series on a first lookup, and Arabic titles fail about seven times
+in ten, because OMDb's search does not know those names. fanart.tv then has a backdrop for only
+about half of the ids that do resolve. That is why the panel's own field matters more than any
+improvement to the external steps.

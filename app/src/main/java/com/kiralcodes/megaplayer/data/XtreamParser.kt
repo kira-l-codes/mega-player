@@ -120,6 +120,18 @@ object XtreamParser {
         return out
     }
 
+    /** A field a panel sends as one string on some entries and as a list on others. */
+    private fun JSONObject.firstOf(name: String): String? {
+        val array = optJSONArray(name)
+        if (array != null) {
+            for (i in 0 until array.length()) {
+                array.optString(i).trim().takeIf { it.isNotEmpty() }?.let { return it }
+            }
+            return null
+        }
+        return text(name)
+    }
+
     fun parseSeries(body: String): List<Series> {
         val array = arrayOf(body) ?: return emptyList()
         val out = ArrayList<Series>(array.length())
@@ -131,6 +143,7 @@ object XtreamParser {
                     id = id,
                     name = item.text("name") ?: id,
                     cover = item.text("cover"),
+                    backdrop = item.firstOf("backdrop_path"),
                     rating = item.text("rating")?.takeIf { it != "0" && it != "0.0" },
                     ratingValue = item.ratingValue("rating"),
                     year = item.text("releaseDate")?.take(4),

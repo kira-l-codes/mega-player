@@ -1392,6 +1392,7 @@ class MainActivity : AppCompatActivity() {
                     id = series.id,
                     title = series.name,
                     image = series.cover,
+                    backdrop = series.backdrop,
                     subtitle = listOfNotNull(series.year, series.genre)
                         .joinToString(" · ")
                         .ifBlank { null },
@@ -2172,6 +2173,7 @@ class MainActivity : AppCompatActivity() {
                             id = show.id,
                             title = show.name,
                             image = show.cover,
+                            backdrop = show.backdrop,
                             subtitle = listOfNotNull(show.year, show.genre)
                                 .joinToString(" · ").ifBlank { null },
                             isSeries = true,
@@ -2638,7 +2640,9 @@ class MainActivity : AppCompatActivity() {
      * poster, which still reads as a backdrop. Null only when the item has no artwork at all.
      */
     internal fun heroArtFor(item: Featured): String? =
-        item.image?.takeIf { it.isNotBlank() } ?: item.poster?.image?.takeIf { it.isNotBlank() }
+        item.poster?.backdrop?.takeIf { it.isNotBlank() }
+            ?: item.image?.takeIf { it.isNotBlank() }
+            ?: item.poster?.image?.takeIf { it.isNotBlank() }
 
     private fun setHeroArtwork(image: String?, animate: Boolean, soft: Boolean) {
         heroAskedFor = image

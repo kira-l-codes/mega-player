@@ -37,6 +37,8 @@ data class Series(
     val id: String,
     val name: String,
     val cover: String?,
+    /** The panel's own wide picture for a show, when it sends one. */
+    val backdrop: String? = null,
     val rating: String?,
     val ratingValue: Double?,
     val year: String?,

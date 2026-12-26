@@ -11,6 +11,8 @@ data class PosterItem(
     val id: String,
     val title: String,
     val image: String?,
+    /** The panel's wide picture, when it sent one: better across the hero than a portrait cover. */
+    val backdrop: String? = null,
     val subtitle: String?,
     val isSeries: Boolean,
     val categoryId: String,
