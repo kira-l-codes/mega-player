@@ -228,6 +228,22 @@ class HeroDrawTest {
     }
 
     @Test
+    fun theOutsidePictureIsDrawn() {
+        startServer(withPicture = false)
+        val activity = home()
+        val hero = activity.findViewById<View>(R.id.hero)
+        val front = activity.findViewById<ImageView>(R.id.heroArt)
+        val back = activity.findViewById<ImageView>(R.id.heroArtNext)
+        back.setImageBitmap(realImage("fanart_real.jpg"))
+        activity.showHeroLayer(front, back, animate = false)
+        idle()
+        capture("hero-real-fanart", hero)
+        val bitmap = draw(hero)
+        val colours = (0 until 720 step 40).map { bitmap.getPixel(it, 100) }.toSet()
+        assertTrue("the outside picture is drawn: ${colours.size} distinct colours", colours.size > 3)
+    }
+
+    @Test
     fun noPictureLeavesTheBandAndNothingElse() {
         startServer(withPicture = false)
         val activity = home()
