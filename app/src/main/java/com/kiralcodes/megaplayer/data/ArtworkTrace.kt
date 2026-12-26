@@ -1,0 +1,30 @@
+package com.kiralcodes.megaplayer.data
+
+import android.content.Context
+
+/**
+ * One line about the last hero artwork attempt: what was asked, what came back.
+ *
+ * When a hero shows no picture there is no way to tell from the outside whether the title did not
+ * match, the site had nothing, or the image itself failed. This records the whole attempt so the
+ * answer is readable on the phone instead of guessed at.
+ */
+object ArtworkTrace {
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences("artwork_trace", Context.MODE_PRIVATE)
+
+    /** Replaces the line: it always describes the most recent attempt, not a history. */
+    fun write(context: Context, line: String) {
+        runCatching { prefs(context).edit().putString("last", line.take(400)).apply() }
+    }
+
+    fun read(context: Context): String =
+        runCatching { prefs(context).getString("last", "").orEmpty() }.getOrDefault("")
+
+    /** Adds one step to the line being built, so the reader sees the order of what happened. */
+    fun append(context: Context, step: String) {
+        val now = read(context)
+        write(context, if (now.isBlank()) step else "$now -> $step")
+    }
+}

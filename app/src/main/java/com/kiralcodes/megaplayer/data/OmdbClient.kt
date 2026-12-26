@@ -117,7 +117,34 @@ class OmdbClient(private val context: Context) {
                 )
             }
         }
-        return found
+        return found ?: search(type, title, year)
+    }
+
+    /**
+     * Last resort when a name lookup finds nothing: a search by name, then the first hit of the same
+     * kind that is not years away from the one we were given. This is what saves titles whose
+     * punctuation or subtitle differs between the panel and IMDb.
+     */
+    private fun search(type: String, title: String, year: String?): OmdbInfo? {
+        val body = raw(mapOf("s" to title, "type" to type)) ?: return null
+        val results = body.optJSONArray("Search") ?: return null
+        val wanted = year?.toIntOrNull() ?: 0
+        var best: String? = null
+        var bestGap = Int.MAX_VALUE
+        for (i in 0 until results.length()) {
+            val row = results.optJSONObject(i) ?: continue
+            val id = row.optString("imdbID").ifBlank { continue }
+            if (!row.optString("Type").equals(type, ignoreCase = true)) continue
+            val itsYear = row.optString("Year").take(4).toIntOrNull() ?: 0
+            val gap = if (wanted > 0 && itsYear > 0) kotlin.math.abs(itsYear - wanted) else 0
+            if (gap > 1) continue
+            if (gap < bestGap) {
+                best = id
+                bestGap = gap
+            }
+        }
+        val id = best ?: return null
+        return query(mapOf("i" to id))
     }
 
     /**

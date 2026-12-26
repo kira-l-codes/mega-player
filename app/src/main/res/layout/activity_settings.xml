@@ -631,6 +631,19 @@
                     android:text="@string/about_artwork_value" />
             </LinearLayout>
 
+            <TextView
+                android:id="@+id/artworkTrace"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="12dp"
+                android:textColor="@color/text_dim"
+                android:textDirection="ltr"
+                android:textIsSelectable="true"
+                android:textSize="11sp"
+                android:visibility="gone" />
+
             <View style="@style/SettingsDivider" />
 
             <com.google.android.material.button.MaterialButton

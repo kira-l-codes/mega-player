@@ -50,6 +50,7 @@ import com.kiralcodes.megaplayer.data.UserDataStore
 import coil.load
 import kotlin.math.abs
 import com.kiralcodes.megaplayer.data.PlayerSettings
+import com.kiralcodes.megaplayer.data.ArtworkTrace
 import com.kiralcodes.megaplayer.data.FanartClient
 import com.kiralcodes.megaplayer.data.RefreshSettings
 import com.kiralcodes.megaplayer.data.XtreamApi
@@ -2644,9 +2645,13 @@ class MainActivity : AppCompatActivity() {
         back.load(image) {
             if (soft) size(48) else crossfade(false)
             listener(
-                onSuccess = { _, _ -> crossfadeHero(front, back, animate) },
+                onSuccess = { _, _ ->
+                    ArtworkTrace.append(this@MainActivity, "image loaded")
+                    crossfadeHero(front, back, animate)
+                },
                 onError = { _, _ ->
                     // A URL that fails must not blank the hero: what is already showing stays.
+                    ArtworkTrace.append(this@MainActivity, "image failed to load")
                     back.visibility = View.GONE
                 }
             )

@@ -42,21 +42,53 @@ class FanartClient(context: Context, private val omdb: OmdbClient = OmdbClient(c
      */
     fun backdrop(type: String, title: String, year: String?): String? {
         testAnswer?.let { return it(type, title, year) }
-        if (!enabled) return null
+        val shownYear = year?.takeIf { it.isNotBlank() } ?: "-"
+        if (store.key.isBlank()) {
+            ArtworkTrace.write(app, "$title ($shownYear) -> no fanart.tv key")
+            return null
+        }
+        if (!omdb.enabled) {
+            ArtworkTrace.write(app, "$title ($shownYear) -> no OMDb key, so no id to look up")
+            return null
+        }
         val wanted = OmdbClient.clean(title)
-        if (wanted.isBlank()) return null
+        if (wanted.isBlank()) {
+            ArtworkTrace.write(app, "$title ($shownYear) -> nothing left to search after cleaning")
+            return null
+        }
+        ArtworkTrace.write(app, "\"$title\" ($shownYear) -> search \"$wanted\"")
         val cacheKey = (if (type == "movie") "m:" else "s:") + wanted.lowercase() + ":" + (year ?: "")
         val file = cacheFile(cacheKey)
         if (file != null && file.isFile) {
             val saved = runCatching { file.readText().trim() }.getOrNull()
             val age = System.currentTimeMillis() - file.lastModified()
             if (saved != null) {
-                if (saved.isNotBlank() && age <= KEEP_MS) return saved
-                if (saved.isBlank() && age <= MISS_KEEP_MS) return null
+                if (saved.isNotBlank() && age <= KEEP_MS) {
+                    ArtworkTrace.append(app, "remembered backdrop")
+                    return saved
+                }
+                if (saved.isBlank() && age <= MISS_KEEP_MS) {
+                    ArtworkTrace.append(app, "remembered: nothing found today")
+                    return null
+                }
             }
         }
-        val imdbId = omdb.info(type, wanted, year)?.imdbId?.takeIf { it.startsWith("tt") }
-        val url = imdbId?.let { bestBackdrop(body(it, type), type) }
+        // The cleaned name first, then the panel's own spelling: some titles differ only in that.
+        var info = omdb.info(type, wanted, year)
+        if (info == null && title.trim() != wanted) info = omdb.info(type, title.trim(), year)
+        val imdbId = info?.imdbId?.takeIf { it.startsWith("tt") }
+        ArtworkTrace.append(app, if (imdbId != null) "OMDb id $imdbId" else "OMDb: no match")
+        val answer = imdbId?.let { body(it, type) }
+        val url = bestBackdrop(answer, type)
+        ArtworkTrace.append(
+            app,
+            when {
+                imdbId == null -> "no fanart.tv call"
+                answer == null -> "fanart.tv: no answer"
+                url == null -> "fanart.tv: no backdrop"
+                else -> "fanart.tv: backdrop found"
+            }
+        )
         if (file != null) {
             runCatching {
                 file.parentFile?.mkdirs()

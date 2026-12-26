@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.14.32 — 2026-12-25
+
+- Settings > About shows one line about the last hero artwork attempt: the title and year that went
+  in, the cleaned name that was searched, whether OMDb returned an id and which one, whether
+  fanart.tv had a backdrop, and whether the picture itself loaded. A missing picture can now be read
+  off the phone instead of guessed at.
+- A title lookup that finds nothing by name now falls back to a name search and takes the first hit
+  of the same kind within a year, and the panel's own spelling is tried when the cleaned one misses.
+  That is where punctuation and subtitle differences between the panel and IMDb used to lose.
+
 ## 0.14.31 — 2026-12-25
 
 - The hero shows the panel's poster, enlarged and dimmed, when there is no wide artwork and the

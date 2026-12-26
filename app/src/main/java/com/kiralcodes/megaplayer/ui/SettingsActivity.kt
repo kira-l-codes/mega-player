@@ -13,6 +13,7 @@ import com.kiralcodes.megaplayer.BuildConfig
 import com.kiralcodes.megaplayer.R
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.kiralcodes.megaplayer.data.AccountStore
+import com.kiralcodes.megaplayer.data.ArtworkTrace
 import com.kiralcodes.megaplayer.data.FanartClient
 import com.kiralcodes.megaplayer.data.FanartKeyStore
 import com.kiralcodes.megaplayer.data.KeyCheck
@@ -70,6 +71,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         setUpOutsideData()
+        showArtworkTrace()
         setUpLanguage()
         setUpPlayback()
         setUpCache()
@@ -196,6 +198,13 @@ class SettingsActivity : AppCompatActivity() {
         KeyCheck.REJECTED -> R.string.settings_key_rejected
         KeyCheck.MISSING -> R.string.settings_key_missing
         KeyCheck.NO_ANSWER -> R.string.settings_key_no_answer
+    }
+
+    /** The last hero artwork attempt, in plain words, so a missing picture can be read off the phone. */
+    private fun showArtworkTrace() {
+        val line = ArtworkTrace.read(this)
+        binding.artworkTrace.visibility = if (line.isBlank()) View.GONE else View.VISIBLE
+        binding.artworkTrace.text = line
     }
 
     /** The Playback section: the engine, and the switches the player reads when it opens a stream. */
