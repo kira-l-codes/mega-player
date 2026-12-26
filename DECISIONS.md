@@ -388,3 +388,16 @@ just removed from the next build.
 
 With no key the artwork chain still runs as far as it can: the panel's artwork, then the band. The
 outside steps are simply off, and the screen never shows an error for it.
+
+## 2026-12-25 — A key change invalidates what the old key answered
+
+A cache that outlives the key that produced it turns a fix into a mystery: a title looked up before
+a key was pasted stays "no artwork" for as long as the cache lives, so pasting a working key appears
+to do nothing. Remembered artwork answers are therefore filed under a folder named after both keys,
+a change of either one starts from nothing, and a change clears the folder outright. A hit is kept
+for a week; a miss for a day only, because a miss usually means the panel spells the title
+differently, which a later pass with better data may fix.
+
+Each key also has to be checkable on its own. The chain runs OMDb then fanart.tv, so a broken OMDb
+key and a broken fanart.tv key look identical from the hero. Both fields carry a Test button that
+makes one real call and answers in four states: works, rejected, add a key first, no answer.

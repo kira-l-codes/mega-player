@@ -356,4 +356,10 @@
     <string name="settings_fanart_key">fanart.tv API key</string>
     <string name="settings_fanart_hint">Optional, from fanart.tv</string>
     <string name="settings_fanart_note">Gives the hero a wide backdrop when the panel sends none. Without it the hero keeps its own band.</string>
+    <string name="settings_key_test">Test</string>
+    <string name="settings_key_working">Works</string>
+    <string name="settings_key_rejected">This key was rejected</string>
+    <string name="settings_key_missing">Add a key first</string>
+    <string name="settings_key_no_answer">No answer from the service</string>
+    <string name="settings_key_testing">Checking…</string>
 </resources>

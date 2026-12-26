@@ -20,7 +20,8 @@ import java.util.concurrent.TimeUnit
  */
 class FanartClient(context: Context, private val omdb: OmdbClient = OmdbClient(context)) {
 
-    private val root = File(context.applicationContext.filesDir, "fanart")
+    private val app = context.applicationContext
+    private val root = File(app.filesDir, "fanart")
     private val client = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
@@ -32,8 +33,12 @@ class FanartClient(context: Context, private val omdb: OmdbClient = OmdbClient(c
     val enabled: Boolean get() = store.key.isNotBlank() && omdb.enabled
 
     /**
-     * The wide backdrop for one title, or null. Cached on the phone for a week, so a hero that
-     * comes back around costs nothing.
+     * The wide backdrop for one title, or null.
+     *
+     * Answers are kept on the phone, but never across a change of key: the cache lives under a
+     * folder named after both keys, so pasting a key makes the next open look again instead of
+     * finding yesterday's "this one has none". A hit is kept for a week; a miss for a day only,
+     * because a miss is usually a title the panel spells differently, not a fact about the title.
      */
     fun backdrop(type: String, title: String, year: String?): String? {
         testAnswer?.let { return it(type, title, year) }
@@ -42,12 +47,13 @@ class FanartClient(context: Context, private val omdb: OmdbClient = OmdbClient(c
         if (wanted.isBlank()) return null
         val cacheKey = (if (type == "movie") "m:" else "s:") + wanted.lowercase() + ":" + (year ?: "")
         val file = cacheFile(cacheKey)
-        if (file != null && file.isFile &&
-            System.currentTimeMillis() - file.lastModified() <= KEEP_MS
-        ) {
+        if (file != null && file.isFile) {
             val saved = runCatching { file.readText().trim() }.getOrNull()
-            // An empty file is a remembered "this one has none": do not ask again for a week.
-            return saved?.takeIf { it.isNotBlank() }
+            val age = System.currentTimeMillis() - file.lastModified()
+            if (saved != null) {
+                if (saved.isNotBlank() && age <= KEEP_MS) return saved
+                if (saved.isBlank() && age <= MISS_KEEP_MS) return null
+            }
         }
         val imdbId = omdb.info(type, wanted, year)?.imdbId?.takeIf { it.startsWith("tt") }
         val url = imdbId?.let { bestBackdrop(body(it, type), type) }
@@ -75,11 +81,56 @@ class FanartClient(context: Context, private val omdb: OmdbClient = OmdbClient(c
 
     private fun cacheFile(key: String): File? {
         val name = key.lowercase().replace(Regex("[^a-z0-9:._-]"), "_").take(120)
-        return File(root, name + ".txt")
+        return File(File(root, cacheFolder(store.key, omdb.key)), name + ".txt")
+    }
+
+    /**
+     * A check of this key on its own, for the Test button: one call the site answers for everybody,
+     * so the answer is about the key and nothing else.
+     */
+    fun check(): KeyCheck {
+        if (store.key.isBlank()) return KeyCheck.MISSING
+        val url = "https://webservice.fanart.tv/v3/movies/tt0133093?api_key=${store.key}"
+        val request = runCatching { Request.Builder().url(url).build() }.getOrNull()
+            ?: return KeyCheck.NO_ANSWER
+        val answer = runCatching {
+            client.newCall(request).execute().use { response ->
+                classify(response.code, response.body?.string().orEmpty())
+            }
+        }.getOrNull()
+        return answer ?: KeyCheck.NO_ANSWER
     }
 
     companion object {
         private const val KEEP_MS = 7L * 24 * 60 * 60 * 1000
+        private const val MISS_KEEP_MS = 24L * 60 * 60 * 1000
+
+        /**
+         * The folder a pair of keys keeps its answers in. Both keys are in it because a backdrop
+         * needs both: change either and every remembered answer is about a different question.
+         */
+        fun cacheFolder(fanartKey: String, omdbKey: String): String {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+                .digest((fanartKey.trim() + "|" + omdbKey.trim()).toByteArray())
+            return digest.joinToString("") { "%02x".format(it) }.take(16)
+        }
+
+        /** Forgets every remembered answer: a new key means every old answer is stale. */
+        fun clearCache(context: Context) {
+            runCatching {
+                File(context.applicationContext.filesDir, "fanart").deleteRecursively()
+            }
+        }
+
+        /** What a service's answer means, so the screen can say it in one line. */
+        fun classify(status: Int, body: String): KeyCheck = when {
+            status in 200..299 -> KeyCheck.OK
+            status == 401 || status == 403 -> KeyCheck.REJECTED
+            body.contains("Invalid API key", ignoreCase = true) -> KeyCheck.REJECTED
+            body.contains("api key", ignoreCase = true) && status >= 400 -> KeyCheck.REJECTED
+            status >= 500 -> KeyCheck.NO_ANSWER
+            else -> KeyCheck.REJECTED
+        }
 
         /** Set only by tests so the hero can be drawn without the network; null in the app. */
         @Volatile

@@ -411,8 +411,11 @@
                 android:paddingBottom="12dp">
 
                 <TextView
-                    style="@style/SettingsLabel"
-                    android:text="@string/settings_omdb_key" />
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_omdb_key"
+                    android:textColor="@color/text"
+                    android:textSize="15sp" />
 
                 <EditText
                     android:id="@+id/omdbKeyField"
@@ -433,22 +436,56 @@
                     android:textDirection="ltr"
                     android:textSize="13sp" />
 
-                <TextView
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/omdbTestButton"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="40dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:text="@string/settings_key_test"
+                        android:textColor="@color/accent"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/omdbTestResult"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:textColor="@color/text_dim"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
                     android:text="@string/settings_omdb_note"
                     android:textColor="@color/text_dim"
                     android:textSize="11sp" />
 
                 <View
                     style="@style/SettingsDivider"
-                    android:layout_marginTop="12dp" />
+                    android:layout_marginTop="14dp"
+                    android:layout_marginBottom="14dp" />
 
                 <TextView
-                    style="@style/SettingsLabel"
-                    android:layout_marginTop="12dp"
-                    android:text="@string/settings_fanart_key" />
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_fanart_key"
+                    android:textColor="@color/text"
+                    android:textSize="15sp" />
 
                 <EditText
                     android:id="@+id/fanartKeyField"
@@ -469,10 +506,41 @@
                     android:textDirection="ltr"
                     android:textSize="13sp" />
 
-                <TextView
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/fanartTestButton"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="40dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:text="@string/settings_key_test"
+                        android:textColor="@color/accent"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/fanartTestResult"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:textColor="@color/text_dim"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
                     android:text="@string/settings_fanart_note"
                     android:textColor="@color/text_dim"
                     android:textSize="11sp" />

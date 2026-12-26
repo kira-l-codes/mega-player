@@ -119,6 +119,31 @@ class OmdbClient(context: Context) {
         return found
     }
 
+    /**
+     * A check of this key on its own, for the Test button. One title everybody can look up, so the
+     * answer is about the key and not about a title the service does not have.
+     */
+    fun check(): KeyCheck {
+        if (key.isBlank()) return KeyCheck.MISSING
+        val url = runCatching {
+            "https://www.omdbapi.com/".toHttpUrl().newBuilder()
+                .addQueryParameter("i", "tt0133093")
+                .addQueryParameter("apikey", key)
+                .build()
+        }.getOrNull() ?: return KeyCheck.NO_ANSWER
+        return runCatching {
+            client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                // A refused key comes back as a failure with the key named in it.
+                if (response.code in 200..299 && body.contains("\"Response\":\"False\"")) {
+                    KeyCheck.REJECTED
+                } else {
+                    FanartClient.classify(response.code, body)
+                }
+            }
+        }.getOrNull() ?: KeyCheck.NO_ANSWER
+    }
+
     private fun raw(params: Map<String, String>): JSONObject? {
         val url = runCatching {
             val builder = "https://www.omdbapi.com/".toHttpUrl().newBuilder()

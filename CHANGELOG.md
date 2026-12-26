@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.14.29 — 2026-12-25
+
+- Pasting a key now takes effect on the next open. Remembered artwork answers are filed under both
+  keys, so a change of either one means the old answers, including "this title has none", are not
+  consulted again; the cache is also cleared outright when a key changes. A remembered miss is kept
+  for a day instead of a week.
+- Each key field has a Test button that makes one real call to that service and says plainly what
+  came back: works, rejected, add a key first, or no answer. The OMDb key is checked on its own,
+  because the whole chain depends on it: without a valid one there is no IMDb id and no artwork,
+  which until now looked exactly like a broken fanart.tv key.
+- The two key fields sit together in one block: the label above each field no longer stretches its
+  row, which is what left the empty gap between them.
+
 ## 0.14.28 — 2026-12-25
 
 - No key is compiled into the app. The fanart.tv key now lives in Settings beside the OMDb one, is

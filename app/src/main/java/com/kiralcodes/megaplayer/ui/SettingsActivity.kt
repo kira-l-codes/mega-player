@@ -13,7 +13,10 @@ import com.kiralcodes.megaplayer.BuildConfig
 import com.kiralcodes.megaplayer.R
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.kiralcodes.megaplayer.data.AccountStore
+import com.kiralcodes.megaplayer.data.FanartClient
 import com.kiralcodes.megaplayer.data.FanartKeyStore
+import com.kiralcodes.megaplayer.data.KeyCheck
+import com.kiralcodes.megaplayer.data.OmdbClient
 import com.kiralcodes.megaplayer.data.OmdbKeyStore
 import com.kiralcodes.megaplayer.data.PlayerSettings
 import com.kiralcodes.megaplayer.data.TrendRead
@@ -122,7 +125,12 @@ class SettingsActivity : AppCompatActivity() {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
             override fun afterTextChanged(s: android.text.Editable?) {
-                omdb.key = s?.toString().orEmpty()
+                val value = s?.toString().orEmpty().trim()
+                if (value == omdb.key) return
+                omdb.key = value
+                // Every remembered answer was worked out with the old key: they are all stale now.
+                FanartClient.clearCache(this@SettingsActivity)
+                binding.omdbTestResult.text = ""
             }
         })
         val fanart = FanartKeyStore(this)
@@ -131,9 +139,37 @@ class SettingsActivity : AppCompatActivity() {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
             override fun afterTextChanged(s: android.text.Editable?) {
-                fanart.key = s?.toString().orEmpty()
+                val value = s?.toString().orEmpty().trim()
+                if (value == fanart.key) return
+                fanart.key = value
+                FanartClient.clearCache(this@SettingsActivity)
+                binding.fanartTestResult.text = ""
             }
         })
+        binding.omdbTestButton.setOnClickListener { checkKey(omdb = true) }
+        binding.fanartTestButton.setOnClickListener { checkKey(omdb = false) }
+    }
+
+    /** The Test button: one real call to the service with whatever is in the field right now. */
+    private fun checkKey(omdb: Boolean) {
+        val label = if (omdb) binding.omdbTestResult else binding.fanartTestResult
+        label.setText(R.string.settings_key_testing)
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    if (omdb) OmdbClient(this@SettingsActivity).check()
+                    else FanartClient(this@SettingsActivity).check()
+                }.getOrDefault(KeyCheck.NO_ANSWER)
+            }
+            label.setText(labelFor(result))
+        }
+    }
+
+    private fun labelFor(result: KeyCheck): Int = when (result) {
+        KeyCheck.OK -> R.string.settings_key_working
+        KeyCheck.REJECTED -> R.string.settings_key_rejected
+        KeyCheck.MISSING -> R.string.settings_key_missing
+        KeyCheck.NO_ANSWER -> R.string.settings_key_no_answer
     }
 
     /** The Playback section: the engine, and the switches the player reads when it opens a stream. */

@@ -381,4 +381,10 @@
     <string name="settings_fanart_key">مفتاح fanart.tv</string>
     <string name="settings_fanart_hint">اختياري، من fanart.tv</string>
     <string name="settings_fanart_note">يمنح الواجهة صورة عريضة عندما لا ترسل اللوحة شيئا. بدون المفتاح تبقى الواجهة على خلفيتها.</string>
+    <string name="settings_key_test">اختبار</string>
+    <string name="settings_key_working">يعمل</string>
+    <string name="settings_key_rejected">رُفض هذا المفتاح</string>
+    <string name="settings_key_missing">أضف مفتاحا أولا</string>
+    <string name="settings_key_no_answer">لا رد من الخدمة</string>
+    <string name="settings_key_testing">جار الفحص…</string>
 </resources>
