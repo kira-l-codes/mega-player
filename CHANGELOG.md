@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.14.31 — 2026-12-25
+
+- The hero shows the panel's poster, enlarged and dimmed, when there is no wide artwork and the
+  outside source has nothing for that title. A dimmed poster reads as artwork; a bare band does not.
+  The band stays underneath in case the poster will not load, and a wide picture from the outside
+  source still fades in over it when there is one.
+- A title with no picture at all no longer leaves an empty rectangle in a row: the cell draws the
+  title's own initial over a colour taken from the title, so the same title always looks the same.
+  The panel sends nothing for some titles, and that is not ours to fix at the source.
+
 ## 0.14.30 — 2026-12-25
 
 - The Outside data section has one Save for both keys, and a visible "Saved" beside it that stays

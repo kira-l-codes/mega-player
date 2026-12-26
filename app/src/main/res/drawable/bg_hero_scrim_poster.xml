@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Over a portrait poster stretched across the hero: heavier than the wide-artwork scrim, so the
+     picture reads as a backdrop rather than as a blown-up poster. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="270"
+        android:startColor="#B30B0D12"
+        android:centerColor="#D90B0D12"
+        android:endColor="#FF0B0D12"
+        android:type="linear" />
+</shape>

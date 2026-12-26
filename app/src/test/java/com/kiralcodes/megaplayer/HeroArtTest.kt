@@ -148,11 +148,16 @@ class HeroArtTest {
      * which is how the test runs, the band is what the screen shows.
      */
     @Test
-    fun aHeroWithOnlyAPosterKeepsItsBand() {
+    fun aHeroWithOnlyAPosterUsesIt() {
         startServer("/images/poster.png")
         val activity = home()
-        val band = activity.findViewById<View>(R.id.heroFallback)
-        assertTrue("the band holds the screen", band != null && band.visibility == View.VISIBLE)
+        val art = activity.findViewById<View>(R.id.heroArt)
+        val artNext = activity.findViewById<View>(R.id.heroArtNext)
+        assertTrue(
+            "the poster is drawn as the backdrop",
+            (art != null && art.visibility == View.VISIBLE) ||
+                (artNext != null && artNext.visibility == View.VISIBLE)
+        )
         capture("hero-poster", activity.findViewById(R.id.hero))
     }
 }

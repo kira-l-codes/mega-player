@@ -2487,6 +2487,7 @@ class MainActivity : AppCompatActivity() {
             heroView.heroProgressBar.visibility = View.GONE
             heroView.heroArt.visibility = View.GONE
             heroView.heroArtNext.visibility = View.GONE
+            heroView.heroScrim.setBackgroundResource(R.drawable.bg_hero_scrim)
             heroView.heroLogo.visibility = View.GONE
             heroView.heroDots.visibility = View.GONE
             return
@@ -2541,14 +2542,16 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (!item.isLive && item.image.isNullOrBlank()) {
-            // No picture is no empty black: the title over a gradient of its own. The outside
-            // source is asked for a wide one at the same time; when it answers, it fades in over
-            // this band rather than replacing it with a void.
-            heroView.heroArt.visibility = View.GONE
-            heroView.heroArtNext.visibility = View.GONE
+            // No wide picture from the panel. A poster is portrait, but enlarged and dimmed it
+            // still reads as artwork, which beats a bare band; the band stays underneath in case
+            // the poster will not load. The outside source is asked at the same time and, when it
+            // answers, its wide picture fades in over this.
             heroView.hero.background = fallbackGradient(item.poster?.id ?: item.title)
+            heroView.heroScrim.setBackgroundResource(R.drawable.bg_hero_scrim_poster)
+            setHeroArtwork(heroArtFor(item), animate, soft = false)
             requestBackdrop(item)
         } else {
+            heroView.heroScrim.setBackgroundResource(R.drawable.bg_hero_scrim)
             heroView.hero.background = ContextCompat.getDrawable(this, R.drawable.bg_hero_slate)
             setHeroArtwork(heroArtFor(item), animate, soft = item.isLive)
         }
@@ -2585,6 +2588,7 @@ class MainActivity : AppCompatActivity() {
             if (backdropWanted != wanted) return@launch
             if (heroItems.getOrNull(heroIndex)?.poster?.key != wanted) return@launch
             heroView.hero.background = ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_hero_slate)
+            heroView.heroScrim.setBackgroundResource(R.drawable.bg_hero_scrim)
             setHeroArtwork(url, animate = true, soft = true)
         }
     }

@@ -43,7 +43,7 @@ data class OmdbInfo(
  * shows. A hit needs a name match or a year within one: no hit means no field, never a guess.
  * Answers are kept on the phone for twelve hours. With no key the whole thing stays off.
  */
-class OmdbClient(context: Context) {
+class OmdbClient(private val context: Context) {
 
     private val root = File(context.applicationContext.filesDir, "omdb")
     private val client = OkHttpClient.Builder()
@@ -51,7 +51,8 @@ class OmdbClient(context: Context) {
         .readTimeout(8, TimeUnit.SECONDS)
         .build()
 
-    private val key = OmdbKeyStore(context).key
+    /** Read fresh each time: the owner can paste a key and expect it to work without a restart. */
+    val key: String get() = OmdbKeyStore(context).key
 
     /** With no key in Settings the outside source stays off and the panel data stands alone. */
     val enabled: Boolean get() = key.isNotBlank()

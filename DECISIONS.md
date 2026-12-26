@@ -401,3 +401,15 @@ differently, which a later pass with better data may fix.
 Each key also has to be checkable on its own. The chain runs OMDb then fanart.tv, so a broken OMDb
 key and a broken fanart.tv key look identical from the hero. Both fields carry a Test button that
 makes one real call and answers in four states: works, rejected, add a key first, no answer.
+
+## 2026-12-25 — A dimmed poster beats a bare band, and an initial beats an empty box
+
+The hero's artwork order is the panel's wide picture, then the outside source's wide picture, then
+the panel's poster enlarged and dimmed, then the designed band. The poster step came out when the
+outside source was added, and its absence was visible: a title whose poster is in the row right
+under the hero sat over an empty band. A portrait picture cropped across the hero, with a heavier
+scrim over it, reads as artwork; the band is what shows when there is truly nothing.
+
+Rows get the same treatment for the opposite reason: some titles arrive with no picture at all, and
+an empty rectangle reads as a broken app. The cell draws the title's initial over a colour derived
+from the title, so it looks made and stays stable for that title.

@@ -128,10 +128,10 @@ class FanartClient(context: Context, private val omdb: OmdbClient = OmdbClient(c
 
         /** What a service's answer means, so the screen can say it in one line. */
         fun classify(status: Int, body: String): KeyCheck = when {
+            // A refused key is sometimes dressed as a successful answer, so it is read first.
+            body.contains("Invalid API key", ignoreCase = true) -> KeyCheck.REJECTED
             status in 200..299 -> KeyCheck.OK
             status == 401 || status == 403 -> KeyCheck.REJECTED
-            body.contains("Invalid API key", ignoreCase = true) -> KeyCheck.REJECTED
-            body.contains("api key", ignoreCase = true) && status >= 400 -> KeyCheck.REJECTED
             status >= 500 -> KeyCheck.NO_ANSWER
             else -> KeyCheck.REJECTED
         }

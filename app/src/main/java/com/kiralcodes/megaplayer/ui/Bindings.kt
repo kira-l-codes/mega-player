@@ -72,7 +72,8 @@ internal fun bindPosterCell(
         subtitle.visibility = View.VISIBLE
     }
     if (poster.image.isNullOrBlank()) {
-        image.setImageDrawable(null)
+        // No picture from the panel: the title's own initial, never a bare grey box.
+        image.setImageDrawable(InitialArt(poster.title))
     } else {
         image.load(poster.image) {
             crossfade(true)
@@ -109,7 +110,7 @@ internal fun bindResumeCard(
         subtitle.visibility = View.VISIBLE
     }
     if (card.image.isNullOrBlank()) {
-        image.setImageDrawable(null)
+        image.setImageDrawable(InitialArt(card.title))
     } else {
         image.load(card.image) {
             crossfade(true)
