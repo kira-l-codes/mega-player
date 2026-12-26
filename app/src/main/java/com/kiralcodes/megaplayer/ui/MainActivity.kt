@@ -2765,27 +2765,14 @@ class MainActivity : AppCompatActivity() {
      * layer is front is decided here, from the views themselves.
      */
     internal fun showHeroLayer(front: ImageView, back: ImageView, animate: Boolean) {
-        // The layer meant to be in front ends VISIBLE with alpha 1, always, whatever the animation
-        // does. Leaving that to an animator is what put a loaded picture on screen at alpha 0: the
-        // next rebind cancelled the fade before it had run.
-        back.animate().cancel()
-        front.animate().cancel()
-        back.visibility = View.VISIBLE
-        back.alpha = 1f
+        swapHeroLayers(
+            heroView.hero,
+            front,
+            back,
+            animate = animate && motionAllowed(),
+            fadeMs = HERO_FADE_MS
+        )
         heroFrontIsNext = back === heroView.heroArtNext
-        val frontAbove = heroView.hero.indexOfChild(front) > heroView.hero.indexOfChild(back)
-        if (animate && motionAllowed() && frontAbove && front !== back) {
-            // The old picture is drawn above the new one, so it can fade away and reveal it.
-            front.animate().alpha(0f).setDuration(HERO_FADE_MS).withEndAction {
-                if (front !== back) {
-                    front.visibility = View.GONE
-                    front.alpha = 1f
-                }
-            }.start()
-        } else {
-            front.alpha = 1f
-            if (front !== back) front.visibility = View.GONE
-        }
         kenBurns(back)
         traceHeroDrawState()
     }
