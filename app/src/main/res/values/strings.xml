@@ -379,4 +379,6 @@
     <string name="in_progress">in progress</string>
     <string name="minutes_short">%1$s min</string>
     <string name="seasons_count">%1$s seasons</string>
+    <string name="fact_creator">Creator</string>
+    <string name="fact_first_aired">First aired</string>
 </resources>

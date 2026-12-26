@@ -404,4 +404,6 @@
     <string name="in_progress">قيد المشاهدة</string>
     <string name="minutes_short">%1$s د</string>
     <string name="seasons_count">%1$s مواسم</string>
+    <string name="fact_creator">المبتكر</string>
+    <string name="fact_first_aired">أول عرض</string>
 </resources>

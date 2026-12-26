@@ -231,11 +231,15 @@ class SeriesDetailActivity : AppCompatActivity() {
         }
     }
 
-    /** The open season's episodes, one line each. */
+    /** The open season's episodes, one line each, under a header that says which season it is. */
     private fun renderEpisodes() {
         val season = selectedSeason
         val store = userData
         val list = episodes.filter { season == null || it.season == season }
+        if (list.isNotEmpty() && season != null) {
+            binding.episodesHeader.text = getString(R.string.season_header, num(season)) +
+                " · " + getString(R.string.season_count, num(list.size))
+        }
         val next = nextEpisodeId()
         val states = downloadStates()
         val rows = list.map { episode ->
@@ -328,18 +332,20 @@ class SeriesDetailActivity : AppCompatActivity() {
         return null
     }
 
-    /** The little table: year, genre, creator, rating and how many episodes, each when it is known. */
+    /**
+     * The little table: creator, genre, first air date and rating, each when it is known. The
+     * episode count is not here: the panel's own total does not always match the rows it sends, and
+     * the list below says exactly how many it is showing, so a second number would only disagree.
+     */
     private fun fillFacts(detail: SeriesDetail) {
         val rows = listOfNotNull(
             detail.director?.takeIf { it.isNotBlank() }
-                ?.let { getString(R.string.fact_director) to it },
+                ?.let { getString(R.string.fact_creator) to it },
             detail.genre?.takeIf { it.isNotBlank() }
                 ?.let { getString(R.string.fact_genre) to it },
-            numericDate(detail.year)?.let { getString(R.string.fact_released) to it },
+            numericDate(detail.year)?.let { getString(R.string.fact_first_aired) to it },
             detail.rating?.takeIf { it.isNotBlank() }
-                ?.let { getString(R.string.fact_rating) to it },
-            episodes.size.takeIf { it > 0 }
-                ?.let { getString(R.string.episodes) to num(it).toString() }
+                ?.let { getString(R.string.fact_rating) to it }
         )
         binding.factsTitle.visibility = if (rows.isEmpty()) View.GONE else View.VISIBLE
         binding.factsBox.visibility = if (rows.isEmpty()) View.GONE else View.VISIBLE
