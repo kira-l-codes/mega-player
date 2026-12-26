@@ -172,29 +172,29 @@ class HeroDrawTest {
         val front = activity.findViewById<ImageView>(R.id.heroArt)
         val back = activity.findViewById<ImageView>(R.id.heroArtNext)
 
-        back.setImageBitmap(posterBitmap())
+        back.setImageBitmap(realImage("poster_real.jpg"))
         activity.showHeroLayer(front, back, animate = false)
         idle()
 
+        activity.findViewById<View>(R.id.heroScrim)
+            .setBackgroundResource(R.drawable.bg_hero_scrim_poster)
         assertTrue("the picture layer is on screen", back.visibility == View.VISIBLE)
         assertEquals(1f, back.alpha, 0.01f)
         assertEquals("the old layer is gone", View.GONE, front.visibility)
 
-        capture("hero-draw-picture", hero)
+        capture("hero-real-poster", hero)
+        // The picture is a real photograph; the band is a flat amber glow. A photograph has
+        // detail, so the top strip of the hero must not be one flat colour.
         val bitmap = draw(hero)
-        // The test picture is blue; the band is amber. The top half must be the picture.
-        val pixel = bitmap.getPixel(360, 120)
-        assertTrue(
-            "the picture is drawn, not the band: r=${Color.red(pixel)} b=${Color.blue(pixel)}",
-            Color.blue(pixel) > Color.red(pixel)
-        )
+        val colours = (0 until 720 step 40).map { bitmap.getPixel(it, 100) }.toSet()
+        assertTrue("the picture is drawn, not the band: ${colours.size} distinct colours",
+            colours.size > 3)
     }
 
-    private fun posterBitmap(): Bitmap {
-        val bitmap = Bitmap.createBitmap(400, 600, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        canvas.drawColor(Color.rgb(38, 74, 120))
-        return bitmap
+    /** A real picture, the same bytes the app downloads: his panel's poster, or its wide backdrop. */
+    private fun realImage(name: String): Bitmap {
+        val stream = javaClass.classLoader!!.getResourceAsStream(name)
+        return android.graphics.BitmapFactory.decodeStream(stream)
     }
 
     private fun draw(root: View): Bitmap {
@@ -209,6 +209,22 @@ class HeroDrawTest {
         canvas.drawColor(0xFF0B0D12.toInt())
         root.draw(canvas)
         return bitmap
+    }
+
+    @Test
+    fun aWideBackdropFromThePanelIsDrawn() {
+        startServer(withPicture = false)
+        val activity = home()
+        val hero = activity.findViewById<View>(R.id.hero)
+        val front = activity.findViewById<ImageView>(R.id.heroArt)
+        val back = activity.findViewById<ImageView>(R.id.heroArtNext)
+        back.setImageBitmap(realImage("backdrop_real.jpg"))
+        activity.showHeroLayer(front, back, animate = false)
+        idle()
+        capture("hero-real-backdrop", hero)
+        val bitmap = draw(hero)
+        val colours = (0 until 720 step 40).map { bitmap.getPixel(it, 100) }.toSet()
+        assertTrue("the backdrop is drawn: ${colours.size} distinct colours", colours.size > 3)
     }
 
     @Test
