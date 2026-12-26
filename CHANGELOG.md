@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.14.34 — 2026-12-25
+
+- A film's hero now asks the panel for a wide picture. The catalogue row for a film carries none, but
+  the panel's own detail call carries one for about one film in six. Only the film on screen is
+  asked for, never the catalogue, and the answer is remembered for a week either way, so a hero that
+  comes back around costs nothing.
+- Measured on his catalogue: films with a wide hero picture go from none to roughly 17% without any
+  external service. Bare Arabic shows stay as they are: the panel's metadata for exactly those rows
+  is empty, so nothing can identify them.
+
 ## 0.14.33 — 2026-12-25
 
 - The hero uses the panel's own wide picture for a show. Every series the panel lists carries a

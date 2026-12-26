@@ -37,15 +37,15 @@ data class Series(
     val id: String,
     val name: String,
     val cover: String?,
-    /** The panel's own wide picture for a show, when it sends one. */
-    val backdrop: String? = null,
     val rating: String?,
     val ratingValue: Double?,
     val year: String?,
     val added: Long?,
     val genre: String?,
     val plot: String?,
-    val categoryId: String?
+    val categoryId: String?,
+    /** The panel's own wide picture for a show, when it sends one. */
+    val backdrop: String? = null
 )
 
 /** What the panel says about one movie when asked directly. */
@@ -62,7 +62,9 @@ data class VodInfo(
     val tmdbId: String? = null,
     /** The panel's own YouTube id for the trailer, when it sends one: exact, never a search. */
     val youtubeTrailer: String? = null,
-    val director: String? = null
+    val director: String? = null,
+    /** The wide picture the detail endpoint sometimes sends for a film. */
+    val backdrop: String? = null
 )
 
 data class Episode(

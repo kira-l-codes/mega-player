@@ -426,3 +426,17 @@ resolves 65% of films and 49% of series on a first lookup, and Arabic titles fai
 in ten, because OMDb's search does not know those names. fanart.tv then has a backdrop for only
 about half of the ids that do resolve. That is why the panel's own field matters more than any
 improvement to the external steps.
+
+## 2026-12-25 — Ask the panel for a film's wide picture, one hero at a time
+
+The catalogue row for a film carries a poster and no wide picture. The panel's detail call carries a
+wide one for about one film in six, measured over forty of his films. Fetching it for 48,945 films
+would be tens of thousands of requests for a picture most of them do not have, so the app asks only
+for the film currently on the hero, remembers the answer (including "none") for a week, and never
+walks the catalogue for artwork.
+
+Bare Arabic shows are a different case, and the measurement closes it: for the 935 Arabic series
+with no picture at all, the panel's detail call is empty too — no backdrop, no TMDB id, no cast, no
+trailer. There is nothing to identify them by, so no matcher, however clever, can resolve them
+without a source that understands Arabic titles. That is where a new provider would be needed, and
+it would serve about 1.6% of the catalogue, which is why it is not being bought.

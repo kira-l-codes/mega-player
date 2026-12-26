@@ -225,7 +225,8 @@ object XtreamParser {
             rating = info?.text("rating"),
             tmdbId = info?.text("tmdb_id") ?: info?.text("tmdb"),
             youtubeTrailer = info?.text("youtube_trailer"),
-            director = info?.text("director")
+            director = info?.text("director"),
+            backdrop = info?.firstOf("backdrop_path")
         )
     }
 

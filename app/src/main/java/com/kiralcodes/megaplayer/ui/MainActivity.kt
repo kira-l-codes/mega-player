@@ -51,6 +51,7 @@ import coil.load
 import kotlin.math.abs
 import com.kiralcodes.megaplayer.data.PlayerSettings
 import com.kiralcodes.megaplayer.data.ArtworkTrace
+import com.kiralcodes.megaplayer.data.PanelArt
 import com.kiralcodes.megaplayer.data.FanartClient
 import com.kiralcodes.megaplayer.data.RefreshSettings
 import com.kiralcodes.megaplayer.data.XtreamApi
@@ -2560,6 +2561,8 @@ class MainActivity : AppCompatActivity() {
             heroView.hero.background = ContextCompat.getDrawable(this, R.drawable.bg_hero_slate)
             setHeroArtwork(heroArtFor(item), animate, soft = item.isLive)
         }
+        // A film's row has no wide picture: ask the panel for the one on screen, if it has any.
+        if (!item.isLive) requestFilmBackdrop(item)
         animateHeroText(animate)
         bindHeroDots()
         ensureHeroInfo()
@@ -2572,6 +2575,38 @@ class MainActivity : AppCompatActivity() {
     /** The last image the hero asked for, so a test can check the choice without a network. */
     internal var heroAskedFor: String? = null
         private set
+
+    /**
+     * A film's row carries no wide picture, but the panel's own detail call carries one for some
+     * films. Only the film on screen is asked for, and the answer is remembered either way, so the
+     * catalogue is never walked for artwork.
+     */
+    private fun requestFilmBackdrop(item: Featured) {
+        val poster = item.poster ?: return
+        if (poster.isSeries || item.isLive) return
+        if (!poster.backdrop.isNullOrBlank()) return
+        val id = poster.id
+        val known = PanelArt.known(this, id)
+        if (known != null) {
+            if (known.isNotBlank()) applyFilmBackdrop(poster.key, known)
+            return
+        }
+        lifecycleScope.launch {
+            val url = withContext(Dispatchers.IO) {
+                runCatching { api.vodInfo(id)?.backdrop }.getOrNull()
+            }
+            PanelArt.remember(this@MainActivity, id, url)
+            if (!url.isNullOrBlank()) applyFilmBackdrop(poster.key, url)
+        }
+    }
+
+    /** Draws it only while that film is still the hero, so a late answer cannot land elsewhere. */
+    private fun applyFilmBackdrop(key: String, url: String) {
+        if (heroItems.getOrNull(heroIndex)?.poster?.key != key) return
+        heroUsesPosterBackdrop = false
+        heroView.heroScrim.setBackgroundResource(R.drawable.bg_hero_scrim)
+        setHeroArtwork(url, animate = true, soft = true)
+    }
 
     /** Which hero the last backdrop request was for, so a late answer cannot land on another. */
     private var backdropWanted: String? = null

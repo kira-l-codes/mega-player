@@ -11,8 +11,6 @@ data class PosterItem(
     val id: String,
     val title: String,
     val image: String?,
-    /** The panel's wide picture, when it sent one: better across the hero than a portrait cover. */
-    val backdrop: String? = null,
     val subtitle: String?,
     val isSeries: Boolean,
     val categoryId: String,
@@ -23,7 +21,9 @@ data class PosterItem(
     val year: String? = null,
     val genre: String? = null,
     val plot: String? = null,
-    val duration: String? = null
+    val duration: String? = null,
+    /** The panel's wide picture, when it sent one: better across the hero than a portrait cover. */
+    val backdrop: String? = null
 ) {
     val key: String get() = (if (isSeries) "series:" else "movie:") + id
 }
