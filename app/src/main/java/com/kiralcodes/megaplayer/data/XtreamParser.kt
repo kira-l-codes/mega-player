@@ -280,7 +280,8 @@ object XtreamParser {
             tmdbId = info?.text("tmdb_id") ?: info?.text("tmdb"),
             cast = info?.text("cast"),
             director = info?.text("director"),
-            youtubeTrailer = info?.text("youtube_trailer")
+            youtubeTrailer = info?.text("youtube_trailer"),
+            backdrop = info?.firstOf("backdrop_path")
         )
     }
 }

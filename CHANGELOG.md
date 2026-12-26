@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.14.38 — 2026-12-26
+
+- The film and show pages are rebuilt to the design Kira approved: the wide picture at the top, the
+  title under it, then where he stopped in one card ("47 min watched · 85 min left", the bar, Resume
+  and Start over), one row of quiet controls, the story with More, the cast, the facts as plain rows,
+  and the other films beside it.
+- A show's page opens on the season he is inside and lists its episodes: a tick for the ones he
+  finished, the amber hairline and a bar for the one he is in, the length on every row, and the
+  download control at the end of each.
+- The picture at the top of both pages now follows the home hero's order: the outside source's wide
+  picture first, then the panel's own wide picture, then its poster.
+- Start over plays the title from the beginning and replaces the saved position.
+- Nothing else in the app changed.
 ## 0.14.37 — 2026-12-25
 
 - The hero now prefers the outside source's wide picture, which is the better-looking one, and falls

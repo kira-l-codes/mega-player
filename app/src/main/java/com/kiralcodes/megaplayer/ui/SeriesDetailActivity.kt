@@ -9,7 +9,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.kiralcodes.megaplayer.R
 import com.kiralcodes.megaplayer.data.AccountStore
@@ -17,8 +16,10 @@ import com.kiralcodes.megaplayer.data.Download
 import com.kiralcodes.megaplayer.data.DownloadState
 import com.kiralcodes.megaplayer.data.DownloadStore
 import com.kiralcodes.megaplayer.data.Episode
-import com.kiralcodes.megaplayer.data.OmdbClient
 import com.kiralcodes.megaplayer.data.EpisodeTitle
+import com.kiralcodes.megaplayer.data.OmdbClient
+import com.kiralcodes.megaplayer.data.OmdbEpisode
+import com.kiralcodes.megaplayer.data.SeriesDetail
 import com.kiralcodes.megaplayer.data.TmdbIndex
 import com.kiralcodes.megaplayer.data.UserDataStore
 import com.kiralcodes.megaplayer.data.XtreamApi
@@ -27,9 +28,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/**
+ * One show, in the order he reads it: the wide picture, the title, the episode he is inside, the
+ * season chips and that season's episodes, then the words about the show. The picture is the
+ * outside source's wide one when it has any, then the panel's own, then its poster.
+ */
 class SeriesDetailActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySeriesDetailBinding
+
+    /** The backdrop's own height at rest, read once, so a collapse can always be undone. */
+    private var heroFull = 0
     private lateinit var api: XtreamApi
     private lateinit var seriesId: String
     private var seriesName: String = ""
@@ -39,14 +48,17 @@ class SeriesDetailActivity : AppCompatActivity() {
     private var accountId: String = ""
     private var trailerId: String? = null
     private val castAdapter = CastAdapter()
+    private val artwork by lazy { DetailArtwork(this) }
 
-    /** The seasons he has opened. The one holding his episode starts open; the rest start closed. */
-    private val openSeasons = linkedSetOf<Int>()
-    private val episodeAdapter = EpisodeAdapter(
-        onClick = { episode -> openEpisode(episode) },
-        onToggleSeason = { season -> toggleSeason(season) },
-        onDownload = { episode -> downloadEpisode(episode) }
-    )
+    /** The season on screen. His own season opens first; the first one when nothing was started. */
+    private var selectedSeason: Int? = null
+    private var resolved: Map<String, OmdbEpisode> = emptyMap()
+    private val episodeAdapter = DetailEpisodeAdapter { episode -> openEpisode(episode, false) }
+
+    /** The three pictures the hero can draw, kept apart so a late answer cannot undo an earlier one. */
+    private var panelWide: String? = null
+    private var poster: String? = null
+    private var fanartWide: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -71,9 +83,6 @@ class SeriesDetailActivity : AppCompatActivity() {
         binding.heroTop.applySystemBarInsets(includeTop = true, includeBottom = false)
         binding.stickyBar.applySystemBarInsets(includeTop = true, includeBottom = false)
         binding.stickyBack.setOnClickListener { finish() }
-        // The backdrop stays still while he scrolls: a collapse that changes its height inside a
-        // scroll pass relaid the screen out mid-gesture. It comes back once it is rebuilt.
-
         binding.episodesRecycler.applySystemBarInsets(includeTop = false, includeBottom = true)
 
         binding.titleText.text = seriesName
@@ -89,15 +98,17 @@ class SeriesDetailActivity : AppCompatActivity() {
             }
         }
         binding.episodesRecycler.layoutManager = LinearLayoutManager(this)
+        binding.episodesRecycler.adapter = episodeAdapter
         binding.castRecycler.layoutManager =
             LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         binding.castRecycler.adapter = castAdapter
-        binding.episodesRecycler.adapter = episodeAdapter
+        episodeAdapter.onDownload = { episode -> downloadEpisode(episode) }
+        binding.resumeButton.setOnClickListener { resumeEpisode(false) }
+        binding.startOverButton.setOnClickListener { resumeEpisode(true) }
+        poster = cover
+        paintHero()
 
-        // The whole page scrolls as one now, backdrop included, so the bar is decided by where the
-        // backdrop actually is rather than by a collapse of its own.
         binding.detailScroll.setOnScrollChangeListener { _, _, _, _, _ -> updateBar() }
-        // The navigation floats over this page too, so the last row has room to clear it.
         binding.detailContent.setPadding(
             binding.detailContent.paddingLeft,
             binding.detailContent.paddingTop,
@@ -105,14 +116,9 @@ class SeriesDetailActivity : AppCompatActivity() {
             ((MainActivity.BAR_HEIGHT_DP + MainActivity.BAR_MARGIN_DP + 16) *
                 resources.displayMetrics.density).toInt()
         )
-        // The first call happens before the page has been measured, when the backdrop's bottom is
-        // still zero; this one settles it as soon as there is a real position to read.
         binding.heroBox.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateBar() }
-
         load()
     }
-
-    private var heroFull = 0
 
     /** The bar is up exactly while the backdrop's bottom is above the top of the page. */
     internal fun updateBar() {
@@ -125,10 +131,36 @@ class SeriesDetailActivity : AppCompatActivity() {
     internal fun applyHeroCollapse(fraction: Float) {
         if (heroFull <= 0) heroFull = binding.heroBox.height
         val collapsed = fraction.coerceIn(0f, 1f)
+        if (heroFull <= 0) return
         HeroCollapse.apply(binding.heroBox, heroFull, collapsed, listOf(binding.heroTop))
         binding.stickyBar.alpha = HeroCollapse.barAlpha(collapsed)
         binding.stickyBar.visibility =
             if (HeroCollapse.barVisible(collapsed)) View.VISIBLE else View.GONE
+    }
+
+    /** What the hero is drawing, in the order it was chosen. The capture test reads it. */
+    internal fun heroArt(): String? = DetailArt.order(fanartWide, panelWide, poster)
+
+    /** Outside picture, then the panel's wide one, then its poster, then the designed band. */
+    private fun paintHero() {
+        val art = DetailArt.order(fanartWide, panelWide, poster)
+        if (art.isNullOrBlank()) {
+            binding.cover.setImageDrawable(null)
+        } else {
+            binding.cover.load(art) { crossfade(true) }
+        }
+    }
+
+    private fun askForWidePicture(year: String?) {
+        if (!artwork.enabled || seriesName.isBlank()) return
+        lifecycleScope.launch {
+            val found = withContext(Dispatchers.IO) {
+                artwork.lookup("series", seriesName, year)
+            }
+            if (found.isNullOrBlank()) return@launch
+            fanartWide = found
+            paintHero()
+        }
     }
 
     private fun load() {
@@ -137,39 +169,23 @@ class SeriesDetailActivity : AppCompatActivity() {
             val result = withContext(Dispatchers.IO) { runCatching { api.seriesDetail(seriesId) } }
             binding.progress.visibility = View.GONE
             result.onSuccess { detail ->
-                TmdbIndex(this@SeriesDetailActivity, accountId)
-                    .put("series:$seriesId", detail.tmdbId)
-                val context = this@SeriesDetailActivity
-                if (!detail.plot.isNullOrBlank()) {
-                    binding.plotText.text = detail.plot
-                } else {
-                    binding.plotText.visibility = View.GONE
-                    binding.storyTitle.visibility = View.GONE
-                }
+                TmdbIndex(this@SeriesDetailActivity, accountId).put("series:$seriesId", detail.tmdbId)
+                showPlot(detail.plot.orEmpty())
+                val seasons = detail.episodes.map { it.season }.distinct().size
                 binding.metaText.text = listOfNotNull(
                     detail.year,
-                    detail.genre,
-                    detail.episodes.size.takeIf { it > 0 }
-                        ?.let { context.getString(R.string.episodes) + ": " + num(it) }
+                    seasons.takeIf { it > 0 }?.let { getString(R.string.seasons_count, num(it)) },
+                    detail.genre
                 ).joinToString(" · ")
-
-                val poster = detail.cover ?: cover
-                episodeAdapter.fallbackCover = poster
-                if (!poster.isNullOrBlank()) {
-                    binding.cover.load(poster) {
-                        crossfade(true)
-                        placeholder(R.drawable.ic_play)
-                        error(R.drawable.ic_play)
-                    }
-                } else {
-                    binding.cover.setImageResource(R.drawable.ic_play)
-                }
-
+                poster = detail.cover ?: cover
+                if (!detail.backdrop.isNullOrBlank()) panelWide = detail.backdrop
+                paintHero()
+                askForWidePicture(detail.year)
                 if (!detail.rating.isNullOrBlank()) {
                     binding.ratingChip.text = detail.rating
                     binding.ratingChip.visibility = View.VISIBLE
                 }
-                fillFacts(detail.genre, detail.year, detail.rating)
+                fillFacts(detail)
                 trailerId = detail.youtubeTrailer
                 if (seriesName.isNotBlank()) {
                     binding.trailerButton.visibility = View.VISIBLE
@@ -177,9 +193,8 @@ class SeriesDetailActivity : AppCompatActivity() {
                         openTrailer(this@SeriesDetailActivity, seriesName, detail.year, trailerId)
                     }
                 }
-                // The panel sends the show's own cast: show it, no outside source needed.
                 val panelCast = detail.cast.orEmpty()
-                if (panelCast.isNotBlank() && castAdapter.itemCount == 0) {
+                if (panelCast.isNotBlank()) {
                     binding.castTitle.visibility = View.VISIBLE
                     binding.castRecycler.visibility = View.VISIBLE
                     castAdapter.submit(
@@ -187,206 +202,116 @@ class SeriesDetailActivity : AppCompatActivity() {
                             .map { CastPerson(it, null) }
                     )
                 }
-                fillFromOmdb()
+                fillFromOmdb(detail)
                 episodes = detail.episodes
-                fillFacts(
-                    genre = detail.genre,
-                    year = detail.year,
-                    rating = detail.rating,
-                    director = detail.director,
-                    writer = null
-                )
-                if (openSeasons.isEmpty()) {
-                    val resume = resumeTarget()
-                    val season = resume?.first?.season ?: detail.episodes.firstOrNull()?.season
-                    if (season != null) openSeasons.add(season)
+                if (episodes.isEmpty()) {
+                    binding.emptyText.text = getString(R.string.no_episodes)
+                    binding.emptyText.visibility = View.VISIBLE
                 }
+                selectedSeason = resumeTarget()?.first?.season ?: episodes.firstOrNull()?.season
+                renderSeasons()
                 renderEpisodes()
                 renderResume()
                 fillEpisodesFromOmdb(detail)
-                if (detail.episodes.isEmpty()) {
-                    binding.emptyText.text = context.getString(R.string.no_episodes)
-                    binding.emptyText.visibility = View.VISIBLE
-                }
             }.onFailure {
                 binding.emptyText.text = getString(R.string.load_failed)
                 binding.emptyText.visibility = View.VISIBLE
+                renderResume()
             }
         }
     }
 
-    /**
-     * His panel sends no episode titles, air dates or plots, so they come from OMDb: the show's
-     * IMDb id from a title and year, then one query per episode with the panel's own numbers.
-     * With no key nothing happens, and the rows keep their code, length and backdrop.
-     */
-    private fun fillEpisodesFromOmdb(detail: com.kiralcodes.megaplayer.data.SeriesDetail) {
-        val omdb = OmdbClient(this)
-        if (!omdb.enabled || seriesName.isBlank() || detail.episodes.isEmpty()) return
-        lifecycleScope.launch {
-            val show = withContext(Dispatchers.IO) { omdb.info("series", seriesName, detail.year) }
-                ?: return@launch
-            val found = LinkedHashMap<String, com.kiralcodes.megaplayer.data.OmdbEpisode>()
-            for (episode in detail.episodes.take(30)) {
-                val one = withContext(Dispatchers.IO) {
-                    omdb.episode(show.imdbId, episode.season, episode.number)
-                } ?: continue
-                found[episode.id] = one
-                if (found.size % 4 == 0) episodeAdapter.resolved = HashMap(found)
-            }
-            if (found.isNotEmpty()) episodeAdapter.resolved = found
+    /** The chips, one per season the panel sent, with the open one amber. */
+    private fun renderSeasons() {
+        val seasons = episodes.map { it.season }.distinct().sorted()
+        bindSeasonChips(binding.seasonChips, seasons, selectedSeason) { season ->
+            selectedSeason = season
+            renderSeasons()
+            renderEpisodes()
         }
     }
 
-    /** The little table: year, genre, rating, episodes, each only when it is known. */
-    private fun fillFacts(
-        genre: String?,
-        year: String?,
-        rating: String?,
-        director: String? = null,
-        writer: String? = null
-    ) {
-        val rows = listOfNotNull(
-            numericDate(year)?.let { getString(R.string.fact_released) to it },
-            genre?.takeIf { it.isNotBlank() }?.let { getString(R.string.fact_genre) to it },
-            director?.takeIf { it.isNotBlank() }?.let { getString(R.string.fact_director) to it },
-            writer?.takeIf { it.isNotBlank() }?.let { getString(R.string.fact_writer) to it },
-            rating?.takeIf { it.isNotBlank() && binding.ratingChip.visibility != View.VISIBLE }
-                ?.let { getString(R.string.fact_rating) to it },
-            episodes.size.takeIf { it > 0 }?.let { getString(R.string.episodes) to num(it).toString() }
-        )
-        if (rows.isEmpty()) return
-        binding.factsTitle.visibility = View.VISIBLE
-        binding.factsBox.visibility = View.VISIBLE
-        binding.factsBox.removeAllViews()
-        rows.forEach { (label, value) ->
-            val row = android.widget.LinearLayout(this).apply {
-                orientation = android.widget.LinearLayout.HORIZONTAL
-                layoutDirection = resources.configuration.layoutDirection
-                setPadding(0, dp(5), 0, dp(5))
-            }
-            val name = android.widget.TextView(this).apply {
-                text = label
-                setTextColor(getColor(R.color.text_dim))
-                textSize = 12f
-            }
-            val number = android.widget.TextView(this).apply {
-                text = value
-                textDirection = android.view.View.TEXT_DIRECTION_LTR
-                setTextColor(getColor(R.color.text))
-                textSize = 12f
-                gravity = android.view.Gravity.END
-            }
-            row.addView(name, android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            row.addView(number, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT))
-            binding.factsBox.addView(row)
-        }
-    }
-
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-
-    /** OMDb fills the gaps only: the panel's own words and pictures always win. */
-    private fun fillFromOmdb() {
-        val omdb = OmdbClient(this)
-        if (!omdb.enabled || seriesName.isBlank()) return
-        lifecycleScope.launch {
-            val found = withContext(Dispatchers.IO) { omdb.info("series", seriesName, null) }
-                ?: return@launch
-            if (binding.plotText.visibility != View.VISIBLE && !found.plot.isNullOrBlank()) {
-                binding.plotText.text = found.plot
-                binding.plotText.visibility = View.VISIBLE
-            }
-            if (binding.ratingChip.visibility != View.VISIBLE && found.rating != null) {
-                binding.ratingChip.text = String.format(java.util.Locale.US, "%.1f", found.rating)
-                binding.ratingChip.visibility = View.VISIBLE
-            }
-            if (found.actors.isNotEmpty()) {
-                binding.castTitle.visibility = View.VISIBLE
-                binding.castRecycler.visibility = View.VISIBLE
-                castAdapter.submit(found.actors.map { CastPerson(it, null) })
-            }
-            fillFacts(
-                genre = found.genres.joinToString(", ").ifBlank { null },
-                year = found.year,
-                rating = null,
-                director = found.director,
-                writer = found.writers.joinToString(", ").ifBlank { null }
-            )
-            if (binding.metaText.text.isNullOrBlank()) {
-                val line = listOfNotNull(
-                    numericDate(found.year)?.takeLast(4),
-                    found.genres.joinToString(", ").ifBlank { null }
-                )
-                if (line.isNotEmpty()) {
-                    binding.metaText.text = line.joinToString(" · ")
-                    binding.metaText.visibility = View.VISIBLE
-                }
-            }
-        }
-    }
-
-    private fun paintFavourite(on: Boolean) {
-        binding.favouriteButton.setIconResource(
-            if (on) R.drawable.ic_heart_filled else R.drawable.ic_heart
-        )
-        binding.favouriteButton.iconTint = android.content.res.ColorStateList.valueOf(
-            getColor(if (on) R.color.accent else R.color.text)
-        )
-    }
-
+    /** The open season's episodes, one line each. */
     private fun renderEpisodes() {
+        val season = selectedSeason
         val store = userData
-        val resume = resumeTarget()?.first
-        val after = resume?.let { stopped ->
-            episodes.getOrNull(episodes.indexOfFirst { it.id == stopped.id } + 1)
+        val list = episodes.filter { season == null || it.season == season }
+        val next = nextEpisodeId()
+        val states = downloadStates()
+        val rows = list.map { episode ->
+            val label = EpisodeTitle.label(episode.title, episode.season, episode.number)
+            val name = resolved[episode.id]?.title?.takeIf { it.isNotBlank() }
+                ?: episodeName(this, label)
+            val progress = store?.progress("episode:" + episode.id)
+            val finished = store?.isFinished("episode:" + episode.id) == true
+            val length = episodeLength(this, episode.duration)
+            val meta = listOfNotNull(
+                length,
+                getString(R.string.in_progress).takeIf { progress != null }
+            ).joinToString(" · ")
+            DetailEpisodeRow(
+                episode = episode,
+                label = label,
+                name = name,
+                meta = meta,
+                progress = progress,
+                finished = finished,
+                download = states[episode.id]
+            )
         }
-        val rows = episodeRows(
-            episodes = episodes,
-            open = openSeasons,
-            progress = { episode -> store?.progress("episode:" + episode.id) },
-            finished = { episode -> store?.isFinished("episode:" + episode.id) == true },
-            next = { episode -> after != null && episode.id == after.id }
-        )
-        episodeAdapter.downloadStates = downloadStates()
         episodeAdapter.submitList(rows)
         // Opening the show lands on the episode he stopped in, so he never hunts for it.
-        if (resume != null) {
-            val index = rows.indexOfFirst { it is EpisodeRow.Item && it.episode.id == resume.id }
-            if (index >= 0) {
-                binding.episodesRecycler.post { binding.episodesRecycler.scrollToPosition(index) }
-            }
+        val resume = resumeTarget()?.first ?: next
+        if (resume != null && rows.any { it.episode.id == resume.id }) {
+            val index = rows.indexOfFirst { it.episode.id == resume.id }
+            binding.episodesRecycler.post { binding.episodesRecycler.scrollToPosition(index) }
         }
     }
 
-    private fun toggleSeason(season: Int) {
-        if (!openSeasons.remove(season)) openSeasons.add(season)
-        renderEpisodes()
+    /** The episode straight after the one he stopped in, when there is one in this season. */
+    private fun nextEpisodeId(): Episode? {
+        val stopped = resumeTarget()?.first ?: return null
+        val index = episodes.indexOfFirst { it.id == stopped.id }
+        return episodes.getOrNull(index + 1)
     }
 
     /**
-     * The one control at the top of the page: the episode he stopped in, with how much is left, so
-     * getting back takes one tap instead of hunting for the row. Nothing shows when he has not
-     * started the show yet.
+     * Where he is in the show: the exact episode, how much is left, and the way back in. With
+     * nothing started the card stays away and the episode list is the way in.
      */
     private fun renderResume() {
         val target = resumeTarget()
         if (target == null) {
-            binding.resumeButton.visibility = View.GONE
+            binding.resumeCard.visibility = View.GONE
             return
         }
         val (episode, progress) = target
         val label = EpisodeTitle.label(episode.title, episode.season, episode.number)
-        binding.resumeButton.text = getString(
-            R.string.resume_episode,
-            getString(R.string.season_episode, num(label.season), num(label.number)),
-            resources.getQuantityString(
-                R.plurals.minutes_left,
-                minutesLeft(progress),
-                num(minutesLeft(progress))
-            )
+        val name = resolved[episode.id]?.title?.takeIf { it.isNotBlank() }
+            ?: episodeName(this, label)
+        binding.resumeCard.visibility = View.VISIBLE
+        binding.resumeLabel.text = getString(R.string.next_up_season, num(label.season))
+        val code = getString(R.string.season_episode, num(label.season), num(label.number))
+        val left = resources.getQuantityString(
+            R.plurals.minutes_left,
+            minutesLeft(progress),
+            num(minutesLeft(progress))
         )
-        binding.resumeButton.setOnClickListener { openEpisode(episode) }
-        binding.resumeButton.visibility = View.VISIBLE
+        // The panel's own code is the name until OMDb answers; it is never printed twice.
+        binding.resumeText.text = listOfNotNull(
+            code,
+            name.takeIf { it.isNotBlank() && it != code },
+            left
+        ).joinToString(" · ")
+        binding.resumeProgress.progress =
+            if (progress.durationMs > 0L) (progress.fraction * 1000).toInt() else 0
+        binding.resumeButton.setOnClickListener { openEpisode(episode, false) }
+        binding.startOverButton.setOnClickListener { openEpisode(episode, true) }
+    }
+
+    private fun resumeEpisode(fromStart: Boolean) {
+        val episode = resumeTarget()?.first ?: return
+        openEpisode(episode, fromStart)
     }
 
     /** The episode of this show he watched last and has not finished, with where he stopped. */
@@ -403,10 +328,120 @@ class SeriesDetailActivity : AppCompatActivity() {
         return null
     }
 
+    /** The little table: year, genre, creator, rating and how many episodes, each when it is known. */
+    private fun fillFacts(detail: SeriesDetail) {
+        val rows = listOfNotNull(
+            detail.director?.takeIf { it.isNotBlank() }
+                ?.let { getString(R.string.fact_director) to it },
+            detail.genre?.takeIf { it.isNotBlank() }
+                ?.let { getString(R.string.fact_genre) to it },
+            numericDate(detail.year)?.let { getString(R.string.fact_released) to it },
+            detail.rating?.takeIf { it.isNotBlank() }
+                ?.let { getString(R.string.fact_rating) to it },
+            episodes.size.takeIf { it > 0 }
+                ?.let { getString(R.string.episodes) to num(it).toString() }
+        )
+        binding.factsTitle.visibility = if (rows.isEmpty()) View.GONE else View.VISIBLE
+        binding.factsBox.visibility = if (rows.isEmpty()) View.GONE else View.VISIBLE
+        fillFactRows(binding.factsBox, rows)
+    }
+
+    private fun showPlot(text: String) {
+        if (text.isBlank()) {
+            binding.plotText.visibility = View.GONE
+            binding.storyTitle.visibility = View.GONE
+            binding.moreToggle.visibility = View.GONE
+            return
+        }
+        binding.plotText.text = text
+        binding.plotText.applyTitleBidi(text)
+        binding.plotText.visibility = View.VISIBLE
+        binding.storyTitle.visibility = View.VISIBLE
+        bindExpandablePlot(binding.plotText, binding.moreToggle)
+    }
+
+    /**
+     * His panel sends no episode titles, air dates or plots, so they come from OMDb: the show's
+     * IMDb id from a title and year, then one query per episode with the panel's own numbers.
+     */
+    private fun fillEpisodesFromOmdb(detail: SeriesDetail) {
+        val omdb = OmdbClient(this)
+        if (!omdb.enabled || seriesName.isBlank() || detail.episodes.isEmpty()) return
+        lifecycleScope.launch {
+            val show = withContext(Dispatchers.IO) { omdb.info("series", seriesName, detail.year) }
+                ?: return@launch
+            val found = LinkedHashMap<String, OmdbEpisode>()
+            for (episode in detail.episodes.take(30)) {
+                val one = withContext(Dispatchers.IO) {
+                    omdb.episode(show.imdbId, episode.season, episode.number)
+                } ?: continue
+                found[episode.id] = one
+                if (found.size % 4 == 0) {
+                    resolved = HashMap(found)
+                    renderEpisodes()
+                }
+            }
+            if (found.isNotEmpty()) {
+                resolved = found
+                renderEpisodes()
+                renderResume()
+            }
+        }
+    }
+
+    /** OMDb fills the gaps only: the panel's own words and pictures always win. */
+    private fun fillFromOmdb(detail: SeriesDetail) {
+        val omdb = OmdbClient(this)
+        if (!omdb.enabled || seriesName.isBlank()) return
+        lifecycleScope.launch {
+            val found = withContext(Dispatchers.IO) { omdb.info("series", seriesName, null) }
+                ?: return@launch
+            if (binding.plotText.visibility != View.VISIBLE && !found.plot.isNullOrBlank()) {
+                showPlot(found.plot)
+            }
+            if (binding.ratingChip.visibility != View.VISIBLE && found.rating != null) {
+                binding.ratingChip.text = String.format(java.util.Locale.US, "%.1f", found.rating)
+                binding.ratingChip.visibility = View.VISIBLE
+            }
+            if (binding.castRecycler.visibility != View.VISIBLE && found.actors.isNotEmpty()) {
+                binding.castTitle.visibility = View.VISIBLE
+                binding.castRecycler.visibility = View.VISIBLE
+                castAdapter.submit(found.actors.map { CastPerson(it, null) })
+            }
+            if (poster.isNullOrBlank() && !found.poster.isNullOrBlank()) {
+                poster = found.poster
+                paintHero()
+            }
+            fillFacts(detail.copy(genre = detail.genre ?: found.genres.joinToString(", ").ifBlank { null }, director = detail.director ?: found.director))
+            if (binding.metaText.text.isNullOrBlank()) {
+                val line = listOfNotNull(
+                    numericDate(found.year)?.takeLast(4),
+                    found.genres.joinToString(", ").ifBlank { null }
+                )
+                if (line.isNotEmpty()) {
+                    binding.metaText.text = line.joinToString(" · ")
+                    binding.metaText.visibility = View.VISIBLE
+                }
+            }
+        }
+    }
+
+    /** One control, two states: on the list, or not. */
+    private fun paintFavourite(on: Boolean) {
+        binding.favouriteButton.setText(if (on) R.string.in_my_list else R.string.my_list)
+        binding.favouriteButton.setIconResource(
+            if (on) R.drawable.ic_heart_filled else R.drawable.ic_heart
+        )
+        binding.favouriteButton.iconTint = android.content.res.ColorStateList.valueOf(
+            getColor(if (on) R.color.accent else R.color.text)
+        )
+    }
+
     override fun onResume() {
         super.onResume()
-        // Back from the Downloads screen, each row already shows what happened to its episode.
-        if (::binding.isInitialized) episodeAdapter.downloadStates = downloadStates()
+        if (!::binding.isInitialized || episodes.isEmpty()) return
+        renderEpisodes()
+        renderResume()
     }
 
     /** What each episode of this show has on the phone right now. */
@@ -442,13 +477,19 @@ class SeriesDetailActivity : AppCompatActivity() {
                 seriesId = seriesId
             )
         )
-        episodeAdapter.downloadStates = downloadStates()
+        renderEpisodes()
     }
 
-    private fun openEpisode(episode: Episode) {
+    private fun openEpisode(episode: Episode, fromStart: Boolean) {
         val index = episodes.indexOfFirst { it.id == episode.id }
         val following = if (index >= 0) episodes.drop(index + 1) else emptyList()
-        PlayerActivity.start(this, mediaFor(episode), following.map { mediaFor(it) }, seriesId)
+        PlayerActivity.start(
+            this,
+            mediaFor(episode),
+            following.map { mediaFor(it) },
+            seriesId,
+            fromStart = fromStart
+        )
     }
 
     private fun mediaFor(episode: Episode): PlaybackMedia = PlaybackMedia(

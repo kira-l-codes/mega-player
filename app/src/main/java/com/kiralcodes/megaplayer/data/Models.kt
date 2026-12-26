@@ -93,7 +93,9 @@ data class SeriesDetail(
     val cast: String? = null,
     val director: String? = null,
     /** The panel's own YouTube id for the trailer, when it sends one. */
-    val youtubeTrailer: String? = null
+    val youtubeTrailer: String? = null,
+    /** The wide picture the panel sometimes sends for a show. */
+    val backdrop: String? = null
 )
 
 /** One programme in a channel's EPG. Titles and descriptions arrive base64 encoded. */

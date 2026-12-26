@@ -257,7 +257,8 @@ class PlayerActivity : AppCompatActivity() {
 
         // Resume is offered when there is something worth continuing: half a minute in, and not
         // so close to the credits that it is really finished.
-        val saved = if (opened.type == "live") null else userData?.progress(keyOf(opened))
+        val fromStart = intent.getBooleanExtra(EXTRA_FROM_START, false)
+        val saved = if (opened.type == "live" || fromStart) null else userData?.progress(keyOf(opened))
         val start = saved?.positionMs ?: 0L
         if (start > 0L) {
             pendingStartMs = start
@@ -1560,6 +1561,9 @@ class PlayerActivity : AppCompatActivity() {
         private const val EXTRA_URL = "url"
         private const val EXTRA_QUEUE = "queue"
         private const val EXTRA_SERIES = "series_id"
+
+        /** The details page asked for the beginning: the saved position is ignored, and replaced. */
+        private const val EXTRA_FROM_START = "from_start"
         const val DEFAULT_BRIGHTNESS = 0.5f
         const val TICK_MS = 500L
         private const val SAVE_EVERY_MS = 5_000L
@@ -1568,7 +1572,8 @@ class PlayerActivity : AppCompatActivity() {
             context: Context,
             media: PlaybackMedia,
             queue: List<PlaybackMedia> = emptyList(),
-            seriesId: String? = null
+            seriesId: String? = null,
+            fromStart: Boolean = false
         ) {
             val intent = Intent(context, PlayerActivity::class.java)
                 .putExtra(EXTRA_TYPE, media.type)
@@ -1580,6 +1585,7 @@ class PlayerActivity : AppCompatActivity() {
                 .putExtra(EXTRA_URL, media.url)
             if (queue.isNotEmpty()) intent.putExtra(EXTRA_QUEUE, EpisodeQueue.encode(queue))
             if (!seriesId.isNullOrBlank()) intent.putExtra(EXTRA_SERIES, seriesId)
+            if (fromStart) intent.putExtra(EXTRA_FROM_START, true)
             context.startActivity(intent)
         }
     }

@@ -178,20 +178,20 @@ class SeriesProgressTest {
             .putExtra("series_id", "7")
             .putExtra("series_name", "McMafia")
         val detail = Robolectric.buildActivity(SeriesDetailActivity::class.java, intent).setup().get()
-        waitFor("the resume control") {
-            detail.findViewById<View>(R.id.resumeButton).visibility == View.VISIBLE
+        waitFor("the resume card") {
+            detail.findViewById<View>(R.id.resumeCard).visibility == View.VISIBLE
         }
-        val resume = detail.findViewById<TextView>(R.id.resumeButton).text.toString()
-        assertTrue("the resume control names the episode he stopped in: " + resume, resume.contains("E2"))
-        val adapter = detail.findViewById<RecyclerView>(R.id.episodesRecycler).adapter as EpisodeAdapter
-        val rows = adapter.currentList.filterIsInstance<EpisodeRow.Item>()
-        assertNotNull("the episode list arrived", rows)
+        val resume = detail.findViewById<TextView>(R.id.resumeText).text.toString()
+        assertTrue("the resume card names the episode he stopped in: " + resume, resume.contains("E2"))
+        val adapter = detail.findViewById<RecyclerView>(R.id.episodesRecycler).adapter
+            as com.kiralcodes.megaplayer.ui.DetailEpisodeAdapter
+        val rows = adapter.currentList
+        assertTrue("the episode list arrived", rows.isNotEmpty())
         val first = rows.first { it.episode.id == episodeOne }
         val second = rows.first { it.episode.id == episodeTwo }
-        val third = rows.first { it.episode.id == episodeThree }
         assertTrue("the episode that ran to the credits reads as watched", first.finished)
         assertNotNull("the episode he stopped in carries its progress", second.progress)
-        assertTrue("the one after it is marked next", third.next)
+        assertTrue("and the row says so", second.meta.contains("progress"))
     }
 
     private fun forceAll(view: View) {

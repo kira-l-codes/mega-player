@@ -390,4 +390,18 @@
     <string name="settings_key_save">حفظ</string>
     <string name="settings_key_saved">تم الحفظ</string>
     <string name="settings_key_works_unsaved">يعمل، اضغط حفظ لتثبيته</string>
+    <string name="you_stopped_here">توقفت هنا</string>
+    <string name="watched_and_left">%1$s مشاهدة · بقي %2$s</string>
+    <string name="resume">متابعة</string>
+    <string name="start_over">من البداية</string>
+    <string name="my_list">قائمتي</string>
+    <string name="in_my_list">في قائمتي</string>
+    <string name="next_up_season">التالي · الموسم %1$s</string>
+    <string name="next_up">التالي</string>
+    <string name="more">المزيد</string>
+    <string name="less">أقل</string>
+    <string name="season_chip">م%1$s</string>
+    <string name="in_progress">قيد المشاهدة</string>
+    <string name="minutes_short">%1$s د</string>
+    <string name="seasons_count">%1$s مواسم</string>
 </resources>
