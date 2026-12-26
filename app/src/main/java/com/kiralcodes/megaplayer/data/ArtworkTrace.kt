@@ -22,6 +22,17 @@ object ArtworkTrace {
     fun read(context: Context): String =
         runCatching { prefs(context).getString("last", "").orEmpty() }.getOrDefault("")
 
+    /** Starts a fresh line: one attempt, not a history of every rebind. */
+    fun reset(context: Context) {
+        write(context, "")
+    }
+
+    /** Replaces any earlier step that starts with this prefix, so one attempt keeps one of each. */
+    fun replaceStep(context: Context, prefix: String, step: String) {
+        val kept = read(context).split(" -> ").filter { it.isNotBlank() && !it.startsWith(prefix) }
+        write(context, (kept + step).joinToString(" -> "))
+    }
+
     /** Adds a step unless the line already ends with it: a re-render is not new information. */
     fun appendOnce(context: Context, step: String) {
         val now = read(context)

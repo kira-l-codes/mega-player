@@ -2496,6 +2496,11 @@ class MainActivity : AppCompatActivity() {
             heroView.heroDots.visibility = View.GONE
             return
         }
+        val tracedKey = item.poster?.key ?: item.title
+        if (tracedKey != lastTracedHero) {
+            lastTracedHero = tracedKey
+            ArtworkTrace.reset(this)
+        }
         featuredChannel = item.channel
         featuredPoster = item.poster
         heroView.headerTitle.text = item.title
@@ -2583,8 +2588,9 @@ class MainActivity : AppCompatActivity() {
             val drawable = shown.drawable
             val bandAbove =
                 heroView.hero.indexOfChild(heroView.heroFallback) > heroView.hero.indexOfChild(shown)
-            ArtworkTrace.appendOnce(
+            ArtworkTrace.replaceStep(
                 this,
+                "draw ",
                 "draw " + (if (shown === next) "next" else "art") +
                     " v=" + shown.visibility +
                     " a=" + String.format(Locale.US, "%.2f", shown.alpha) +
@@ -2595,6 +2601,9 @@ class MainActivity : AppCompatActivity() {
             )
         }
     }
+
+    /** Which hero the diagnostic line is about, so a new hero starts a new line. */
+    private var lastTracedHero: String? = null
 
     /** True when the hero is drawing the panel's poster rather than a wide picture (tests read it). */
     internal var heroUsesPosterBackdrop = false
@@ -2756,41 +2765,29 @@ class MainActivity : AppCompatActivity() {
      * layer is front is decided here, from the views themselves.
      */
     internal fun showHeroLayer(front: ImageView, back: ImageView, animate: Boolean) {
+        // The layer meant to be in front ends VISIBLE with alpha 1, always, whatever the animation
+        // does. Leaving that to an animator is what put a loaded picture on screen at alpha 0: the
+        // next rebind cancelled the fade before it had run.
+        back.animate().cancel()
+        front.animate().cancel()
         back.visibility = View.VISIBLE
-        if (!animate || !motionAllowed()) {
-            back.alpha = 1f
-            front.alpha = 0f
-            front.visibility = View.GONE
-        } else {
-            back.animate().cancel()
-            back.alpha = 0f
-            back.animate().alpha(1f).setDuration(HERO_FADE_MS).start()
-            front.animate().cancel()
-            front.animate().alpha(0f).setDuration(HERO_FADE_MS).withEndAction {
-                if (front !== back) front.visibility = View.GONE
-            }.start()
-        }
+        back.alpha = 1f
         heroFrontIsNext = back === heroView.heroArtNext
+        val frontAbove = heroView.hero.indexOfChild(front) > heroView.hero.indexOfChild(back)
+        if (animate && motionAllowed() && frontAbove && front !== back) {
+            // The old picture is drawn above the new one, so it can fade away and reveal it.
+            front.animate().alpha(0f).setDuration(HERO_FADE_MS).withEndAction {
+                if (front !== back) {
+                    front.visibility = View.GONE
+                    front.alpha = 1f
+                }
+            }.start()
+        } else {
+            front.alpha = 1f
+            if (front !== back) front.visibility = View.GONE
+        }
         kenBurns(back)
         traceHeroDrawState()
-    }
-
-    private fun crossfadeHero(front: ImageView, back: ImageView, animate: Boolean) {
-        if (!animate || !motionAllowed()) {
-            back.alpha = 1f
-            front.alpha = 0f
-            front.visibility = View.GONE
-            heroFrontIsNext = !heroFrontIsNext
-            kenBurns(back)
-            return
-        }
-        back.alpha = 0f
-        back.animate().alpha(1f).setDuration(HERO_FADE_MS).start()
-        front.animate().alpha(0f).setDuration(HERO_FADE_MS).withEndAction {
-            front.visibility = View.GONE
-        }.start()
-        heroFrontIsNext = !heroFrontIsNext
-        kenBurns(back)
     }
 
     /** The slow drift that keeps a still artwork alive. Cheap: one scale on one layer. */

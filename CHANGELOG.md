@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.14.36 — 2026-12-25
+
+- The hero's picture can no longer end up on screen at zero opacity. The layer that is meant to be in
+  front is now set visible and fully opaque in the same step, and the fade only ever runs on the
+  picture being replaced, which is drawn above it. A rebind or the hourly refresh cancelling the
+  animation can no longer leave the new picture invisible, which is what the diagnostic line showed:
+  visible, with the bitmap in it, at alpha 0.00.
+- The diagnostic line describes one hero attempt only: it starts fresh for each title and keeps a
+  single draw step, so it fits on a phone.
+
 ## 0.14.35 — 2026-12-25
 
 - The hero's picture is fetched and decoded first and then set on the layer in the same step as the
