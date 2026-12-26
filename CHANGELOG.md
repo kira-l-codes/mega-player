@@ -2,6 +2,9 @@
 
 ## 0.14.35 — 2026-12-25
 
+- The hero's picture is fetched and decoded first and then set on the layer in the same step as the
+  swap, instead of loading straight into the view and swapping from a second callback. That is the
+  one difference between the path a render can prove and the path the real Home was taking.
 - The diagnostic line now records what the hero's layers are once the frame is laid out: which layer
   is meant to be showing, its visibility, its alpha, its size in pixels, the bitmap's own size,
   whether the band is drawn above it, and the hero's height. A picture that loaded and did not appear

@@ -2726,22 +2726,28 @@ class MainActivity : AppCompatActivity() {
         back.alpha = 0f
         back.scaleX = 1f
         back.scaleY = 1f
-        back.load(image) {
-            if (soft) size(48) else crossfade(false)
-            listener(
-                onSuccess = { _, _ ->
-                    ArtworkTrace.appendOnce(this@MainActivity, "image loaded")
-                    // The layer is swapped here, at the moment the picture is in the view: a
-                    // cached picture arrives on this same thread, and posting the swap to a view
-                    // that is not attached yet was how it never reached the screen at all.
-                    showHeroLayer(front, back, animate)
-                },
-                onError = { _, _ ->
-                    // A URL that fails must not blank the hero: what is already showing stays.
-                    ArtworkTrace.appendOnce(this@MainActivity, "image failed to load")
-                    if (front.visibility != View.VISIBLE) back.visibility = View.GONE
-                }
-            )
+        // The picture is fetched and decoded first, then set on the layer in the same step as the
+        // swap. Loading straight into the view left the drawable's arrival and the layer swap in
+        // two different callbacks, and on the real Home the picture never appeared.
+        lifecycleScope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                runCatching {
+                    val request = coil.request.ImageRequest.Builder(this@MainActivity)
+                        .data(image)
+                        .allowHardware(false)
+                        .build()
+                    val result = coil.Coil.imageLoader(this@MainActivity).execute(request)
+                    (result as? coil.request.SuccessResult)?.drawable
+                }.getOrNull()
+            }
+            if (loaded == null) {
+                ArtworkTrace.appendOnce(this@MainActivity, "image failed to load")
+                if (front.visibility != View.VISIBLE) back.visibility = View.GONE
+                return@launch
+            }
+            back.setImageDrawable(loaded)
+            ArtworkTrace.appendOnce(this@MainActivity, "image loaded")
+            showHeroLayer(front, back, animate)
         }
     }
 
