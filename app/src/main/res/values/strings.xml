@@ -362,4 +362,7 @@
     <string name="settings_key_missing">Add a key first</string>
     <string name="settings_key_no_answer">No answer from the service</string>
     <string name="settings_key_testing">Checking…</string>
+    <string name="settings_key_save">Save</string>
+    <string name="settings_key_saved">Saved</string>
+    <string name="settings_key_works_unsaved">Works, press Save to keep it</string>
 </resources>

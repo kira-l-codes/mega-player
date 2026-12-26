@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.30 — 2026-12-25
+
+- The Outside data section has one Save for both keys, and a visible "Saved" beside it that stays
+  until the next edit. Typing no longer stores anything by itself, so there is exactly one way to
+  keep a key and one place that confirms it was kept.
+- Test uses whatever is in the field: a key can be checked before it is kept, and when it works but
+  is not saved yet the line says so instead of pretending it is in use.
+
 ## 0.14.29 — 2026-12-25
 
 - Pasting a key now takes effect on the next open. Remembered artwork answers are filed under both

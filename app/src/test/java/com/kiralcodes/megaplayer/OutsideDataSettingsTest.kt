@@ -39,8 +39,21 @@ class OutsideDataSettingsTest {
 
         omdb.setText("1111")
         fanart.setText("abcdef0123456789abcdef0123456789")
+        // Typing alone stores nothing: the section has one Save, and it is the only way in.
+        assertEquals("", OmdbKeyStore(context).key)
+        assertEquals("", FanartKeyStore(context).key)
+
+        activity.findViewById<View>(R.id.saveKeysButton).performClick()
         assertEquals("1111", OmdbKeyStore(context).key)
         assertEquals("abcdef0123456789abcdef0123456789", FanartKeyStore(context).key)
+        assertEquals(
+            "Saved",
+            activity.findViewById<android.widget.TextView>(R.id.keysSavedText).text.toString()
+        )
+        assertTrue(
+            "the confirmation is on the screen",
+            activity.findViewById<View>(R.id.keysSavedText).visibility == View.VISIBLE
+        )
 
         val again = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
         assertEquals("1111", again.findViewById<EditText>(R.id.omdbKeyField).text.toString())

@@ -117,51 +117,77 @@ class SettingsActivity : AppCompatActivity() {
     /**
      * The two optional keys: OMDb and fanart.tv. Both are empty until the owner pastes one, and
      * both live here rather than in the build, so a published APK carries no key at all.
+     *
+     * Typing changes nothing: one Save stores both fields and says so on the screen. Testing uses
+     * what is in the field, so a key can be checked before it is kept.
      */
     private fun setUpOutsideData() {
         val omdb = OmdbKeyStore(this)
-        binding.omdbKeyField.setText(omdb.key)
-        binding.omdbKeyField.addTextChangedListener(object : android.text.TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-            override fun afterTextChanged(s: android.text.Editable?) {
-                val value = s?.toString().orEmpty().trim()
-                if (value == omdb.key) return
-                omdb.key = value
-                // Every remembered answer was worked out with the old key: they are all stale now.
-                FanartClient.clearCache(this@SettingsActivity)
-                binding.omdbTestResult.text = ""
-            }
-        })
         val fanart = FanartKeyStore(this)
+        binding.omdbKeyField.setText(omdb.key)
         binding.fanartKeyField.setText(fanart.key)
-        binding.fanartKeyField.addTextChangedListener(object : android.text.TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-            override fun afterTextChanged(s: android.text.Editable?) {
-                val value = s?.toString().orEmpty().trim()
-                if (value == fanart.key) return
-                fanart.key = value
-                FanartClient.clearCache(this@SettingsActivity)
+
+        binding.omdbKeyField.addTextChangedListener(clearedWhileTyping(binding.omdbTestResult))
+        binding.fanartKeyField.addTextChangedListener(clearedWhileTyping(binding.fanartTestResult))
+
+        binding.saveKeysButton.setOnClickListener {
+            val omdbValue = binding.omdbKeyField.text.toString().trim()
+            val fanartValue = binding.fanartKeyField.text.toString().trim()
+            val changed = omdbValue != omdb.key || fanartValue != fanart.key
+            omdb.key = omdbValue
+            fanart.key = fanartValue
+            if (changed) {
+                // Every remembered answer was worked out with the old keys: they are all stale now.
+                FanartClient.clearCache(this)
+                binding.omdbTestResult.text = ""
                 binding.fanartTestResult.text = ""
             }
-        })
+            binding.keysSavedText.visibility = View.VISIBLE
+            binding.keysSavedText.setText(R.string.settings_key_saved)
+        }
+
         binding.omdbTestButton.setOnClickListener { checkKey(omdb = true) }
         binding.fanartTestButton.setOnClickListener { checkKey(omdb = false) }
     }
 
+    /** Editing a field retires its old answer: what it said was about the old text. */
+    private fun clearedWhileTyping(label: android.widget.TextView) =
+        object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun afterTextChanged(s: android.text.Editable?) {
+                label.text = ""
+                binding.keysSavedText.visibility = View.GONE
+            }
+        }
+
     /** The Test button: one real call to the service with whatever is in the field right now. */
     private fun checkKey(omdb: Boolean) {
         val label = if (omdb) binding.omdbTestResult else binding.fanartTestResult
+        val typed = if (omdb) {
+            binding.omdbKeyField.text.toString().trim()
+        } else {
+            binding.fanartKeyField.text.toString().trim()
+        }
         label.setText(R.string.settings_key_testing)
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    if (omdb) OmdbClient(this@SettingsActivity).check()
-                    else FanartClient(this@SettingsActivity).check()
+                    if (omdb) OmdbClient(this@SettingsActivity).check(typed)
+                    else FanartClient(this@SettingsActivity).check(typed)
                 }.getOrDefault(KeyCheck.NO_ANSWER)
             }
-            label.setText(labelFor(result))
+            val stored = if (omdb) {
+                OmdbKeyStore(this@SettingsActivity).key
+            } else {
+                FanartKeyStore(this@SettingsActivity).key
+            }
+            if (result == KeyCheck.OK && typed != stored) {
+                // It works, but the app will not use it until it is kept.
+                label.setText(R.string.settings_key_works_unsaved)
+            } else {
+                label.setText(labelFor(result))
+            }
         }
     }
 

@@ -387,4 +387,7 @@
     <string name="settings_key_missing">أضف مفتاحا أولا</string>
     <string name="settings_key_no_answer">لا رد من الخدمة</string>
     <string name="settings_key_testing">جار الفحص…</string>
+    <string name="settings_key_save">حفظ</string>
+    <string name="settings_key_saved">تم الحفظ</string>
+    <string name="settings_key_works_unsaved">يعمل، اضغط حفظ لتثبيته</string>
 </resources>

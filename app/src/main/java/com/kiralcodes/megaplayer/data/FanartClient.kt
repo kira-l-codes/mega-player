@@ -88,9 +88,13 @@ class FanartClient(context: Context, private val omdb: OmdbClient = OmdbClient(c
      * A check of this key on its own, for the Test button: one call the site answers for everybody,
      * so the answer is about the key and nothing else.
      */
-    fun check(): KeyCheck {
-        if (store.key.isBlank()) return KeyCheck.MISSING
-        val url = "https://webservice.fanart.tv/v3/movies/tt0133093?api_key=${store.key}"
+    fun check(): KeyCheck = check(store.key)
+
+    /** The same check for a key that has been typed but not saved yet. */
+    fun check(candidate: String): KeyCheck {
+        val key = candidate.trim()
+        if (key.isBlank()) return KeyCheck.MISSING
+        val url = "https://webservice.fanart.tv/v3/movies/tt0133093?api_key=$key"
         val request = runCatching { Request.Builder().url(url).build() }.getOrNull()
             ?: return KeyCheck.NO_ANSWER
         val answer = runCatching {

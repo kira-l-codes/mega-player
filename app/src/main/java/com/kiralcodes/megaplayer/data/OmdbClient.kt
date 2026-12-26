@@ -123,7 +123,11 @@ class OmdbClient(context: Context) {
      * A check of this key on its own, for the Test button. One title everybody can look up, so the
      * answer is about the key and not about a title the service does not have.
      */
-    fun check(): KeyCheck {
+    fun check(): KeyCheck = check(key)
+
+    /** The same check for a key that has been typed but not saved yet. */
+    fun check(candidate: String): KeyCheck {
+        val key = candidate.trim()
         if (key.isBlank()) return KeyCheck.MISSING
         val url = runCatching {
             "https://www.omdbapi.com/".toHttpUrl().newBuilder()
